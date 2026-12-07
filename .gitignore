@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+*.txt
+*.zip
+.trae/html-share-package*
+.trae-html-share-packages/
