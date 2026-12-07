@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>404 Not Found</title>
+<style>
+  body { margin:0; font-family:Consolas,"Microsoft YaHei",monospace; background:#fff; color:#333; height:100vh; display:flex; align-items:center; justify-content:center; }
+  .box { text-align:center; }
+  .code { font-size:40px; font-weight:bold; letter-spacing:2px; color:#444; }
+  .msg { font-size:14px; color:#888; margin-top:10px; }
+  .server { font-size:11px; color:#bbb; margin-top:22px; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="code" id="code">404</div>
+    <div class="msg" id="msg">Not Found</div>
+    <div class="server">deepreefmap-server</div>
+    <script>
+      /* 共用一页参数区分：?type=403 → 403 Forbidden；默认 404（spec §1 幽灵页） */
+      var t = new URLSearchParams(location.search).get('type');
+      if (t === '403') {
+        document.getElementById('code').textContent = '403';
+        document.getElementById('msg').textContent = 'Forbidden';
+        document.title = '403 Forbidden';
+      }
+    </script>
+  </div>
+</body>
+</html>

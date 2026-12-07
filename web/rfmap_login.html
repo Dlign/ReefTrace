@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>deepreefmap · 用户登录</title>
+<style>
+  /* 旧版科研网站风格：衬线字体、窄幅居中、灰白配色、细边框（与 rfmap_index 同代） */
+  body { margin:0; background:#f4f5f2; color:#333; font-family:"Times New Roman","SimSun",serif; }
+  header { background:#e7eae4; border-bottom:1px solid #c9cdc4; padding:18px 24px 14px; }
+  .logo { font-size:22px; color:#1d5a7a; text-decoration:none; }
+  .logo-sub { font-size:12px; color:#7a8580; margin-top:2px; }
+  .panel { max-width:400px; margin:50px auto 0; border:1px solid #c9cdc4; background:#fdfdf9; padding:26px 34px 30px; }
+  h2 { font-size:17px; margin:0 0 20px; color:#1d5a7a; font-weight:normal; border-bottom:1px solid #dcdedb; padding-bottom:10px; }
+  label { display:block; font-size:13px; color:#5a655e; margin:14px 0 4px; }
+  input { width:100%; box-sizing:border-box; font:inherit; font-size:14px; padding:7px 9px; border:1px solid #9aa8a0; background:#fff; color:#333; }
+  input:focus { outline:1px solid #1d5a7a; }
+  /* 邮箱"浏览器自动填充"下拉浮窗（2026-12-03 重写，仿 Chrome/Edge 填充弹窗）：
+   * 绝对定位在邮箱输入框正下方、白色圆角阴影浮窗；[hidden] 显式声明防 display 覆盖 */
+  .email-wrap { position:relative; }
+  #af-pop { position:absolute; top:100%; left:0; margin-top:4px; min-width:280px; background:#fff; border-radius:8px; box-shadow:0 4px 18px rgba(0,0,0,.28); z-index:9999; font-family:"Segoe UI","Microsoft YaHei",sans-serif; }
+  #af-pop[hidden] { display:none; }
+  .af-head { display:flex; justify-content:space-between; align-items:center; padding:8px 12px 2px; font-size:12px; color:#8a8a8a; }
+  #af-close { border:none; background:none; color:#999; font-size:15px; line-height:1; cursor:pointer; padding:2px 4px; }
+  #af-close:hover { color:#333; }
+  .af-row { display:flex; align-items:center; gap:10px; padding:9px 12px 10px; cursor:pointer; font-size:14px; color:#222; }
+  .af-row:hover { background:#eef3f8; }
+  .af-ava { width:22px; height:22px; flex-shrink:0; border-radius:50%; background:#7f93a8; display:flex; align-items:center; justify-content:center; }
+  #btn-login { margin-top:22px; width:100%; font:inherit; font-size:14px; padding:8px 0; cursor:pointer; background:#fff; border:1px solid #9aa8a0; color:#1d5a7a; }
+  #btn-login:hover { background:#eef2ee; }
+  #err { margin-top:14px; font-size:13px; color:#a33b2e; min-height:18px; }
+  footer { text-align:center; color:#9aa39c; font-size:12px; margin-top:40px; }
+  a { color:#1d5a7a; }
+</style>
+</head>
+<body>
+  <header>
+    <a class="logo" href="rfmap_index.html">deepreefmap</a>
+    <div class="logo-sub">礁石印迹</div>
+  </header>
+  <div class="panel">
+    <h2>用户登录</h2>
+    <label for="email">邮箱</label>
+    <div class="email-wrap">
+      <input id="email" type="text" autocomplete="off">
+      <!-- 浏览器自动填充下拉浮窗（仿 Chrome/Edge）：头部"自动填充"+ 数据行 + 右上角 × -->
+      <div id="af-pop" hidden>
+        <div class="af-head"><span>自动填充</span><button id="af-close" title="关闭">×</button></div>
+        <div class="af-row" id="af-row">
+          <span class="af-ava"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg></span>
+          <span class="af-mail">AxxxWT@chat.com</span>
+        </div>
+      </div>
+    </div>
+    <label for="user">用户名</label>
+    <input id="user" type="text" autocomplete="off">
+    <label for="pass">密码</label>
+    <input id="pass" type="password" autocomplete="off">
+    <button id="btn-login">登 录</button>
+    <div id="err"></div>
+  </div>
+  <footer><a href="rfmap_index.html">返回首页</a> · © deepreefmap</footer>
+<script>
+/* N1 触发（spec §3.3 / §6）：登录提交失败或注册关闭时首次置位并通知桌面壳 */
+function triggerCChat() {
+  if (localStorage.getItem('cchatFriendTriggered') === 'true') return;
+  localStorage.setItem('cchatFriendTriggered', 'true');
+  try { window.parent.postMessage({ type: 'TRIGGER_CCHAT' }, '*'); } catch (e) {}
+}
+
+/* 邮箱"浏览器自动填充"下拉浮窗：点击/聚焦邮箱输入框弹出；
+ * 点击数据行 → 自动填入并关闭；右上角 × 或点击页面其他空白区域 → 关闭不填写。
+ * 朋友电脑环境（?env=friend，远程会话内的浏览器）：Iruri 电脑上没有主角账号记忆 → 绝不弹出填充浮窗 */
+var FRIEND_ENV = new URLSearchParams(location.search).get('env') === 'friend';
+var emailEl = document.getElementById('email');
+var afPop = document.getElementById('af-pop');
+if (!FRIEND_ENV) {
+  emailEl.addEventListener('click', function () { afPop.hidden = false; });
+  emailEl.addEventListener('focus', function () { afPop.hidden = false; });
+  document.getElementById('af-row').addEventListener('click', function (e) {
+    e.stopPropagation();
+    emailEl.value = 'AxxxWT@chat.com';
+    afPop.hidden = true;
+  });
+  document.getElementById('af-close').addEventListener('click', function (e) {
+    e.stopPropagation();
+    afPop.hidden = true;
+  });
+  document.addEventListener('click', function (e) {
+    if (!afPop.hidden && e.target !== emailEl && !afPop.contains(e.target)) afPop.hidden = true;
+  });
+}
+
+/* 登录判定（2026-12-03 用户修订：三字段完全匹配，无防卡死限制）：
+ * oceansee@amail.com + test + 123456 → 成功进后台（adminLoggedIn=true）；
+ * 其他任意组合 → "登录失败：用户名或密码错误"，首次失败写 rfmapLoginFailed=true 并触发 N1 */
+document.getElementById('btn-login').addEventListener('click', function () {
+  var email = emailEl.value.trim();
+  var user = document.getElementById('user').value.trim();
+  var pass = document.getElementById('pass').value;
+  if (email === 'oceansee@amail.com' && user === 'test' && pass === '123456') {
+    localStorage.setItem('adminLoggedIn', 'true');
+    location.href = 'rfmap_admin.html';
+    return;
+  }
+  document.getElementById('err').textContent = '登录失败：该用户未注册';
+  if (localStorage.getItem('rfmapLoginFailed') !== 'true') localStorage.setItem('rfmapLoginFailed', 'true');
+  triggerCChat();
+});
+document.getElementById('pass').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') document.getElementById('btn-login').click();
+});
+</script>
+</body>
+</html>

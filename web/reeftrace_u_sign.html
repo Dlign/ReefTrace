@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>ReefTrace - 用户中心</title>
+<style>
+  /* ===== 旧版孤儿页 /u/sign（spec §4.3；2026-12-06 重构为登录/注册切换模式） =====
+   * 粗粝感约束：无圆角、无阴影，灰边框老式表单 */
+  body { margin:0; padding:24px; background:#e8e8e8; color:#222; font-family:'Times New Roman', SimSun, serif; }
+  .wrap { max-width:420px; margin:0 auto; }
+  h1 { font-size:20px; margin:0 0 4px; letter-spacing:1px; text-align:center; }
+  .sub { font-size:12px; color:#777; margin-bottom:18px; text-align:center; }
+  fieldset { margin:0; padding:10px 12px 14px; border:1px solid #999; background:#f4f4f4; }
+  legend { font-size:13px; font-weight:bold; color:#555; padding:0 6px; }
+  .row { margin-top:8px; }
+  .row label { display:block; font-size:12px; color:#555; margin-bottom:2px; }
+  .row input { width:100%; box-sizing:border-box; padding:4px 6px; border:1px solid #999; background:#fff; font-size:13px; font-family:inherit; }
+  .row input:focus { outline:1px solid #666; }
+  .btn { margin-top:12px; padding:4px 18px; border:1px solid #888; background:#dcdcdc; font-size:13px; font-family:inherit; cursor:pointer; }
+  .btn:hover { background:#cfcfcf; }
+  .switch { margin-top:10px; font-size:12px; color:#555; text-align:center; }
+  .switch a { color:#26436e; cursor:pointer; text-decoration:underline; font-family:inherit; }
+  .switch a:hover { color:#0f2748; }
+  /* 响应输出：表单下方；JSON 深色高亮（方角无阴影，保持粗粝） */
+  #resp { margin-top:16px; }
+  pre.json { display:none; margin:0; padding:12px 14px; background:#0d1117; border:1px solid #30363d;
+             color:#7ee787; font-family:Consolas, 'Courier New', monospace; font-size:12.5px; line-height:1.5;
+             white-space:pre-wrap; word-break:break-all; }
+  pre.json .k { color:#79c0ff; }
+  pre.json .s { color:#a5d6ff; }
+  .plain { display:none; margin:0; padding:8px 10px; border:1px solid #b06a6a; font-size:13px; color:#7a2e2e; background:#f0d6d6; }
+  .plain.ok { border-color:#5c8a5c; color:#2e5a2e; background:#dcefdc; }
+  /* 邮箱自动填充浮窗（浏览器 UI 演出，Chrome 式；登录/注册两邮箱框共用同一绑定函数；env=friend 时不绑定） */
+  .email-wrap { position:relative; }
+  .af-pop { position:absolute; top:100%; left:0; margin-top:2px; width:100%; box-sizing:border-box; background:#fff; border:1px solid #c9c9c9;
+            border-radius:6px; box-shadow:0 3px 10px rgba(0,0,0,.22); z-index:9999; overflow:hidden; }
+  .af-pop[hidden] { display:none; }
+  .af-head { display:flex; align-items:center; justify-content:space-between; padding:4px 8px 2px; font-size:10.5px; color:#8a8a8a; font-family:Arial, sans-serif; }
+  .af-close { border:none; background:none; color:#8a8a8a; font-size:12px; cursor:pointer; padding:0 2px; line-height:1; }
+  .af-close:hover { color:#444; }
+  .af-item { display:flex; align-items:center; gap:8px; padding:6px 8px; cursor:pointer; font-size:13px; font-family:Arial, sans-serif; }
+  .af-item:hover { background:#eef3fb; }
+  .af-avatar { width:20px; height:20px; border-radius:50%; background:#7a97c4; color:#fff; font-size:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  footer { margin-top:26px; font-size:10px; color:#999; text-align:center; }   /* ReefTrace v0.9.2-beta（待确认#16 已实现） */
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ReefTrace 用户中心</h1>
+  <div class="sub">legacy service &middot; internal build</div>
+
+  <!-- 登录表单（默认显示） -->
+  <fieldset id="panel-login">
+    <legend>登 录</legend>
+    <div class="row email-wrap"><label>邮箱</label><input id="li-email" type="text" autocomplete="off">
+      <div class="af-pop" id="af-pop-li" hidden>
+        <div class="af-head"><span>自动填充</span><button class="af-close" title="关闭">×</button></div>
+        <div class="af-item" id="af-item-li"><span class="af-avatar">A</span><span>AxxxWT@chat.com</span></div>
+      </div>
+    </div>
+    <div class="row"><label>用户名</label><input id="li-user" type="text"></div>
+    <div class="row"><label>密码</label><input id="li-pass" type="password"></div>
+    <button class="btn" id="li-btn" type="button">登 录</button>
+    <div class="switch">没有账号？<a id="to-register">立即注册</a></div>
+  </fieldset>
+
+  <!-- 注册表单（切换显示） -->
+  <fieldset id="panel-register" hidden>
+    <legend>注 册</legend>
+    <div class="row email-wrap"><label>邮箱</label><input id="rg-email" type="text" autocomplete="off">
+      <div class="af-pop" id="af-pop-rg" hidden>
+        <div class="af-head"><span>自动填充</span><button class="af-close" title="关闭">×</button></div>
+        <div class="af-item" id="af-item-rg"><span class="af-avatar">A</span><span>AxxxWT@chat.com</span></div>
+      </div>
+    </div>
+    <div class="row"><label>用户名</label><input id="rg-user" type="text"></div>
+    <div class="row"><label>密码</label><input id="rg-pass" type="password"></div>
+    <button class="btn" id="rg-btn" type="button">提 交</button>
+    <div class="switch">已有账号？<a id="to-login">返回登录</a></div>
+  </fieldset>
+
+  <div id="resp">
+    <pre class="json" id="resp-json"></pre>
+    <div class="plain" id="resp-plain"></div>
+  </div>
+
+  <footer>ReefTrace v0.9.2-beta</footer>
+</div>
+
+<script>
+/* ================= /u/sign 孤儿接口（spec §4.3 / copy.md §5；2026-12-06 切换式重构） =================
+ * 登录（新增）：oceansee@amail.com + test + 123456 → "登录成功" → adminLoggedIn=true → 跳 rfmap_admin.html；
+ *              其他任意组合 → "登录失败：该用户未注册"（与主站 §4.2 同口径）。
+ * 注册（漏洞保留）：密码=123456（邮箱/用户名乱填均可）→ JSON <pre> 报错（debug_info 泄露 test）+ uSignLeakFound=true；
+ *              其他任意值 → "注册失败：服务已关闭"（copy.md 原文）。
+ * env=friend（朋友电脑浏览器）：不弹邮箱自动填充、不写主角键。 */
+var qs = new URLSearchParams(location.search);
+var ENVQ = qs.get('env') ? '?env=' + qs.get('env') : '';
+var FRIEND_ENV = qs.get('env') === 'friend';
+
+var panelLogin = document.getElementById('panel-login');
+var panelRegister = document.getElementById('panel-register');
+var liEmail = document.getElementById('li-email');
+var liUser = document.getElementById('li-user');
+var liPass = document.getElementById('li-pass');
+var liBtn = document.getElementById('li-btn');
+var rgEmail = document.getElementById('rg-email');
+var rgUser = document.getElementById('rg-user');
+var rgPass = document.getElementById('rg-pass');
+var rgBtn = document.getElementById('rg-btn');
+var respJson = document.getElementById('resp-json');
+var respPlain = document.getElementById('resp-plain');
+
+/* ---------- 登录/注册切换 ---------- */
+function showRespJson() {
+  respPlain.style.display = 'none';
+  /* JSON 文案逐字来自用户指令（2026-12-06 判定树重构），<span> 拼接仅做语法高亮，不改动任何字符 */
+  respJson.innerHTML =
+    '{\n' +
+    '  <span class="k">"status"</span>: <span class="s">"error"</span>,\n' +
+    '  <span class="k">"code"</span>: <span class="s">500</span>,\n' +
+    '  <span class="k">"msg"</span>: <span class="s">"SQLSTATE[23000]: Integrity constraint violation: 1062"</span>,\n' +
+    '  <span class="k">"debug_info"</span>: <span class="s">"Duplicate entry \'e10adc3949ba59abbe56e057f20f883e\' for key \'idx_password\'. Existing record -> User: \'test\', Email: \'oceansee@amail.com\'"</span>\n' +
+    '}';
+  respJson.style.display = 'block';
+}
+function showRespPlain(text, ok) {
+  respJson.style.display = 'none';
+  respPlain.textContent = text;
+  respPlain.className = ok ? 'plain ok' : 'plain';
+  respPlain.style.display = 'block';
+}
+function clearResp() {
+  respJson.style.display = 'none';
+  respPlain.style.display = 'none';
+}
+document.getElementById('to-register').addEventListener('click', function () {
+  panelLogin.hidden = true;
+  panelRegister.hidden = false;
+  clearResp();
+});
+document.getElementById('to-login').addEventListener('click', function () {
+  panelRegister.hidden = true;
+  panelLogin.hidden = false;
+  clearResp();
+});
+
+/* ---------- 邮箱自动填充浮窗（通用绑定函数；朋友环境跳过绑定） ----------
+ * 每个邮箱输入框各自挂一份浮窗实例：点击输入框弹出、点数据行填入、点×关闭、点页面空白处关闭 */
+function bindAutofill(emailInput, pop) {
+  function hide() { pop.hidden = true; }
+  emailInput.addEventListener('click', function () { pop.hidden = false; });
+  pop.querySelector('.af-item').addEventListener('click', function () {
+    emailInput.value = 'AxxxWT@chat.com';
+    hide();
+  });
+  pop.querySelector('.af-close').addEventListener('click', hide);
+  document.addEventListener('click', function (e) {
+    if (!pop.hidden && !e.target.closest('.email-wrap')) hide();
+  });
+}
+if (!FRIEND_ENV) {
+  bindAutofill(liEmail, document.getElementById('af-pop-li'));   /* 登录表单邮箱框 */
+  bindAutofill(rgEmail, document.getElementById('af-pop-rg'));   /* 注册表单邮箱框（2026-12-06 修复缺失） */
+}
+
+/* ---------- 登录提交（§4.2 同口径三字段完全匹配） ---------- */
+liBtn.addEventListener('click', function () {
+  if (!liEmail.value.trim()) { liEmail.focus(); return; }   /* 前端必填（演出口径与注册一致） */
+  if (liEmail.value === 'oceansee@amail.com' && liUser.value === 'test' && liPass.value === '123456') {
+    showRespPlain('登录成功', true);
+    if (!FRIEND_ENV) localStorage.setItem('adminLoggedIn', 'true');
+    setTimeout(function () { location.href = 'rfmap_admin.html' + ENVQ; }, 800);
+  } else {
+    showRespPlain('登录失败：该用户未注册', false);   /* copy.md §5 原文 */
+  }
+});
+
+/* ---------- 注册提交（2026-12-06 重构：4 层判定树，从上到下短路执行） ----------
+ * 第1层 基础格式：邮箱空/不含@ → "请输入有效的邮箱格式"；用户名/密码空或密码<6位 → "密码长度不能少于 6 位"
+ * 第2层 查重拦截：邮箱=oceansee@amail.com 或 用户名=test → "注册失败：该用户名或邮箱已存在，请直接登录"（不爆JSON、不置位）
+ * 第3层 核心漏洞：全新邮箱+用户名 + 密码=123456 → 黑色JSON（idx_password 唯一索引冲突，泄露 test）+ uSignLeakFound=true
+ * 第4层：其他任意值 → "注册失败：服务已关闭"（copy.md 原文） */
+rgBtn.addEventListener('click', function () {
+  var email = rgEmail.value.trim();
+  var user = rgUser.value.trim();
+  var pass = rgPass.value;
+  if (!email || email.indexOf('@') === -1) { showRespPlain('请输入有效的邮箱格式', false); return; }
+  if (!user || !pass || pass.length < 6) { showRespPlain('密码长度不能少于 6 位', false); return; }
+  if (email === 'oceansee@amail.com' || user === 'test') {
+    showRespPlain('注册失败：该用户名或邮箱已存在，请直接登录', false);
+    return;
+  }
+  if (pass === '123456') {
+    showRespJson();
+    if (!FRIEND_ENV) localStorage.setItem('uSignLeakFound', 'true');
+    return;
+  }
+  showRespPlain('注册失败：服务已关闭', false);
+});
+</script>
+</body>
+</html>
