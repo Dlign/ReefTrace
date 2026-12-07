@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>我的笔记本</title><!-- 【待确认】浏览器标签页标题未定义，暂用"我的笔记本" -->
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; font-family:"Microsoft YaHei","PingFang SC",sans-serif; }
+  :root { --taskbar-h: 48px; }
+
+  /* ===== 桌面 ===== */
+  /* 壁纸占位：后期替换为 assets/wallpaper.jpg（spec §1） */
+  #desktop {
+    position:absolute; top:0; left:0; right:0; bottom:var(--taskbar-h);
+    background:linear-gradient(135deg,#16324f 0%,#2a5298 55%,#6a85b6 100%);
+    user-select:none;
+    overflow:hidden;
+  }
+  /* 图标层铺满桌面，便于自由拖放（窗口在 DOM 中位于其上方，不受影响） */
+  #icons { position:absolute; inset:0; }
+  .app-icon {
+    position:absolute; width:86px; padding:8px 2px; text-align:center;
+    cursor:default; border-radius:6px;
+  }
+  .app-icon:hover { background:rgba(255,255,255,.14); }
+  .app-icon.dragging { opacity:.7; background:rgba(255,255,255,.18); }
+  .app-icon .tile {
+    width:48px; height:48px; margin:0 auto 5px; border-radius:10px;
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:19px; font-weight:bold;
+    background-size:cover; background-position:center;
+  }
+  .app-icon .label { color:#fff; font-size:12px; text-shadow:0 1px 2px rgba(0,0,0,.65); }
+
+  /* ===== 软件窗口（iframe） ===== */
+  .window {
+    position:absolute; width:720px; height:480px;
+    background:#fbfbfb; border:1px solid #7a7a7a; border-radius:6px;
+    box-shadow:0 10px 32px rgba(0,0,0,.45);
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  .window.active { border-color:#3f8fd6; box-shadow:0 10px 36px rgba(0,0,0,.55); }
+  .window.maximized { border-radius:0; border:none; }
+  .window.dragging, .window.resizing { transition:none; }
+  .titlebar {
+    height:32px; flex:0 0 auto;
+    background:linear-gradient(#f7f7f7,#e9e9e9);
+    display:flex; align-items:center; padding:0 0 0 10px; cursor:move;
+  }
+  .win-title { flex:1; font-size:13px; color:#333; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* Windows 细线风格窗口控制按钮：等宽 34px、图标 10x10 细线 SVG */
+  .win-controls { display:flex; height:100%; flex:0 0 auto; }
+  .win-controls button {
+    width:36px; height:100%; border:none; background:transparent;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; color:#555;
+  }
+  .win-controls button:hover { background:#dcdcdc; color:#222; }
+  .win-controls .btn-close:hover { background:#e81123; color:#fff; }
+  /* 置顶图钉（仅记事本窗口渲染）：平时灰度空心，激活实心变色 */
+  .btn-pin { color:#666; }
+  .btn-pin:hover { background:#dcdcdc; color:#222; }
+  .btn-pin .ic-pin-solid { display:none; }
+  .btn-pin.pinned { color:#4a9de0; }
+  .btn-pin.pinned .ic-pin-hollow { display:none; }
+  .btn-pin.pinned .ic-pin-solid { display:block; }
+  .win-controls svg { display:block; }
+  .window.maximized .ic-max { display:none; }
+  .window:not(.maximized) .ic-restore { display:none; }
+  .win-frame { flex:1; width:100%; border:none; background:#fff; }
+  .window.minimized { display:none; }
+
+  /* 边缘/四角拖拽调整大小的热区 */
+  .rs { position:absolute; z-index:5; }
+  .rs-n { top:-2px; left:8px; right:8px; height:5px; cursor:n-resize; }
+  .rs-s { bottom:-2px; left:8px; right:8px; height:5px; cursor:s-resize; }
+  .rs-e { right:-2px; top:8px; bottom:8px; width:5px; cursor:e-resize; }
+  .rs-w { left:-2px; top:8px; bottom:8px; width:5px; cursor:w-resize; }
+  .rs-ne { top:-3px; right:-3px; width:11px; height:11px; cursor:ne-resize; }
+  .rs-nw { top:-3px; left:-3px; width:11px; height:11px; cursor:nw-resize; }
+  .rs-se { bottom:-3px; right:-3px; width:11px; height:11px; cursor:se-resize; }
+  .rs-sw { bottom:-3px; left:-3px; width:11px; height:11px; cursor:sw-resize; }
+
+  /* ===== 任务栏（常驻，spec §7）— Win10 比例 ===== */
+  #taskbar {
+    position:absolute; left:0; right:0; bottom:0; height:var(--taskbar-h);
+    background:rgba(16,20,28,.95);
+    display:flex; align-items:center; padding:0 0 0 0;
+    z-index:100000;
+  }
+  #start-btn {
+    width:48px; height:100%; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  #start-btn:hover { background:rgba(255,255,255,.12); }
+  #start-btn.on { background:rgba(255,255,255,.18); }
+  #task-buttons { flex:1; display:flex; gap:4px; overflow:hidden; height:100%; align-items:center; padding-left:4px; }
+  .task-btn {
+    height:44px; margin:2px 0;                /* 任务栏 48px：上下各留 2px，色块不顶边 */
+    padding:0 12px; min-width:120px; max-width:220px;
+    background:transparent; color:#c9c9c9;
+    border:none; border-radius:4px; font-size:12px; cursor:pointer;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    position:relative; flex:0 1 auto; text-align:left;
+    display:flex; align-items:center; justify-content:center;
+    transition:background-color .2s;
+  }
+  .task-btn:hover { background:rgba(255,255,255,.05); }  /* 悬停：更淡的半透明色 */
+  .task-btn.active { background:rgba(255,255,255,.1); color:#fff; }  /* 激活：半透明浅灰 + 文字高亮 */
+  .task-btn.active:hover { background:rgba(255,255,255,.1); }
+  .task-btn.active::after {           /* 激活窗口底边蓝色高亮指示条 */
+    content:''; position:absolute; left:6px; right:6px; bottom:2px; height:3px;
+    background:#4aa3e8; border-radius:1px;
+  }
+  .task-btn.minimized { opacity:.72; }
+  .task-btn.minimized:hover { opacity:1; }
+
+  /* ===== 系统托盘（右下角） ===== */
+  #tray { display:flex; align-items:center; height:100%; padding-right:2px; }
+  /* CChat 托盘小图标：最小化/挂起时保留（spec §3.2）；占位图标，后期替换 assets/icons/cchat_tray.png */
+  #cchat-tray {
+    position:relative; width:30px; height:30px; border-radius:6px;
+    background:#4a9de0; color:#fff; font-size:12px; font-weight:bold;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    margin-right:6px;
+  }
+  #cchat-tray:hover { filter:brightness(1.12); }
+  #cchat-tray .badge {
+    position:absolute; top:-5px; right:-5px; min-width:16px; height:16px;
+    padding:0 4px; background:#e53935; border-radius:8px;
+    color:#fff; font-size:10px; line-height:16px; text-align:center;
+  }
+  .tray-btn {
+    min-width:30px; height:34px; padding:0 5px;
+    display:flex; align-items:center; justify-content:center;
+    color:#d8d8d8; font-size:12.5px; cursor:pointer; border-radius:3px;
+  }
+  .tray-btn:hover { background:rgba(255,255,255,.12); }
+  .tray-btn.flash { background:rgba(255,255,255,.28); }
+  #clock {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    height:100%; padding:0 10px 0 8px; cursor:default; line-height:1.3;
+  }
+  #clock:hover { background:rgba(255,255,255,.08); }
+  #clock-time { font-size:12.5px; color:#f0f0f0; }
+  #clock-date { font-size:10.5px; color:#b8b8b8; }
+
+  /* ===== 开始菜单（UI 摆设） ===== */
+  #start-menu {
+    position:absolute; left:4px; bottom:calc(var(--taskbar-h) + 4px); width:280px;
+    background:rgba(28,32,40,.97); border:1px solid rgba(255,255,255,.08);
+    border-radius:8px; box-shadow:0 12px 40px rgba(0,0,0,.55);
+    z-index:100002; overflow:hidden; color:#e8e8e8;
+  }
+  .sm-user {
+    display:flex; align-items:center; gap:10px; padding:14px 16px;
+    border-bottom:1px solid rgba(255,255,255,.08); font-size:13px;
+  }
+  .sm-avatar {
+    width:36px; height:36px; border-radius:50%; background:#4a9de0;
+    display:flex; align-items:center; justify-content:center; font-weight:bold; color:#fff;
+  }
+  .sm-list { padding:6px; }
+  .sm-item {
+    display:flex; align-items:center; gap:10px;
+    padding:9px 12px; font-size:13px; border-radius:4px; cursor:pointer; color:#dcdcdc;
+  }
+  .sm-item:hover { background:rgba(255,255,255,.08); }
+  .sm-item:active { background:rgba(255,255,255,.16); }
+  .sm-item svg { flex:0 0 auto; color:#9fb6cc; }
+  .sm-sep { height:1px; background:rgba(255,255,255,.08); margin:4px 8px; }
+
+  /* ===== CChat 新消息预览弹窗（右下角，spec §3.2） ===== */
+  #cchat-popup {
+    position:absolute; right:10px; bottom:calc(var(--taskbar-h) + 6px); width:264px;
+    background:#fff; border-radius:8px;
+    box-shadow:0 6px 26px rgba(0,0,0,.42);
+    z-index:100001; cursor:pointer; overflow:hidden;
+  }
+  /* × 在弹窗左上角（spec §3.2：点弹窗左上角 × 关闭弹窗） */
+  #popup-close {
+    position:absolute; top:2px; left:2px; width:24px; height:22px;
+    border:none; background:transparent; color:#999; font-size:14px; cursor:pointer;
+  }
+  #popup-close:hover { color:#333; background:#eee; }
+  #popup-body { display:flex; align-items:center; gap:10px; padding:14px 12px 12px 14px; }
+  .popup-avatar {
+    width:40px; height:40px; flex:0 0 auto; border-radius:50%;
+    background:#4a9de0; color:#fff; font-weight:bold; font-size:15px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .popup-nick { font-size:13px; font-weight:bold; color:#222; }
+  .popup-preview {
+    font-size:12px; color:#666; margin-top:3px;
+    max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+</style>
+</head>
+<body>
+
+  <div id="desktop">
+    <div id="icons"></div>
+    <!-- 软件窗口由 JS 动态创建，iframe 加载对应 html（spec §7） -->
+  </div>
+
+  <!-- CChat 新消息预览弹窗（默认隐藏） -->
+  <div id="cchat-popup" hidden>
+    <button id="popup-close" title="关闭弹窗">×</button>
+    <div id="popup-body">
+      <div class="popup-avatar" id="popup-avatar">友</div><!-- 头像占位，后期替换 assets/icons/ 资源 -->
+      <div>
+        <div class="popup-nick" id="popup-nick">朋友</div><!-- 昵称占位：spec 待确认#2 -->
+        <div class="popup-preview" id="popup-preview">（消息预览占位）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 开始菜单（记事本入口可用，其余项仅 UI 摆设） -->
+  <div id="start-menu" hidden>
+    <div class="sm-user">
+      <div class="sm-avatar">A</div>
+      <div>Administrator</div>
+    </div>
+    <div class="sm-list">
+      <div class="sm-item" id="sm-notepad" title="记事本"><svg width="15" height="15" viewBox="0 0 16 16"><rect x="3" y="1.5" width="10" height="13" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.1"/><line x1="5.5" y1="5" x2="10.5" y2="5" stroke="currentColor" stroke-width="1.1"/><line x1="5.5" y1="8" x2="10.5" y2="8" stroke="currentColor" stroke-width="1.1"/><line x1="5.5" y1="11" x2="8.5" y2="11" stroke="currentColor" stroke-width="1.1"/></svg>记事本</div>
+      <div class="sm-item"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M1.5 3.5 h4 l1.5 2 h7.5 v8 h-13 Z" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>文件</div>
+      <div class="sm-item"><svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M8 1.5 v2.2 M8 12.3 v2.2 M1.5 8 h2.2 M12.3 8 h2.2 M3.4 3.4 l1.6 1.6 M11 11 l1.6 1.6 M12.6 3.4 L11 5 M5 11 l-1.6 1.6" stroke="currentColor" stroke-width="1.1"/></svg>设置</div>
+      <div class="sm-item"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1.5 v6" stroke="currentColor" stroke-width="1.2"/><path d="M4.2 3.6 a5.6 5.6 0 1 0 7.6 0" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>电源</div>
+    </div>
+    <div class="sm-sep"></div>
+    <div class="sm-list">
+      <div class="sm-item"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1.5 v6" stroke="currentColor" stroke-width="1.2"/><path d="M4.2 3.6 a5.6 5.6 0 1 0 7.6 0" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>关机</div>
+      <div class="sm-item"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 14 V3 M4.5 6.5 L8 3 L11.5 6.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>注销</div>
+    </div>
+  </div>
+
+  <!-- 任务栏：常驻 -->
+  <div id="taskbar">
+    <div id="start-btn" title="开始">
+      <svg width="18" height="18" viewBox="0 0 16 16"><path fill="#4aa3e8" d="M1 1h6.4v6.4H1zM8.6 1H15v6.4H8.6zM1 8.6h6.4V15H1zM8.6 8.6H15V15H8.6z"/></svg>
+    </div>
+    <div id="task-buttons"></div>
+    <div id="tray">
+      <div id="cchat-tray" hidden title="CChat">C<span class="badge" hidden></span></div>
+      <!-- 排列顺序：输入法、音量、Wi-Fi、时间日期（CChat 托盘右侧） -->
+      <div class="tray-btn" id="ime-btn" title="输入法（占位）">中</div>
+      <div class="tray-btn" id="vol-btn" title="音量">
+        <svg width="15" height="15" viewBox="0 0 16 16"><path d="M2 6 h3 l4 -3.2 v10.4 L5 10 H2 Z" fill="currentColor"/><path d="M11.2 5.6 a3.6 3.6 0 0 1 0 4.8 M13 4 a6 6 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+      </div>
+      <div class="tray-btn" id="wifi-btn" title="Wi-Fi">
+        <svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 13.2 L5.6 10.6 a3.6 3.6 0 0 1 4.8 0 Z" fill="currentColor"/><path d="M3.4 8.4 a6.6 6.6 0 0 1 9.2 0 M1.4 6 a9.6 9.6 0 0 1 13.2 0" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+      </div>
+      <div id="clock" title="北京时间">
+        <div id="clock-time">--:--</div>
+        <div id="clock-date">----/--/--</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* =========================================================
+ * 桌面壳 index.html — 第三幕主线框架（spec.md §1 / §3.2 / §7 / §9）
+ * 窗口管理与 CChat 三态框架；各软件页面为占位 html。
+ * ========================================================= */
+
+var TB_H = 48;  /* 任务栏高度，与 CSS --taskbar-h 保持一致 */
+
+/* 应用注册表（数据驱动，spec §9：增量=加数据） */
+var APPS = [
+  /* minW/minH：窗口最小尺寸（2026-12-01 用户确认，CChat 650x500；其余默认 360x240） */
+  { id:'cchat',    name:'CChat',     src:'software/cchat.html',    icon:'assets/icons/cchat.png',    tile:'C',  color:'#4a9de0', minW:650, minH:500 },
+  /* notepad 不上桌面（2026-12-01 用户确认）：入口=开始菜单/双击桌面 txt 文件；桌面保留固定「海岛.txt」 */
+  { id:'notepad',  name:'记事本',    src:'software/notepad.html',  icon:'assets/icons/notepad.png',  tile:'记', color:'#c98a2d', desktop:false },
+  { id:'browser',  name:'浏览器',    src:'browser/browser.html',   icon:'assets/icons/browser.png',  tile:'e',  color:'#5ca653' },
+  { id:'yyremote', name:'YY远程',    src:'software/yyremote.html', icon:'assets/icons/yyremote.png', tile:'YY', color:'#8e6cd9' },
+  { id:'map',      name:'weiweimap', src:'software/map.html',      icon:'assets/icons/map.png',      tile:'图', color:'#3f9d8f' },
+  /* friendpc 不在桌面：由远程会话流程打开（spec §7），任务栏按钮文案按 spec 固定 */
+  { id:'friendpc', name:'远程会话 - Iruri 的电脑', src:'software/friendpc.html', icon:'', tile:'友', color:'#d95f4a', desktop:false, taskLabel:'远程会话 - Iruri 的电脑', minW:800, minH:600 }
+];
+
+var desktop   = document.getElementById('desktop');
+var iconsEl   = document.getElementById('icons');
+var taskBtns  = document.getElementById('task-buttons');
+var trayEl    = document.getElementById('cchat-tray');
+var badgeEl   = trayEl.querySelector('.badge');
+var popupEl   = document.getElementById('cchat-popup');
+var popupPrev = popupEl.querySelector('.popup-preview');
+var popupAvatar = document.getElementById('popup-avatar');
+var popupNick = document.getElementById('popup-nick');
+
+var zTop = 10;                 /* 窗口 z-index 计数：活动窗口置顶（待确认#14 已定结论） */
+var windows = new Map();       /* appId -> {el, frame, taskBtn, app, minimized, maximized, prevRect} */
+var activeId = null;
+var openCount = 0;
+
+/* 桌面容器不允许滚动：窗口越界部分直接裁剪，防止内容被程序化滚动移出视野 */
+desktop.addEventListener('scroll', function () {
+  if (desktop.scrollLeft !== 0) desktop.scrollLeft = 0;
+  if (desktop.scrollTop !== 0) desktop.scrollTop = 0;
+});
+
+/* ---------- 桌面图标（双击打开 + 按住拖动，松开吸附网格） ---------- */
+var ICON_W = 86, ICON_H = 85;
+var GRID_X = 80, GRID_Y = 100;          /* 隐形对齐网格，网格原点 (10,10) */
+var GRID_OX = 10, GRID_OY = 10;
+/* 图标坐标持久化（2026-12-01 用户需求）：桌面图标坐标绝对固定——
+ * 拖动/互换后写入 localStorage.desktop_icon_pos；新增/删除 txt 只做单点 DOM 追加/移除，
+ * 绝不全量重绘（防止原有图标漂移） */
+var ICON_POS_KEY = 'desktop_icon_pos';
+function loadIconPos() {
+  try { var v = JSON.parse(localStorage.getItem(ICON_POS_KEY)); if (v && typeof v === 'object' && !(v instanceof Array)) return v; } catch (e) {}
+  return {};
+}
+var iconPosMap = loadIconPos();
+function persistIconPos() { localStorage.setItem(ICON_POS_KEY, JSON.stringify(iconPosMap)); }
+function setIconPos(key, col, row) { iconPosMap[key] = [col, row]; persistIconPos(); }
+function posKeyOf(el) { return el.dataset.poskey || ''; }
+/* 按 key 恢复持久化坐标；无存档时落默认格并立即落盘 */
+function placeIcon(el, key, defCol, defRow) {
+  el.dataset.poskey = key;
+  var p = iconPosMap[key];
+  if (!Array.isArray(p)) { p = [defCol, defRow]; iconPosMap[key] = p; persistIconPos(); }
+  el.style.left = (GRID_OX + p[0] * GRID_X) + 'px';
+  el.style.top = (GRID_OY + p[1] * GRID_Y) + 'px';
+}
+
+APPS.forEach(function (app, i) {
+  if (app.desktop === false) return;
+  var el = document.createElement('div');
+  el.className = 'app-icon';
+  placeIcon(el, app.id, 0, i);   /* 默认按网格纵向排布（col0），有存档则恢复上次坐标 */
+  el.innerHTML =
+    '<div class="tile" style="background-color:' + app.color + ';background-image:url(\'' + app.icon + '\')">' + app.tile + '</div>' +
+    '<div class="label">' + app.name + '</div>';
+  el.addEventListener('dblclick', function () { openApp(app.id); });
+  makeIconDraggable(el);
+  iconsEl.appendChild(el);
+});
+
+/* ---------- 桌面文件（2026-12-01 用户需求：记事本保存的 txt 渲染为桌面图标） ----------
+ * localStorage.desktop_files：玩家在记事本另存的新 txt 文件名列表（UI 状态键，与 notepad.html 共读写）
+ * 海岛.txt 为固定桌面文件；动态图标渲染时自动避开已占用网格；参与统一的拖拽网格/互换逻辑 */
+var DESKTOP_FILES_KEY = 'desktop_files';
+var FIXED_TXT_FILE = '海岛.txt';
+var FIXED_REMOVED_KEY = 'desktop_fixed_removed';   /* 玩家删除默认笔记后置 1：固定图标不再渲染、notepad 不回填 */
+function loadDesktopFiles() {
+  try {
+    var v = JSON.parse(localStorage.getItem(DESKTOP_FILES_KEY));
+    if (Array.isArray(v)) return v.filter(function (n) { return typeof n === 'string' && n; });
+  } catch (e) {}
+  return [];
+}
+function persistDesktopFiles(list) { localStorage.setItem(DESKTOP_FILES_KEY, JSON.stringify(list)); }   /* 当前仅记事本侧写入，保留接口备用 */
+function fixedTxtVisible() { return localStorage.getItem(FIXED_REMOVED_KEY) !== '1'; }
+function nextFreeCell() {
+  var occ = {};
+  iconsEl.querySelectorAll('.app-icon').forEach(function (o) {
+    var c = Math.round((o.offsetLeft - GRID_OX) / GRID_X), r = Math.round((o.offsetTop - GRID_OY) / GRID_Y);
+    occ[c + ',' + r] = true;
+  });
+  var maxRow = Math.max(0, Math.floor((desktop.clientHeight - GRID_OY - ICON_H) / GRID_Y));
+  for (var c = 0; c < 200; c++) {
+    for (var r = 0; r <= maxRow; r++) if (!occ[c + ',' + r]) return [c, r];
+  }
+  return [0, 0];   /* 理论不可达兜底 */
+}
+function cellOccupied(col, row) {
+  var found = false;
+  iconsEl.querySelectorAll('.app-icon').forEach(function (o) {
+    if (found) return;
+    var c = Math.round((o.offsetLeft - GRID_OX) / GRID_X), r = Math.round((o.offsetTop - GRID_OY) / GRID_Y);
+    if (c === col && r === row) found = true;
+  });
+  return found;
+}
+function createTxtIcon(name) {
+  /* 幂等：同名图标已存在则不重复创建 */
+  if (iconsEl.querySelector('.txt-icon[data-file="' + name + '"]')) return;
+  var el = document.createElement('div');
+  el.className = 'app-icon txt-icon';
+  el.dataset.file = name;
+  var key = 'txt:' + name;
+  var saved = iconPosMap[key];
+  /* 优先恢复持久化坐标（且该格当前无人占用）；否则按顺序找第一个空网格追加（绝不顶替已有图标） */
+  var cell = (Array.isArray(saved) && !cellOccupied(saved[0], saved[1])) ? saved : nextFreeCell();
+  setIconPos(key, cell[0], cell[1]);
+  el.style.left = (GRID_OX + cell[0] * GRID_X) + 'px';
+  el.style.top = (GRID_OY + cell[1] * GRID_Y) + 'px';
+  el.innerHTML =
+    '<div class="tile" style="background-color:#eef1f4;background-image:none;color:#5a6472;font-size:13px;">txt</div>' +
+    '<div class="label">' + name + '</div>';
+  el.addEventListener('dblclick', function () { openTxtFile(name); });
+  makeIconDraggable(el);
+  iconsEl.appendChild(el);
+}
+/* 启动时按存档一次性渲染（此后新增/删除均为单点 DOM 操作，绝不全量重绘） */
+loadDesktopFiles().forEach(createTxtIcon);
+if (fixedTxtVisible()) createTxtIcon(FIXED_TXT_FILE);
+
+/* 新文件：在第一个空网格单独追加图标（不触碰任何已有图标 DOM） */
+function addTxtIcon(name) { createTxtIcon(name); }
+/* 删除文件：仅移除对应图标 DOM 并清理其坐标存档，其余图标位置保持不动（不回位、不补位） */
+function removeTxtIcon(name) {
+  var el = iconsEl.querySelector('.txt-icon[data-file="' + name + '"]');
+  if (el) el.remove();
+  delete iconPosMap['txt:' + name];
+  persistIconPos();
+}
+/* storage 兜底：按存储实况差量同步（缺失的补建、多余的移除，均单点操作） */
+function syncTxtIcons() {
+  var wanted = loadDesktopFiles();
+  if (fixedTxtVisible()) wanted = wanted.concat([FIXED_TXT_FILE]);
+  var have = {};
+  iconsEl.querySelectorAll('.txt-icon').forEach(function (o) {
+    var f = o.dataset.file;
+    if (wanted.indexOf(f) < 0) { o.remove(); delete iconPosMap['txt:' + f]; }
+    else have[f] = true;
+  });
+  wanted.forEach(function (n) { if (!have[n]) createTxtIcon(n); });
+  persistIconPos();
+}
+
+/* 双击 txt 图标 / 开始菜单入口：区分打开来源（2026-12-01 用户需求）
+ * 窗口已开 → 复用窗口 + postMessage 定位/新建标签
+ * 窗口未开 → 首次创建带 URL 参数：?file=xxx（定位该文件标签）/ ?source=app（空白"无标题"标签） */
+var pendingNotepadMsg = null;
+function openTxtFile(name) {
+  if (windows.has('notepad')) {
+    openApp('notepad');
+    pendingNotepadMsg = { type: 'notepad-open', file: name };
+    flushNotepad();
+  } else {
+    openApp('notepad', 'file=' + encodeURIComponent(name));
+  }
+}
+/* 开始菜单入口：打开记事本并新建空白"无标题"标签页（不加载海岛.txt） */
+function openNotepadNew() {
+  if (windows.has('notepad')) {
+    openApp('notepad');
+    pendingNotepadMsg = { type: 'notepad-new' };
+    flushNotepad();
+  } else {
+    openApp('notepad', 'source=app');
+  }
+}
+function flushNotepad() {
+  if (!pendingNotepadMsg) return;
+  var w = windows.get('notepad');
+  if (!w || !w.frameLoaded) return;
+  try { w.frame.contentWindow.postMessage(pendingNotepadMsg, '*'); } catch (e) {}
+  pendingNotepadMsg = null;
+}
+
+function makeIconDraggable(el) {
+  el.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    var sx = e.clientX, sy = e.clientY;
+    var ol = el.offsetLeft, ot = el.offsetTop;
+    var moved = false;
+    el.classList.add('dragging');
+    function move(ev) {
+      var dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;  /* 小于阈值不算拖动，避免误触 */
+      moved = true;
+      var x = Math.max(0, Math.min(ol + dx, desktop.clientWidth - ICON_W));
+      var y = Math.max(0, Math.min(ot + dy, desktop.clientHeight - ICON_H));
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+    }
+    function up() {
+      el.classList.remove('dragging');
+      if (moved) {
+        /* 松开时吸附到隐形网格，并限制在桌面边界内（按网格行列数钳制） */
+        var maxCol = Math.max(0, Math.floor((desktop.clientWidth - GRID_OX - ICON_W) / GRID_X));
+        var maxRow = Math.max(0, Math.floor((desktop.clientHeight - GRID_OY - ICON_H) / GRID_Y));
+        var tCol = Math.max(0, Math.min(Math.round((el.offsetLeft - GRID_OX) / GRID_X), maxCol));
+        var tRow = Math.max(0, Math.min(Math.round((el.offsetTop - GRID_OY) / GRID_Y), maxRow));
+        /* 位置占用检测：目标格已被其他图标占用 → 两图标互换位置（原落点格还给对方，符合真实桌面手感） */
+        var oCol = Math.round((ol - GRID_OX) / GRID_X);
+        var oRow = Math.round((ot - GRID_OY) / GRID_Y);
+        var occupant = null;
+        var all = iconsEl.querySelectorAll('.app-icon');
+        for (var i = 0; i < all.length; i++) {
+          if (all[i] === el) continue;
+          var c = Math.round((all[i].offsetLeft - GRID_OX) / GRID_X);
+          var r = Math.round((all[i].offsetTop - GRID_OY) / GRID_Y);
+          if (c === tCol && r === tRow) { occupant = all[i]; break; }
+        }
+        if (occupant) {
+          occupant.style.left = (GRID_OX + oCol * GRID_X) + 'px';
+          occupant.style.top = (GRID_OY + oRow * GRID_Y) + 'px';
+          setIconPos(posKeyOf(occupant), oCol, oRow);   /* 互换后双方坐标都落盘 */
+        }
+        el.style.left = (GRID_OX + tCol * GRID_X) + 'px';
+        el.style.top = (GRID_OY + tRow * GRID_Y) + 'px';
+        setIconPos(posKeyOf(el), tCol, tRow);
+      }
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+    }
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  });
+}
+
+/* ---------- 窗口管理 ---------- */
+function getApp(id) {
+  for (var i = 0; i < APPS.length; i++) if (APPS[i].id === id) return APPS[i];
+  return null;
+}
+
+function openApp(id, extraQuery) {
+  var app = getApp(id);
+  if (!app) return;
+  if (windows.has(id)) {           /* 【待确认】spec 未定义重复打开行为，按单实例处理：聚焦已有窗口 */
+    restoreWindow(id);
+    focusWindow(id);
+  } else {
+    createWindow(app, extraQuery);
+  }
+  if (id === 'cchat') {            /* 打开 CChat = 进入对话：未读清零（持久化）、弹窗关闭（spec §3.2） */
+    cchat.opened = true;
+    cchat.unread = 0;
+    localStorage.setItem('cchat_unread', '0');
+    updateTray();
+    hidePopup();
+    /* 窗口已存在且已加载：直接通知跳转最近会话 + 冲账；新开/未就绪窗口由 cchat-ready 握手兜底 */
+    var cw = windows.get('cchat');
+    if (cw && cw.frameLoaded) {
+      try { cw.frame.contentWindow.postMessage({ type: 'cchat-open-chat', from: cchat.lastFrom }, '*'); }
+      catch (e) { /* 忽略 */ }
+      flushCChatPending();
+    }
+  }
+}
+
+function createWindow(app, extraQuery) {
+  var el = document.createElement('div');
+  el.className = 'window';
+  /* 级联默认位置：钳制在视口内，防止窗口整体越界导致桌面容器被滚动 */
+  var vw = window.innerWidth, vh = window.innerHeight - TB_H;
+  var defX = Math.min(70 + openCount * 26, Math.max(8, vw - 730));
+  var defY = Math.min(36 + openCount * 26, Math.max(8, vh - 490));
+  el.style.left = defX + 'px';
+  el.style.top  = defY + 'px';
+  openCount++;
+
+  /* 创建时即按应用最小尺寸钳制（拖拽极限一致，防止默认尺寸低于 minW/minH） */
+  el.style.width  = Math.max(720, app.minW || 360) + 'px';
+  el.style.height = Math.max(480, app.minH || 240) + 'px';
+
+  /* 置顶图钉：仅记事本窗口渲染（spec §7，2026-11-30 用户确认） */
+  var pinHtml = app.id === 'notepad'
+    ? '<button class="btn-pin" title="置顶">' +
+        '<svg class="ic-pin-hollow" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1.5 h4 v3 l1.2 1.8 h-6.4 L3 4.5 z" fill="none" stroke="currentColor" stroke-width="1"/><line x1="5" y1="6.3" x2="5" y2="9" stroke="currentColor" stroke-width="1"/></svg>' +
+        '<svg class="ic-pin-solid" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1.5 h4 v3 l1.2 1.8 h-6.4 L3 4.5 z" fill="currentColor"/><line x1="5" y1="6.3" x2="5" y2="9" stroke="currentColor" stroke-width="1"/></svg>' +
+      '</button>'
+    : '';
+
+  el.innerHTML =
+    '<div class="titlebar">' +
+      '<span class="win-title">' + app.name + '</span>' +
+      '<span class="win-controls">' +
+        pinHtml +
+        '<button class="btn-min" title="最小化">' +
+          '<svg width="10" height="10" viewBox="0 0 10 10"><line x1="0" y1="5.5" x2="10" y2="5.5" stroke="currentColor" stroke-width="1"/></svg>' +
+        '</button>' +
+        '<button class="btn-max" title="最大化">' +
+          '<svg class="ic-max" width="10" height="10" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg>' +
+          '<svg class="ic-restore" width="10" height="10" viewBox="0 0 10 10"><path d="M2.5 2.5 V0.5 H9.5 V7.5 H7.5" fill="none" stroke="currentColor" stroke-width="1"/><rect x="0.5" y="2.5" width="7" height="7" fill="#fbfbfb" stroke="currentColor" stroke-width="1"/></svg>' +
+        '</button>' +
+        '<button class="btn-close" title="关闭">' +
+          '<svg width="10" height="10" viewBox="0 0 10 10"><path d="M0.5 0.5 L9.5 9.5 M9.5 0.5 L0.5 9.5" stroke="currentColor" stroke-width="1"/></svg>' +
+        '</button>' +
+      '</span>' +
+    '</div>' +
+    /* iframe src 加 cache-bust：避免旧文件被浏览器启发式缓存长期 304（开发期频繁改页必需）；extraQuery 为按次打开的来源参数（如记事本 source=app / file=xxx） */
+    '<iframe class="win-frame" src="' + app.src + '?t=' + Date.now() + (extraQuery ? '&' + extraQuery : '') + '"></iframe>' +
+    /* 四边 + 四角 resize 热区 */
+    '<div class="rs rs-n" data-dir="n"></div><div class="rs rs-s" data-dir="s"></div>' +
+    '<div class="rs rs-e" data-dir="e"></div><div class="rs rs-w" data-dir="w"></div>' +
+    '<div class="rs rs-ne" data-dir="ne"></div><div class="rs rs-nw" data-dir="nw"></div>' +
+    '<div class="rs rs-se" data-dir="se"></div><div class="rs rs-sw" data-dir="sw"></div>';
+
+  var frame = el.querySelector('.win-frame');
+
+  var taskBtn = document.createElement('button');
+  taskBtn.className = 'task-btn';
+  taskBtn.textContent = app.taskLabel || app.name;   /* 远程会话按钮文案按 spec §7 固定 */
+  taskBtn.addEventListener('click', function () {
+    /* 【待确认】spec 未定义任务栏按钮点击行为，按惯例实现：激活中点击=最小化，否则恢复+置顶 */
+    var w = windows.get(app.id);
+    if (!w) return;
+    if (w.minimized) { restoreWindow(app.id); focusWindow(app.id); }
+    else if (activeId === app.id) { minimizeWindow(app.id); }
+    else { focusWindow(app.id); }
+  });
+
+  desktop.appendChild(el);
+  taskBtns.appendChild(taskBtn);
+
+  var w = { el: el, frame: frame, taskBtn: taskBtn, app: app, minimized: false, maximized: false, prevRect: null, pinned: false };
+  windows.set(app.id, w);
+
+  el.addEventListener('mousedown', function () { focusWindow(app.id); });
+  var pinBtn = el.querySelector('.btn-pin');
+  if (pinBtn) {
+    pinBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      w.pinned = !w.pinned;
+      pinBtn.classList.toggle('pinned', w.pinned);
+      pinBtn.title = w.pinned ? '取消置顶' : '置顶';
+      if (w.pinned) focusWindow(app.id);   /* 激活时立即提到最高层 */
+    });
+  }
+  el.querySelector('.btn-min').addEventListener('click', function () { minimizeWindow(app.id); });
+  el.querySelector('.btn-max').addEventListener('click', function () { toggleMaximize(app.id); });
+  el.querySelector('.btn-close').addEventListener('click', function () { closeWindow(app.id); });
+  el.querySelector('.titlebar').addEventListener('dblclick', function (e) {
+    if (e.target.closest('button')) return;
+    toggleMaximize(app.id);
+  });
+  makeDraggable(w);
+  makeResizable(w);
+  frame.addEventListener('load', function () {
+    w.frameLoaded = true;   /* 就绪后 flushCChatPending 才允许投递（未加载前 postMessage 会丢进 about:blank） */
+    /* 同源：iframe 内点击也抢占焦点（活动窗口置顶） */
+    try {
+      frame.contentDocument.addEventListener('mousedown', function () { focusWindow(app.id); });
+    } catch (e) { /* 跨源时忽略 */ }
+    if (app.id === 'notepad') flushNotepad();   /* 双击 txt/开始菜单后窗口才创建：就绪即投递挂起消息 */
+  });
+
+  focusWindow(app.id);
+  if (app.id === 'cchat') updateTray();
+}
+
+function focusWindow(id) {
+  var w = windows.get(id);
+  if (!w || w.minimized) return;
+  zTop++;
+  w.el.style.zIndex = zTop;
+  /* 置顶窗口（仅记事本）锁定全局最高：任何窗口聚焦后，置顶窗仍压在其上 */
+  windows.forEach(function (pw) {
+    if (pw.pinned && pw !== w && !pw.minimized) { zTop++; pw.el.style.zIndex = zTop; }
+  });
+  if (activeId && windows.has(activeId)) windows.get(activeId).el.classList.remove('active');
+  if (activeId && windows.has(activeId)) windows.get(activeId).taskBtn.classList.remove('active');
+  w.el.classList.add('active');
+  w.taskBtn.classList.add('active');
+  activeId = id;
+}
+
+function minimizeWindow(id) {
+  var w = windows.get(id);
+  if (!w) return;
+  w.minimized = true;
+  w.el.classList.add('minimized');
+  w.taskBtn.classList.add('minimized');
+  w.taskBtn.classList.remove('active');
+  if (activeId === id) activeId = null;
+  if (id === 'cchat') updateTray();   /* 最小化 → 托盘小图标保留（spec §3.2） */
+}
+
+function restoreWindow(id) {
+  var w = windows.get(id);
+  if (!w) return;
+  w.minimized = false;
+  w.el.classList.remove('minimized');
+  w.taskBtn.classList.remove('minimized');
+  if (id === 'cchat') updateTray();
+}
+
+function closeWindow(id) {
+  var w = windows.get(id);
+  if (!w) return;
+  /* 远程会话防误触（2026-12-04）：远程中点标题栏 X 需原生 confirm；
+   * 确认 → 关会话窗、remoteActive=false、"上次连接：刚刚"、自动回到 YY远程；取消 → 无事发生 */
+  if (id === 'friendpc' && localStorage.getItem('remoteActive') === 'true') {
+    if (!confirm('是否结束远程会话？')) return;
+    localStorage.setItem('remoteActive', 'false');
+    localStorage.setItem('yyremote_lastconn', '刚刚');
+    setTimeout(function () { openApp('yyremote'); }, 0);
+  }
+  w.el.remove();
+  w.taskBtn.remove();
+  windows.delete(id);
+  if (activeId === id) activeId = null;
+  if (id === 'cchat') updateTray();       /* 关闭=挂起：托盘保留、未读保留（见待确认说明） */
+  if (id === 'friendpc') remoteActive = false;
+}
+
+/* 最大化 / 向下还原 */
+function toggleMaximize(id) {
+  var w = windows.get(id);
+  if (!w) return;
+  if (!w.maximized) {
+    w.prevRect = { left: w.el.style.left, top: w.el.style.top, width: w.el.style.width, height: w.el.style.height };
+    w.maximized = true;
+    w.el.classList.add('maximized');
+    w.el.style.left = '0px';
+    w.el.style.top = '0px';
+    w.el.style.width = '100%';
+    w.el.style.height = '100%';
+    w.el.querySelector('.btn-max').title = '向下还原';
+  } else {
+    w.maximized = false;
+    w.el.classList.remove('maximized');
+    if (w.prevRect) Object.assign(w.el.style, w.prevRect);
+    w.el.querySelector('.btn-max').title = '最大化';
+  }
+}
+
+/* 拖动（待确认#14 已定结论：窗口可拖动）；拖动期间禁 iframe 命中，防止鼠标事件被 iframe 截获 */
+function makeDraggable(w) {
+  var bar = w.el.querySelector('.titlebar');
+  bar.addEventListener('mousedown', function (e) {
+    if (e.target.closest('button') || w.maximized) return;
+    var rect = w.el.getBoundingClientRect();
+    var ox = e.clientX - rect.left, oy = e.clientY - rect.top;
+    w.frame.style.pointerEvents = 'none';
+    function move(ev) {
+      var x = ev.clientX - ox, y = ev.clientY - oy;
+      x = Math.max(90 - rect.width, Math.min(x, window.innerWidth - 100));
+      y = Math.max(0, Math.min(y, window.innerHeight - TB_H - 32));
+      w.el.style.left = x + 'px';
+      w.el.style.top = y + 'px';
+    }
+    function up() {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+      w.frame.style.pointerEvents = '';
+    }
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  });
+}
+
+/* 四边 + 四角拖拽调整大小；最大化状态下禁用
+ * 最小尺寸：应用可在 APPS 声明 minW/minH（如 CChat 650x500），未声明用默认 360x240 */
+function makeResizable(w) {
+  var MINW = w.app.minW || 360, MINH = w.app.minH || 240;
+  w.el.querySelectorAll('.rs').forEach(function (h) {
+    h.addEventListener('mousedown', function (e) {
+      if (e.button !== 0 || w.maximized) return;
+      e.preventDefault();
+      focusWindow(w.app.id);
+      var rect = { x: w.el.offsetLeft, y: w.el.offsetTop, w: w.el.offsetWidth, h: w.el.offsetHeight };
+      var dir = h.dataset.dir;
+      var sx = e.clientX, sy = e.clientY;
+      w.el.classList.add('resizing');
+      w.frame.style.pointerEvents = 'none';
+      function move(ev) {
+        var dx = ev.clientX - sx, dy = ev.clientY - sy;
+        var x = rect.x, y = rect.y, ww = rect.w, hh = rect.h;
+        if (dir.indexOf('e') > -1) ww = Math.max(MINW, rect.w + dx);
+        if (dir.indexOf('s') > -1) hh = Math.max(MINH, rect.h + dy);
+        if (dir.indexOf('w') > -1) {
+          ww = Math.max(MINW, rect.w - dx);
+          x = rect.x + rect.w - ww;
+          if (x < 0) { ww += x; x = 0; }
+        }
+        if (dir.indexOf('n') > -1) {
+          hh = Math.max(MINH, rect.h - dy);
+          y = rect.y + rect.h - hh;
+          if (y < 0) { hh += y; y = 0; }
+        }
+        w.el.style.left = x + 'px';
+        w.el.style.top = y + 'px';
+        w.el.style.width = ww + 'px';
+        w.el.style.height = hh + 'px';
+      }
+      function up() {
+        w.el.classList.remove('resizing');
+        w.frame.style.pointerEvents = '';
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', up);
+      }
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+    });
+  });
+}
+
+/* ---------- CChat 三态框架（spec §3.2，消息内容占位） ---------- */
+/* 未读与最近来源持久化（UI 状态键，不属于 spec §6 主线冻结键） */
+var cchat = {
+  unread: parseInt(localStorage.getItem('cchat_unread'), 10) || 0,
+  lastFrom: localStorage.getItem('cchat_lastfrom') || '朋友',
+  opened: false
+};
+
+function isCChatVisible() {
+  var w = windows.get('cchat');
+  return !!(w && !w.minimized);
+}
+
+function updateTray() {
+  /* 托盘显示条件：CChat 已开窗但处于最小化/挂起，或存在未读（刷新后未读保留）；窗口可见时隐藏（spec §3.2） */
+  trayEl.hidden = !((cchat.opened && !isCChatVisible()) || cchat.unread > 0);
+  badgeEl.hidden = cchat.unread === 0;
+  badgeEl.textContent = cchat.unread > 0 ? String(cchat.unread) : '';
+}
+
+function hidePopup() { popupEl.hidden = true; }
+
+/* 新消息入口（框架函数；后续由消息节点推送调用，spec §3.3）。
+ * 参数扩展：cchatIncoming('文本') 或 cchatIncoming({ from:'朋友', text:'文本' })，数据驱动可扩展（spec §9）
+ * 2026-12-03 修订：多条消息进入队列，逐条投递、每条间隔 1.5s（模拟真实聊天节奏）；
+ * 预览弹窗随每条投递实时更新为最新一条 */
+var CCHAT_MSG_GAP = 1500;
+var cchatQueue = [];
+var cchatQueueTimer = null;
+function cchatIncoming(msg) {
+  if (typeof msg === 'string') msg = { text: msg };
+  msg = msg || {};
+  cchatQueue.push({ from: msg.from || '朋友', text: msg.text || '（新消息预览占位）' });
+  if (!cchatQueueTimer) drainCChatQueue();   /* 队列空闲则立即开闸；否则等待上一条的 1.5s 间隔 */
+}
+function drainCChatQueue() {
+  var next = cchatQueue.shift();
+  if (!next) { cchatQueueTimer = null; return; }
+  deliverCChatMsg(next);
+  cchatQueueTimer = setTimeout(drainCChatQueue, CCHAT_MSG_GAP);
+}
+function deliverCChatMsg(msg) {
+  var from = msg.from, text = msg.text;
+  cchat.lastFrom = from;
+  localStorage.setItem('cchat_lastfrom', from);
+  if (isCChatVisible()) {
+    /* 态1：新消息直接显示在聊天窗口内，不弹右下角小窗 */
+    try { windows.get('cchat').frame.contentWindow.postMessage({ type: 'cchat-msg', from: from, text: text }, '*'); }
+    catch (e) { /* iframe 未就绪时忽略 */ }
+  } else {
+    /* 态2：弹出预览小窗 + 托盘未读角标（未读持久化，刷新后保留） */
+    cchat.unread++;
+    localStorage.setItem('cchat_unread', String(cchat.unread));
+    /* 待投递队列：窗口关闭期间的消息先落盘，CChat 就绪后冲账（否则刷新丢聊天记录） */
+    var pend = [];
+    try { pend = JSON.parse(localStorage.getItem('cchat_pending')) || []; } catch (e) {}
+    pend.push({ from: from, text: text });
+    localStorage.setItem('cchat_pending', JSON.stringify(pend));
+    updateTray();
+    popupAvatar.textContent = from.charAt(0);
+    popupNick.textContent = msg.nick || from;   /* 预览弹窗昵称可按需覆盖（如 Iruri），会话定位仍用 from */
+    popupPrev.textContent = text;
+    popupEl.hidden = false;
+  }
+}
+
+/* 冲账：把待投递消息一次性发给 CChat（openApp 与 cchat-ready 握手时调用） */
+function flushCChatPending() {
+  var w = windows.get('cchat');
+  if (!w) return;
+  var pend = [];
+  try { pend = JSON.parse(localStorage.getItem('cchat_pending')) || []; } catch (e) {}
+  if (!pend.length) return;
+  try {
+    w.frame.contentWindow.postMessage({ type: 'cchat-pending', list: pend }, '*');
+    localStorage.setItem('cchat_pending', '[]');
+  } catch (e) { /* iframe 未就绪，下次握手再冲 */ }
+}
+
+/* CChat iframe 就绪握手：告知最近来消息的会话（供弹窗点击后跳转对应聊天）+ 冲账待投递 */
+window.addEventListener('message', function (e) {
+  var d = e.data || {};
+  if (d.type === 'cchat-ready' && windows.has('cchat')) {
+    try { windows.get('cchat').frame.contentWindow.postMessage({ type: 'cchat-open-chat', from: cchat.lastFrom }, '*'); }
+    catch (err) { /* 忽略 */ }
+    flushCChatPending();
+  }
+  /* 记事本保存/删除文件 → 单点 DOM 追加/移除（2026-12-01 用户需求：绝不全量重绘，原图标位置不动） */
+  if (d.type === 'notepad-saved-desktop' && d.file) addTxtIcon(d.file);
+  if (d.type === 'notepad-deleted-desktop' && d.file) removeTxtIcon(d.file);
+  /* YY远程连接成功（yyremote.html）→ 关闭 YY远程窗口 → 打开远程会话窗口（friendpc，标题"远程会话 - Iruri 的电脑"） */
+  if (d.type === 'REMOTE_CONNECTED') {
+    if (windows.has('yyremote')) closeWindow('yyremote');
+    startRemoteSession();
+  }
+  /* 朋友电脑内退出远程（friendpc 退出图标，confirm 已在其内部完成）：
+   * active=true 表示结束的是进行中的会话 → 关会话窗并回到 YY远程（"上次连接：刚刚"已由 friendpc 落盘）；
+   * active=false 表示会话早已断开 → 仅关闭窗口 */
+  if (d.type === 'EXIT_REMOTE') {
+    if (windows.has('friendpc')) closeWindow('friendpc');
+    if (d.active) openApp('yyremote');
+  }
+  /* Kali 终端 CChat 剧情推送（N2/N3a，kali_terminal → friendpc 白名单中继）：
+   * msgs 数组逐条经 cchatIncoming 投递（1.5s 队列节奏，态1直显 / 态2弹窗+托盘+冲账） */
+  if (d.type === 'CCHAT_PUSH' && Array.isArray(d.msgs)) {
+    d.msgs.forEach(function (m) { cchatIncoming(m); });
+  }
+  /* rfmap 主站触发 N1 主线剧本（spec §3.3；cchatFriendTriggered 已由站点页置位）：
+   * 朋友开场两条经 cchatIncoming 投递——CChat 可见则窗口直显（态1），否则右下角弹窗+托盘角标（态2，待投递冲账）；
+   * 后续主角预设台词逐条发送推进属 §3 消息节点模块 */
+  if (d.type === 'TRIGGER_CCHAT') {
+    cchatIncoming({ from: '朋友', nick: 'Iruri', text: '服了。车差点没赶上。' });
+    cchatIncoming({ from: '朋友', nick: 'Iruri', text: '还好我是体育生，沉淀一下就没事了。' });
+  }
+});
+
+/* 兜底：localStorage 跨文档变更事件（iframe 写入 / postMessage 丢失时差量同步） */
+window.addEventListener('storage', function (e) {
+  if (e.key === DESKTOP_FILES_KEY || e.key === FIXED_REMOVED_KEY) syncTxtIcons();
+});
+
+/* 点弹窗 → 打开 CChat 聊天窗口并进入该对话（进入对话为占位：openApp 内清未读、关弹窗） */
+popupEl.addEventListener('click', function () { openApp('cchat'); });
+/* 点弹窗左上角 × → 关闭弹窗；未读保留，托盘角标保留（spec §3.2） */
+document.getElementById('popup-close').addEventListener('click', function (e) {
+  e.stopPropagation();
+  hidePopup();
+});
+/* 点托盘小图标 → 打开 CChat（spec §3.1 进入方式②） */
+trayEl.addEventListener('click', function () { openApp('cchat'); });
+
+/* ---------- 远程会话框架（spec §7；由 YY远程流程调用，本模块只留框架） ---------- */
+var remoteActive = false;
+/* 刷新后窗口不恢复：遗留的 remoteActive 自愈复位（防"已无会话仍弹确认"） */
+if (localStorage.getItem('remoteActive') === 'true' && !windows.has('friendpc')) {
+  localStorage.setItem('remoteActive', 'false');
+}
+function startRemoteSession() {
+  remoteActive = true;
+  localStorage.setItem('remoteActive', 'true');
+  openApp('friendpc');   /* 任务栏出现「远程会话 - Iruri 的电脑」按钮（窗口按钮即任务栏按钮） */
+}
+function endRemoteSession() {
+  remoteActive = false;
+  localStorage.setItem('remoteActive', 'false');
+  if (windows.has('friendpc')) closeWindow('friendpc');
+}
+
+/* ---------- 开始菜单（记事本入口可用，其余项摆设） ---------- */
+var startBtn = document.getElementById('start-btn');
+var startMenu = document.getElementById('start-menu');
+startBtn.addEventListener('click', function (e) {
+  e.stopPropagation();
+  var show = startMenu.hidden;
+  startMenu.hidden = !show;
+  startBtn.classList.toggle('on', show);
+});
+/* 点击面板外部关闭 */
+document.addEventListener('mousedown', function (e) {
+  if (startMenu.hidden) return;
+  if (startMenu.contains(e.target) || startBtn.contains(e.target)) return;
+  startMenu.hidden = true;
+  startBtn.classList.remove('on');
+});
+startMenu.addEventListener('mousedown', function (e) { e.stopPropagation(); });  /* 面板内点击不外泄 */
+/* 开始菜单「记事本」入口：关闭菜单 + 打开记事本（默认新建空白"无标题"标签页） */
+document.getElementById('sm-notepad').addEventListener('click', function () {
+  startMenu.hidden = true;
+  startBtn.classList.remove('on');
+  openNotepadNew();
+});
+
+/* ---------- 系统托盘：输入法切换（占位）、音量/Wi-Fi 高亮、北京时间 ---------- */
+var imeBtn = document.getElementById('ime-btn');
+imeBtn.addEventListener('click', function () {
+  imeBtn.textContent = imeBtn.textContent === '中' ? '英' : '中';
+});
+['vol-btn', 'wifi-btn'].forEach(function (id) {
+  var b = document.getElementById(id);
+  b.addEventListener('click', function () {
+    b.classList.add('flash');
+    setTimeout(function () { b.classList.remove('flash'); }, 300);
+  });
+});
+
+/* 实时北京时间（UTC+8，随系统时间每秒刷新） */
+var clockTime = document.getElementById('clock-time');
+var clockDate = document.getElementById('clock-date');
+var fmtTime = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false });
+var fmtDate = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' });
+function tickClock() {
+  var now = new Date();
+  clockTime.textContent = fmtTime.format(now);
+  clockDate.textContent = fmtDate.format(now);
+}
+tickClock();
+setInterval(tickClock, 1000);
+updateTray();   /* 启动时恢复持久化的 CChat 未读角标（刷新后未读保留，spec §3.2） */
+
+/* ---------- 供后续模块/调试调用的框架接口 ---------- */
+window.desktopAPI = {
+  openApp: openApp,
+  minimizeWindow: minimizeWindow,
+  closeWindow: closeWindow,
+  /* 自测：desktopAPI.cchatIncoming('文本') 或 desktopAPI.cchatIncoming({ from:'朋友', text:'文本' }) */
+  cchatIncoming: cchatIncoming,
+  startRemoteSession: startRemoteSession,  /* 自测：console 输入 desktopAPI.startRemoteSession() */
+  endRemoteSession: endRemoteSession
+};
+</script>
+</body>
+</html>

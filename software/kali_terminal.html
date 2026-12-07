@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Kali终端</title>
+<style>
+  /* Kali 终端演出（spec §1）：纯黑背景、等宽字体、自适应窗口、自带滚动条 */
+  html, body { height:100%; }
+  body { margin:0; background:#0b0b0b; color:#d8d8d8; font-family:Consolas,"Courier New",monospace; font-size:13px; line-height:1.5; overflow:hidden; cursor:text; }
+  #screen { height:100%; overflow-y:auto; overflow-x:hidden; padding:10px 14px 14px; box-sizing:border-box; }
+  #screen::-webkit-scrollbar { width:8px; }
+  #screen::-webkit-scrollbar-thumb { background:#333; border-radius:4px; }
+  #out { white-space:pre-wrap; word-break:break-all; }
+  .line { min-height:1.5em; }
+  .ok   { color:#7ec87e; }   /* 200 */
+  .redir{ color:#d8c34a; }   /* 301 */
+  .deny { color:#d97a5a; }   /* 403 */
+  .miss { color:#888; }      /* 404 */
+  .hl   { color:#7ec8e3; }   /* 关键行 /u/sign */
+  .dim  { color:#777; }
+  .inprompt { color:#d8d8d8; }
+  /* 输入行：提示符 + 镜像文本 + 闪烁块状光标 */
+  #inline { display:flex; flex-wrap:wrap; align-items:baseline; }
+  #prompt { color:#7ec87e; margin-right:8px; white-space:nowrap; }
+  #typed { white-space:pre; }
+  .cursor { display:inline-block; width:8px; height:15px; background:#d8d8d8; vertical-align:text-bottom; animation:blink 1s step-end infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  #ghost { position:absolute; opacity:0; pointer-events:none; left:-9999px; }   /* 隐藏输入框承接键盘 */
+</style>
+</head>
+<body>
+  <div id="screen">
+    <div id="out"></div>
+    <div id="inline">
+      <span id="prompt">iruri@kali:~$</span><span id="typed"></span>
+    </div>
+    <input id="ghost" autocomplete="off" spellcheck="false">
+  </div>
+<script>
+/* ================= Kali 终端（spec §1 / copy.md §4；2026-12-04 模块） =================
+ * N2 触发：首次打开终端（cchatKaliTriggered 未置位）→ 经 friendpc 白名单中继 → 桌面壳 cchatIncoming 逐条推送（spec 待确认#4 默认方案）；
+ * 提示符身份 iruri@kali:~$（普通用户，2026-12-04 用户需求）：
+ *   非主线已知命令（白名单）→ bash: x: Permission denied（权限拦截，无真正执行）；乱打字符 → bash: x: command not found；可无限重试不卡关；
+ * dirsearch 分流：仅 -u rfmap.org 进入扫描（期间输入锁定）；其他网址 → 回车立即锁输入 → 1.2s 后打印
+ *   [ERROR] Target x is unreachable. Connection timed out. → 全新空白提示符 → 解锁（2026-12-04 异步状态机修复）；
+ * ↑/↓ 翻阅本次会话历史命令（仅内存，不落盘）；
+ * dirsearch 命令核心匹配（大小写/多余空格容错），错误命令 → bash: command not found，可无限重试不卡关；
+ * 扫描逐行输出（每行 0.2~0.5s + 批间停顿，总时长约 15~20s），不可跳过（2026-12-04 用户需求：移除点击跳过）；
+ * 完成置 scanDone=true，并推送 N3a（"怎么样？""截图我看看。"）。 */
+var out = document.getElementById('out');
+var screenEl = document.getElementById('screen');
+var typedEl = document.getElementById('typed');
+var ghost = document.getElementById('ghost');
+var inlineEl = document.getElementById('inline');
+var scanning = false;
+var locked = false;   /* 异步报错等待期输入锁 */
+function setLocked(b) {
+  locked = b;
+  ghost.disabled = b;
+}
+/* 提示符行显隐（2026-12-06 时序修复）：回车后立即收起常驻输入行，
+ * 报错/扫描流程结束后再重现——保证报错夹在回显与新提示符之间，绝不双提示符 */
+function hidePrompt() { inlineEl.style.display = 'none'; }
+function showPrompt() { inlineEl.style.display = 'flex'; }
+
+function println(text, cls) {
+  var d = document.createElement('div');
+  d.className = 'line' + (cls ? ' ' + cls : '');
+  d.textContent = text;
+  out.appendChild(d);
+  screenEl.scrollTop = screenEl.scrollHeight;
+}
+function echoInput(cmd) {
+  var d = document.createElement('div');
+  d.className = 'line inprompt';
+  d.textContent = 'iruri@kali:~$ ' + cmd;
+  out.appendChild(d);
+  screenEl.scrollTop = screenEl.scrollHeight;
+}
+
+/* ---------- N2 / N3a 推送（CChat 联动，经 friendpc 白名单中继至桌面壳） ---------- */
+function pushCChat(msgs) {
+  try { window.parent.postMessage({ type: 'CCHAT_PUSH', msgs: msgs }, '*'); } catch (e) { /* 忽略 */ }
+}
+/* N2（copy.md 原文）：首次打开终端推送一次。
+ * 前置依赖（2026-12-04 用户需求）：N1 已触发（cchatFriendTriggered=true）才推送；
+ * 未过 N1 时朋友保持沉默，且不写 cchatKaliTriggered——玩家之后过完 N1 再开终端仍可收到指引 */
+if (localStorage.getItem('cchatFriendTriggered') === 'true' &&
+    localStorage.getItem('cchatKaliTriggered') !== 'true') {
+  localStorage.setItem('cchatKaliTriggered', 'true');
+  pushCChat([
+    { from: '朋友', nick: 'Iruri', text: '打开终端了？' },
+    { from: '朋友', nick: 'Iruri', text: '你敲' },
+    { from: '朋友', nick: 'Iruri', text: 'dirsearch，空格' },
+    { from: '朋友', nick: 'Iruri', text: '-u，空格' },
+    { from: '朋友', nick: 'Iruri', text: 'rfmap.org' },
+    { from: '朋友', nick: 'Iruri', text: '回车。' }
+  ]);
+}
+
+/* ---------- 输入与历史命令 ---------- */
+var hist = [];      /* 本次会话历史命令（仅内存，关终端即销毁） */
+var histIdx = -1;   /* 浏览指针：-1 = 实时输入行 */
+screenEl.addEventListener('click', function () {
+  ghost.focus();   /* 扫描中点击仅聚焦，无跳过（2026-12-04 用户需求：动画不可跳过） */
+});
+/* 镜像渲染：按 ghost 真实 selectionStart 把光标块插进文本中间——左右键移动光标可见、可回改（2026-12-04 修复） */
+function mirror() {
+  var v = ghost.value;
+  var pos = ghost.selectionStart == null ? v.length : ghost.selectionStart;
+  typedEl.textContent = '';
+  var pre = document.createElement('span'); pre.textContent = v.slice(0, pos);
+  var cur = document.createElement('span'); cur.className = 'cursor';
+  var post = document.createElement('span'); post.textContent = v.slice(pos);
+  typedEl.appendChild(pre); typedEl.appendChild(cur); typedEl.appendChild(post);
+  screenEl.scrollTop = screenEl.scrollHeight;
+}
+ghost.addEventListener('input', mirror);
+/* ←/→/Home/End 由原生 input 移动光标（keydown 不拦截其默认行为），keyup 后刷新镜像 */
+ghost.addEventListener('keyup', function (e) {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') mirror();
+});
+ghost.addEventListener('keydown', function (e) {
+  if (scanning || locked) { e.preventDefault(); return; }
+  /* ↑/↓ 历史命令翻阅（换值后重渲染光标到行尾；与 ←→ 光标移动互不冲突） */
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (hist.length) {
+      if (histIdx === -1) histIdx = hist.length - 1;
+      else if (histIdx > 0) histIdx--;
+      ghost.value = hist[histIdx];
+      mirror();
+    }
+    return;
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (histIdx !== -1) {
+      histIdx++;
+      if (histIdx >= hist.length) { histIdx = -1; ghost.value = ''; }
+      else ghost.value = hist[histIdx];
+      mirror();
+    }
+    return;
+  }
+  if (e.key !== 'Enter') return;
+  var cmd = ghost.value.trim().replace(/\s+/g, ' ');
+  ghost.value = '';
+  histIdx = -1;
+  hidePrompt();   /* 第1步：立刻收起输入提示符行（不是打印新提示符），防止双提示符 */
+  mirror();       /* 同步清空镜像（提示符行已隐藏，重现时必为空白） */
+  echoInput(cmd);
+  if (cmd) hist.push(cmd);   /* 非空命令入历史 */
+  if (!cmd) { showPrompt(); ghost.focus(); return; }
+  var mScan = /^dirsearch\s+-u\s+(\S+?)\/?$/i.exec(cmd);
+  if (mScan && mScan[1].toLowerCase() === 'rfmap.org') {
+    startScan();   /* 正确命令：startScan 收起提示符行 → scanning 锁定 → 逐行输出 → finishScan 重现提示符+解锁 */
+    return;
+  }
+  if (mScan) {
+    /* 错误目标时序（2026-12-06 用户需求，严格 setTimeout 链）：
+     * 已隐藏提示符+锁定 → 1.0s 后打印报错 → 0.2s 后在报错下一行重现空白提示符 → 解锁 */
+    setLocked(true);
+    setTimeout(function () {
+      println('[ERROR] Target ' + mScan[1] + ' is unreachable. Connection timed out.', 'deny');
+      setTimeout(function () {
+        setLocked(false);
+        showPrompt();
+        ghost.focus();
+      }, 200);
+    }, 1000);
+    return;
+  }
+  /* 同步反馈（Permission denied / command not found）：同一帧内 打印→恢复提示符，无可见空窗 */
+  var head = cmd.split(' ')[0].toLowerCase();
+  if (KNOWN_CMDS[head]) println('bash: ' + head + ': Permission denied', 'dim');
+  else println('bash: ' + head + ': command not found', 'dim');
+  showPrompt();
+  ghost.focus();
+});
+/* 已知命令白名单：返回 Permission denied（演出为普通用户权限受限，无需真正执行） */
+var KNOWN_CMDS = {
+  ls:1, ll:1, la:1, dir:1, cat:1, head:1, tail:1, whoami:1, id:1, cd:1, pwd:1, sudo:1, su:1,
+  apt:1, 'apt-get':1, dpkg:1, ping:1, curl:1, wget:1, ssh:1, scp:1, netstat:1, ifconfig:1, ip:1,
+  rm:1, mv:1, cp:1, mkdir:1, rmdir:1, touch:1, chmod:1, chown:1, nano:1, vim:1, vi:1, gedit:1,
+  grep:1, find:1, ps:1, kill:1, uname:1, man:1, echo:1, clear:1, exit:1, logout:1,
+  python:1, python3:1, perl:1, gcc:1, git:1, nmap:1, hydra:1, john:1, sqlmap:1, nikto:1, dirsearch:1
+};
+
+/* ---------- 扫描演出（copy.md §4 全文逐行；时间戳动态化：打印行时取真实系统时间实时拼接 [HH:mm:ss]） ---------- */
+function fmtTime(d) {
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+}
+var SCAN_LINES = [
+  { rest: '200 -     12B - /',                 c: 'ok' },
+  { rest: '200 -     45B - /index.html',       c: 'ok' },
+  { rest: '404 -      0B - /admin',            c: 'miss' },
+  { rest: '404 -      0B - /backup',           c: 'miss' },
+  { rest: '403 -      0B - /server-status',    c: 'deny' },
+  { rest: '200 -    2KB - /robots.txt',        c: 'ok' },
+  { rest: '404 -      0B - /api',              c: 'miss' },
+  { rest: '301 -     0B - /old',               c: 'redir' },
+  { rest: '403 -      0B - /uploads',          c: 'deny' },
+  { rest: '200 -      0B - /data',             c: 'ok' },
+  { rest: '200 -    1KB - /CHANGELOG.txt',     c: 'ok' },
+  { rest: '200 -      3KB - /u/sign',          c: 'hl' }
+];
+var scanQueue = [];
+var scanTimer = null;
+function startScan() {
+  scanning = true;   /* 锁定输入 */
+  hidePrompt();      /* 收起提示符行 → 逐行输出 → finishScan 重现提示符+解锁（与错误命令同一时序） */
+  scanQueue = [
+    { text: '',                                                                                  d: 0 },
+    { text: '  _ .-\'\'\'-. dirsearch v0.4.2',                                                    d: 300 },
+    { text: '',                                                                                  d: 200 },
+    { text: 'Starting dirsearch v0.4.2 at ' + fmtTime(new Date()),                               d: 350, c: 'dim' },
+    { text: 'Target: rfmap.org/',                                                                d: 350, c: 'dim' },
+    { text: '[', stamp: true, rest: 'Starting: ',                                                d: 400, c: 'dim' }
+  ];
+  /* 12 行扫描结果：每行渲染间隔 0.2~0.5s + 批间停顿 0.8~1.4s（真实扫描的走走停停），总时长约 15~18s；
+   * 时间戳在打印该行时取真实系统时间——延迟多久，时间戳就跳多久 */
+  SCAN_LINES.forEach(function (L) {
+    scanQueue.push({ stamp: true, rest: L.rest, c: L.c, d: 200 + Math.floor(Math.random() * 300), stall: 800 + Math.floor(Math.random() * 600) });
+  });
+  scanQueue.push({ text: '', d: 400 });
+  scanQueue.push({ text: 'Task Completed', d: 300, c: 'dim' });
+  nextScanLine();
+}
+function nextScanLine() {
+  var item = scanQueue.shift();
+  if (!item) { finishScan(); return; }
+  if (item.stamp) println('[' + fmtTime(new Date()) + '] ' + item.rest, item.c);
+  else if (item.text !== '') println(item.text, item.c);
+  scanTimer = setTimeout(function () {
+    if (item.stall) scanTimer = setTimeout(nextScanLine, item.stall);
+    else nextScanLine();
+  }, item.d);
+}
+function finishScan() {
+  scanning = false;
+  scanTimer = null;
+  showPrompt();   /* 输出完毕 → 提示符行重现（位于 Task Completed 下一行） */
+  localStorage.setItem('scanDone', 'true');
+  /* N3a（copy.md 原文）：仅首次推送（cchatScanMsgTriggered 防重复，2026-12-04 用户需求）；
+   * 前置依赖：N1 已触发（cchatFriendTriggered=true），否则朋友保持沉默——之后怎么扫都不再发 */
+  if (localStorage.getItem('cchatFriendTriggered') === 'true' &&
+      localStorage.getItem('cchatScanMsgTriggered') !== 'true') {
+    localStorage.setItem('cchatScanMsgTriggered', 'true');
+    setTimeout(function () {
+      pushCChat([
+        { from: '朋友', nick: 'Iruri', text: '怎么样？' },
+        { from: '朋友', nick: 'Iruri', text: '截图我看看。' }
+      ]);
+    }, 1200);
+  }
+  ghost.focus();
+  mirror();
+}
+
+ghost.focus();
+mirror();   /* 初始渲染空输入行的闪烁光标 */
+</script>
+</body>
+</html>

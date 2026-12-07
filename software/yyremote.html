@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>YY远程</title>
+<style>
+  /* 旧版远程协助软件风格：灰白调、年代感、系统字体、细边框 */
+  body { margin:0; background:#eef0f2; color:#333; font-family:"Segoe UI","Microsoft YaHei",sans-serif; font-size:13px; user-select:none; }
+  .app { display:flex; flex-direction:column; height:100vh; }
+  .hd { background:#5a6b7d; color:#fff; padding:10px 16px; font-size:15px; font-weight:bold; letter-spacing:1px; }
+  .hd-sub { font-size:11px; font-weight:normal; color:#c6d0da; margin-left:10px; }
+  .main { flex:1; padding:18px 20px; overflow:auto; }
+  .sec-title { color:#6a7887; font-size:12px; margin-bottom:8px; }
+  .host-list { background:#fff; border:1px solid #c4ccd4; }
+  .host-row { display:flex; align-items:center; padding:10px 14px; border-bottom:1px solid #e4e8ec; }
+  .host-row:last-child { border-bottom:none; }
+  .host-ico { width:34px; height:34px; border-radius:6px; background:#8e6cd9; color:#fff; font-size:15px; font-weight:bold; display:flex; align-items:center; justify-content:center; margin-right:12px; }
+  .host-name { flex:1; }
+  .host-name b { font-size:14px; }
+  .host-name .path { color:#98a2ac; font-size:11px; margin-top:2px; }
+  .host-status { color:#4e8a4e; font-size:12px; margin-right:14px; }
+  .btn-conn { padding:6px 22px; border:1px solid #5a8ac4; background:#eaf2fb; color:#2e6da4; font-size:13px; cursor:pointer; border-radius:3px; }
+  .btn-conn:hover { background:#d8e8f8; }
+  .tip { color:#98a2ac; font-size:11px; margin-top:14px; }
+  .ft { background:#e2e5e9; border-top:1px solid #c4ccd4; padding:6px 16px; color:#8a94a0; font-size:11px; }
+  /* 连接中遮罩：进度条 + 文字（2026-12-03 用户需求） */
+  #conn-mask { position:fixed; inset:0; background:rgba(240,242,244,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:99; }
+  #conn-mask[hidden] { display:none; }
+  .bar-wrap { width:300px; height:8px; background:#d6dbdf; border-radius:4px; overflow:hidden; margin-bottom:16px; }
+  .bar { width:0; height:100%; background:#5a8ac4; transition:width .25s linear; }
+  .conn-text { color:#4a5866; font-size:14px; letter-spacing:1px; }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="hd">YY远程<span class="hd-sub">v3.2 · 远程协助</span></div>
+    <div class="main">
+      <div class="sec-title">已保存的主机</div>
+      <div class="host-list">
+        <div class="host-row">
+          <div class="host-ico">I</div>
+          <div class="host-name">
+            <b>Iruri 的电脑</b>
+            <div class="path" id="last-conn">上次连接：3 天前</div>
+          </div>
+          <div class="host-status">已保存</div>
+          <button class="btn-conn" id="btn-conn">连 接</button>
+        </div>
+      </div>
+      <div class="tip">提示：远程会话期间，对方的操作将实时同步到本机画面。</div>
+    </div>
+    <div class="ft">YY远程 · 仅供好友间互信使用，请勿用于未授权访问</div>
+  </div>
+  <div id="conn-mask" hidden>
+    <div class="bar-wrap"><div class="bar" id="conn-bar"></div></div>
+    <div class="conn-text">正在建立远程连接...</div>
+  </div>
+<script>
+/* 上次连接：由桌面壳/朋友电脑在结束远程会话时写入 yyremote_lastconn（如"刚刚"），无记录则显示默认 */
+(function () {
+  var last = localStorage.getItem('yyremote_lastconn');
+  if (last) document.getElementById('last-conn').textContent = '上次连接：' + last;
+})();
+/* 连接动画 2.5s（进度条渐满）→ 通知桌面壳开启远程会话（spec §7：REMOTE_CONNECTED → 关 YY远程 → 开 friendpc） */
+var btn = document.getElementById('btn-conn');
+var mask = document.getElementById('conn-mask');
+var bar = document.getElementById('conn-bar');
+btn.addEventListener('click', function () {
+  if (!mask.hidden) return;   /* 防重复点击 */
+  mask.hidden = false;
+  bar.style.width = '0';
+  var p = 0;
+  var timer = setInterval(function () {
+    p += Math.random() * 18 + 8;
+    if (p >= 100) {
+      p = 100;
+      clearInterval(timer);
+      setTimeout(function () {
+        try { window.parent.postMessage({ type: 'REMOTE_CONNECTED' }, '*'); } catch (e) {}
+      }, 250);
+    }
+    bar.style.width = p + '%';
+  }, 350);
+});
+</script>
+</body>
+</html>

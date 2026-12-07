@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>远程会话 - Iruri 的电脑</title>
+<style>
+  /* Iruri 的极客风桌面：深色科技感渐变壁纸（比主角深蓝更酷）；所有操作均在本 iframe 窗口内 */
+  body { margin:0; height:100vh; overflow:hidden; background:linear-gradient(150deg,#0a0f1e 0%,#101a33 45%,#0e2a2b 100%); color:#dfe7f2; font-family:"Segoe UI","Microsoft YaHei",sans-serif; font-size:13px; user-select:none; position:relative; }
+  /* 网格纹理点缀极客感 */
+  body::before { content:''; position:absolute; inset:0; background-image:linear-gradient(rgba(90,160,220,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(90,160,220,.06) 1px,transparent 1px); background-size:36px 36px; pointer-events:none; }
+  /* 右上角固定提示框：● 远程会话中 */
+  .remote-badge { position:absolute; top:14px; right:16px; z-index:50; padding:6px 14px; border-radius:16px; background:rgba(10,16,30,.72); border:1px solid rgba(217,95,74,.55); color:#ff9a8a; font-size:12px; letter-spacing:1px; display:flex; align-items:center; gap:7px; }
+  .remote-badge .dot { width:8px; height:8px; border-radius:50%; background:#d95f4a; animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .remote-exit { border:none; background:none; color:#ff9a8a; cursor:pointer; width:20px; height:20px; display:flex; align-items:center; justify-content:center; border-radius:4px; padding:0; }
+  .remote-exit:hover { background:rgba(217,95,74,.32); color:#ffb3a6; }
+  /* CChat 登录弹层（2026-12-04 重构）：无外层黑框——透明弹层 + iframe 全屏铺开，白色登录卡片（自带遮罩/圆角/阴影）居中悬浮 */
+  #cchat-modal { position:absolute; inset:0; z-index:120; display:flex; align-items:center; justify-content:center; }
+  #cchat-modal[hidden] { display:none; }
+  #cchat-modal iframe { width:100%; height:100%; border:none; background:transparent; }
+  /* 桌面图标 */
+  .icons { position:absolute; top:20px; left:16px; display:flex; flex-direction:column; gap:18px; z-index:10; }
+  .d-icon { width:82px; text-align:center; cursor:pointer; padding:8px 0; border-radius:6px; }
+  .d-icon:hover { background:rgba(120,170,220,.12); }
+  .d-tile { width:52px; height:52px; margin:0 auto 6px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:19px; font-weight:bold; color:#fff; box-shadow:0 2px 10px rgba(0,0,0,.4); }
+  .d-label { font-size:12px; color:#d7e1ee; text-shadow:0 1px 3px rgba(0,0,0,.7); line-height:1.3; }
+  /* 应用视图：iframe 全屏 + 顶部细条（返回桌面）；底部让位 40px 任务栏 */
+  .view { position:absolute; inset:0 0 40px 0; z-index:100; background:#0a0f1e; display:flex; flex-direction:column; }
+  .view[hidden] { display:none; }
+  .view-bar { height:34px; flex-shrink:0; background:#151f36; border-bottom:1px solid rgba(90,160,220,.25); display:flex; align-items:center; padding:0 14px; gap:10px; color:#aebfd6; font-size:12px; }
+  .view-bar .vname { color:#e8f0fa; }
+  .view-min { margin-left:auto; border:none; background:none; color:#aebfd6; font-size:14px; cursor:pointer; padding:2px 8px; border-radius:4px; }
+  .view-min:hover { background:rgba(90,160,220,.22); color:#e8f0fa; }
+  .view-close { border:none; background:none; color:#aebfd6; font-size:14px; cursor:pointer; padding:2px 8px; border-radius:4px; }
+  .view-close:hover { background:rgba(217,95,74,.25); color:#ff9a8a; }
+  .view iframe { flex:1; border:none; background:#fff; }
+  /* 左上角署名（桌面标识） */
+  .desk-tag { position:absolute; top:14px; left:16px; color:#5f7ba0; font-size:12px; letter-spacing:2px; z-index:5; }
+  /* 底部系统任务栏（Docker）：深色半透明 + 毛玻璃；左：开始/终端/文件夹，右：网络 + 静态时间 */
+  .taskbar { position:absolute; left:0; right:0; bottom:0; height:40px; z-index:150; background:rgba(8,12,22,.72); border-top:1px solid rgba(90,160,220,.22); backdrop-filter:blur(5px); display:flex; align-items:center; padding:0 16px; gap:12px; }
+  .tb-ico { width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:#9fb3cc; cursor:pointer; }
+  .tb-ico:hover { background:rgba(120,170,220,.2); color:#e8f0fa; }
+  .tb-sep { width:1px; height:18px; background:rgba(120,170,220,.25); margin:0 4px; }
+  .tb-right { margin-left:auto; display:flex; align-items:center; gap:14px; color:#9fb3cc; font-size:12px; }
+  .tb-net { width:26px; height:26px; border-radius:6px; display:flex; align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+  <div class="desk-tag">Iruri-PC · Kali GNU/Linux x86_64</div>
+  <div class="remote-badge"><span class="dot"></span>远程会话中<button class="remote-exit" id="remote-exit" title="退出远程"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="10"/></svg></button></div>
+  <div class="icons">
+    <div class="d-icon" id="ic-kali">
+      <div class="d-tile" style="background:linear-gradient(145deg,#2b3d55,#121c2c);">K</div>
+      <div class="d-label">Kali终端</div>
+    </div>
+    <div class="d-icon" id="ic-browser">
+      <div class="d-tile" style="background:linear-gradient(145deg,#3a7bd5,#24548f);">e</div>
+      <div class="d-label">浏览器</div>
+    </div>
+    <div class="d-icon" id="ic-cchat">
+      <div class="d-tile" style="background:linear-gradient(145deg,#4a9de0,#2c6ca8);">C</div>
+      <div class="d-label">CChat</div>
+    </div>
+    <div class="d-icon" id="ic-pwd">
+      <div class="d-tile" style="background:#eef1f4;color:#5a6472;font-size:13px;">txt</div>
+      <div class="d-label">密码本.txt</div>
+    </div>
+  </div>
+  <div class="taskbar">
+    <div class="tb-ico" title="开始"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg></div>
+    <div class="tb-sep"></div>
+    <div class="tb-ico" title="终端"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></div>
+    <div class="tb-ico" title="文件"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>
+    <div class="tb-right">
+      <div class="tb-net" title="网络"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></div>
+      <div class="tb-time">10:38</div>
+    </div>
+  </div>
+  <div class="view" id="view-kali" hidden>
+    <div class="view-bar"><span class="vname">Kali终端</span><span>— iruri@kali</span><button class="view-min" data-app="kali" title="最小化">－</button><button class="view-close" data-v="view-kali" title="关闭">✕</button></div>
+    <iframe src="kali_terminal.html"></iframe>
+  </div>
+  <div class="view" id="view-browser" hidden>
+    <div class="view-bar"><span class="vname">浏览器</span><span>— Iruri 的电脑</span><button class="view-min" data-app="browser" title="最小化">－</button><button class="view-close" data-v="view-browser" title="关闭">✕</button></div>
+    <iframe src="../browser/browser.html?env=friend"></iframe>
+  </div>
+  <div class="view" id="view-pwd" hidden>
+    <div class="view-bar"><span class="vname">密码本.txt</span><span>— 记事本</span><button class="view-min" data-app="pwd" title="最小化">－</button><button class="view-close" data-v="view-pwd" title="关闭">✕</button></div>
+    <iframe src="notepad.html?file=passwordbook"></iframe>
+  </div>
+  <div id="cchat-modal" hidden>
+    <iframe src="cchat.html?env=friend"></iframe>
+  </div>
+<script>
+/* 远程会话桌面（spec §7）：所有操作均在本 iframe 内进行；Kali 终端暂未实现（点击仅剧情内提示） */
+/* ---------- 朋友电脑应用窗口管理（2026-12-04）：打开 / 最小化 / 关闭 ×  + 任务栏联动 ----------
+ * 三态：open（显示且置前）/ min（隐藏但存活，任务栏保留）/ 关闭（销毁，任务栏图标移除）；
+ * 任务栏图标点击：open → 最小化，min → 恢复置前 */
+var cchatModal = document.getElementById('cchat-modal');
+var PC_APPS = {
+  browser: { view: 'view-browser', tile: 'e',   color: '#3a7bd5', title: '浏览器' },
+  cchat:   { modal: true,          tile: 'C',   color: '#4a9de0', title: 'CChat' },
+  pwd:     { view: 'view-pwd',     tile: 'txt', color: '#5a6472', title: '密码本.txt' },
+  kali:    { view: 'view-kali',    tile: 'K',   color: '#2b3d55', title: 'Kali终端', static: true }
+};
+var pcWinState = {};   /* appId -> 'open' | 'min'；无键 = 未打开 */
+
+/* 任务栏图标：应用类动态生成（打开时出现、关闭即移除）；
+ * 终端为底栏常驻静默图标（static，title="终端"）——不新增动态图标，仅切换激活态 */
+function tbAppIcon(appId) {
+  var a = PC_APPS[appId];
+  var el;
+  if (a.static) {
+    el = document.querySelector('.tb-ico[title="终端"]');
+  } else {
+    el = document.getElementById('tb-app-' + appId);
+    if (el) return el;
+    el = document.createElement('div');
+    el.className = 'tb-ico';
+    el.id = 'tb-app-' + appId;
+    el.title = a.title;
+    el.innerHTML = '<div class="tb-app-tile" style="background:' + a.color + '">' + a.tile + '</div>';
+    document.querySelector('.tb-ico[title="文件"]').insertAdjacentElement('afterend', el);
+  }
+  if (!el.dataset.bound) {
+    el.dataset.bound = '1';
+    el.addEventListener('click', function () {
+      if (pcWinState[appId] === 'open') minimizeApp(appId);
+      else showApp(appId);   /* min → 恢复；未打开/已关闭 → 全新打开 */
+    });
+  }
+  return el;
+}
+function tbSetActive(appId) {
+  var a = PC_APPS[appId];
+  if (a.static) {
+    var st = document.querySelector('.tb-ico[title="终端"]');
+    if (st) st.classList.toggle('active', !!pcWinState[appId]);   /* open/min 都保持激活框 */
+    return;
+  }
+  document.querySelectorAll('.tb-app-tile').forEach(function (t) { t.classList.remove('on'); });
+  if (pcWinState[appId] === 'open') {
+    var t = document.querySelector('#tb-app-' + appId + ' .tb-app-tile');
+    if (t) t.classList.add('on');
+  }
+}
+function tbRemove(appId) {
+  var a = PC_APPS[appId];
+  if (a.static) {
+    tbSetActive(appId);   /* 常驻图标：仅去激活框，本体留在底栏 */
+    return;
+  }
+  var t = document.getElementById('tb-app-' + appId);
+  if (t) t.remove();
+}
+function showApp(appId) {
+  var a = PC_APPS[appId];
+  pcWinState[appId] = 'open';
+  if (a.modal) {
+    cchatModal.hidden = false;
+  } else {
+    /* 视图互斥显示：其余已打开视图转为最小化态（状态保留，任务栏图标不消失） */
+    Object.keys(pcWinState).forEach(function (k) {
+      if (k !== appId && pcWinState[k] === 'open' && !PC_APPS[k].modal) pcWinState[k] = 'min';
+    });
+    document.querySelectorAll('.view').forEach(function (v) { v.hidden = v.id !== a.view; });
+    var v = document.getElementById(a.view);
+    v.hidden = false;
+    v.style.zIndex = 105;   /* 置于最前 */
+  }
+  tbAppIcon(appId);
+  tbSetActive(appId);
+}
+function minimizeApp(appId) {
+  var a = PC_APPS[appId];
+  if (pcWinState[appId] !== 'open') return;
+  pcWinState[appId] = 'min';
+  if (a.modal) cchatModal.hidden = true;
+  else document.getElementById(a.view).hidden = true;
+  tbSetActive(appId);   /* 图标保留：应用类去高亮，终端保持激活框 */
+}
+function closeApp(appId) {
+  var a = PC_APPS[appId];
+  if (a.modal) {
+    cchatModal.hidden = true;
+    /* 清空登录表单与验证码按钮状态（同源 iframe 可直接访问；重开即干净） */
+    try {
+      var f = cchatModal.querySelector('iframe');
+      if (f && f.contentDocument) {
+        f.contentDocument.querySelectorAll('.pc-card input').forEach(function (i) { i.value = ''; });
+        var cb = f.contentDocument.querySelector('.pc-cap button');
+        if (cb) { cb.disabled = false; cb.textContent = '发送验证码'; }
+      }
+    } catch (e) { /* 跨域/未就绪时忽略 */ }
+  } else {
+    var v = document.getElementById(a.view);
+    v.hidden = true;
+    v.style.zIndex = '';
+    /* 彻底销毁：重载 iframe，下次打开为新实例（浏览器回起始页、记事本重读文件） */
+    var fr = v.querySelector('iframe');
+    if (fr) fr.src = fr.src;
+  }
+  delete pcWinState[appId];
+  tbRemove(appId);
+}
+/* 任务栏应用图标：open 态高亮；终端常驻图标激活框样式 */
+var styleTile = document.createElement('style');
+styleTile.textContent = '.tb-ico.active{background:rgba(120,170,220,.2);box-shadow:inset 0 -2px 0 #4a9de0;}' +
+  '.tb-app-tile{width:22px;height:22px;border-radius:5px;color:#fff;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center;opacity:.55;}' +
+  '.tb-app-tile.on{opacity:1;outline:1px solid rgba(120,170,220,.7)}' +
+  '.view-min{margin-left:auto;border:none;background:none;color:#aebfd6;font-size:14px;cursor:pointer;padding:2px 8px;border-radius:4px;}' +
+  '.view-min:hover{background:rgba(90,160,220,.22);color:#e8f0fa;}';
+document.head.appendChild(styleTile);
+
+/* 桌面图标双击 → 打开/置前 */
+document.getElementById('ic-browser').addEventListener('dblclick', function () { showApp('browser'); });
+document.getElementById('ic-cchat').addEventListener('dblclick', function () { showApp('cchat'); });
+document.getElementById('ic-pwd').addEventListener('dblclick', function () { showApp('pwd'); });
+document.getElementById('ic-kali').addEventListener('dblclick', function () { showApp('kali'); });
+/* 视图标题栏：[-] 最小化 / [×] 关闭销毁 */
+document.querySelectorAll('.view-min').forEach(function (b) {
+  b.addEventListener('click', function () { minimizeApp(b.dataset.app); });
+});
+document.querySelectorAll('.view-close').forEach(function (b) {
+  var map = { 'view-browser': 'browser', 'view-pwd': 'pwd', 'view-kali': 'kali' };
+  b.addEventListener('click', function () { closeApp(map[b.dataset.v]); });
+});
+/* CChat 卡内 [－]/[×] / 遮罩点击 → 最小化 / 关闭（cchat.html?env=friend 内部 postMessage） */
+window.addEventListener('message', function (e) {
+  var d = e.data || {};
+  if (d.type === 'PC_LOGIN_CLOSE') closeApp('cchat');
+  if (d.type === 'PC_LOGIN_MIN') minimizeApp('cchat');
+  /* Kali 终端 CChat 剧情推送（N2/N3a）白名单中继：kali_terminal → friendpc → 桌面壳（cchatIncoming 逐条 1.5s）。
+   * 仅放行 CCHAT_PUSH 类型，其余 postMessage 一律不向上中继（远程会话隔离规则不变） */
+  if (d.type === 'CCHAT_PUSH') { try { window.parent.postMessage(d, '*'); } catch (err) { /* 忽略 */ } }
+});
+/* 任务栏时钟：读本地时间 HH:mm，自动跳动（2026-12-04 用户需求，取代静态 10:38） */
+var tbTime = document.querySelector('.tb-time');
+function tickClock() {
+  var n = new Date();
+  tbTime.textContent = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+}
+tickClock();
+setInterval(tickClock, 10 * 1000);   /* 分钟级显示，10s 轮询足够 */
+/* 退出远程（远程会话中标签右侧电源图标）：远程中先 confirm 防误触；
+ * 确定后置 remoteActive=false、记录"上次连接：刚刚"，通知桌面壳关会话窗并回 YY远程 */
+document.getElementById('remote-exit').addEventListener('click', function () {
+  var wasActive = localStorage.getItem('remoteActive') === 'true';
+  if (wasActive && !confirm('是否结束远程会话？')) return;
+  if (wasActive) {
+    localStorage.setItem('remoteActive', 'false');
+    localStorage.setItem('yyremote_lastconn', '刚刚');
+  }
+  try { window.parent.postMessage({ type: 'EXIT_REMOTE', active: wasActive }, '*'); } catch (e) {}
+});
+/* iframe src 加会话级 cache-bust（远程会话内页面同样避免 304 旧缓存） */
+document.querySelectorAll('.view iframe, #cchat-modal iframe').forEach(function (f) {
+  f.src += (f.src.indexOf('?') > -1 ? '&' : '?') + 't=' + Date.now();
+});
+/* 隔离主角桌面联动：本页内的站点/记事本 postMessage 一律不向上中继（远程会话内无桌面壳联动需求） */
+</script>
+</body>
+</html>

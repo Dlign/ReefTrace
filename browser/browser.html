@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>浏览器</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  [hidden] { display:none !important; }   /* 防止 display:flex 等样式覆盖 hidden 的 UA 隐藏 */
+  html, body { height:100%; overflow:hidden; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#fff; display:flex; flex-direction:column; }
+
+  /* 工具栏：前进/后退/刷新 + 地址栏（地址即搜索，spec §2） */
+  .toolbar { flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:6px 8px; background:#f1f3f6; border-bottom:1px solid #d8dce2; }
+  .nav-btn {
+    width:28px; height:28px; border:none; background:transparent; border-radius:4px;
+    font-size:15px; line-height:1; color:#444; cursor:pointer; flex:0 0 auto;
+  }
+  .nav-btn:hover:not(:disabled) { background:#e0e4ea; }
+  .nav-btn:disabled { color:#b5bac2; cursor:default; }
+  #addr {
+    flex:1; height:30px; border:1px solid #c9cfda; border-radius:15px;
+    padding:0 14px; font-size:13px; outline:none; background:#fff;
+  }
+  #addr:focus { border-color:#4a9de0; }
+
+  /* 内容区：iframe 填满，页面自带滚动条；两个覆盖层按需显示 */
+  .view { flex:1; position:relative; min-height:0; }
+  #frame { position:absolute; inset:0; width:100%; height:100%; border:none; background:#fff; }
+
+  /* 起始页：只有搜索框，无书签（spec §2.2 起始页约定） */
+  #startpage { position:absolute; inset:0; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; }
+  #startpage .logo { font-size:26px; color:#4a9de0; letter-spacing:3px; font-weight:bold; }
+  #start-input {
+    width:min(520px, 80%); height:40px; border:1px solid #c9cfda; border-radius:20px;
+    padding:0 20px; font-size:14px; outline:none; box-shadow:0 2px 8px rgba(0,0,0,.06);
+  }
+  #start-input:focus { border-color:#4a9de0; }
+  .hint { font-size:12px; color:#9aa2ad; }
+
+  /* 起始页卡片：天气 / 热点新闻 / 日历（静态占位，贴合游戏背景） */
+  #startpage { overflow:auto; padding:24px 16px; }
+  .cards { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; align-items:stretch; margin-top:26px; width:min(660px, 94%); }
+  .card { background:#fff; border:1px solid #e3e7ec; border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,.06); padding:12px 16px; text-align:left; }
+  .card h4 { font-size:12px; color:#8a9099; font-weight:normal; margin:0 0 8px; }
+  .card-weather { display:flex; align-items:center; gap:12px; min-width:150px; }
+  .w-temp { font-size:22px; font-weight:bold; color:#333; }
+  .w-desc { font-size:12px; color:#8a9099; margin-top:2px; }
+  .card-news { min-width:280px; flex:1 1 280px; }
+  .news-list { list-style:none; margin:0; padding:0; }
+  .news-list li { font-size:12px; color:#475061; line-height:2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:290px; cursor:pointer; }
+  .news-list li:hover { color:#1a4fa0; }
+  .cal-today { font-size:12px; color:#8a9099; }
+  .cal-date { font-size:20px; font-weight:bold; color:#333; margin:3px 0; }
+  .cal-week { font-size:12px; color:#4a9de0; }
+
+  /* 工具栏右侧：主页/设置齿轮 + 用户头像（参考现代浏览器） */
+  .tb-right { display:flex; align-items:center; gap:2px; flex:0 0 auto; margin-left:2px; }
+  .icon-btn {
+    width:30px; height:30px; border:none; background:transparent; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; color:#555; flex:0 0 auto;
+  }
+  .icon-btn:hover { background:#e0e4ea; }
+  .avatar-btn.guest { background:#9aa5b0; }   /* 朋友电脑访客态（env=friend） */
+  .avatar-btn {
+    width:26px; height:26px; border-radius:50%; background:#4a9de0; color:#fff;
+    font-size:13px; font-weight:bold; display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .menu-wrap { position:relative; display:flex; align-items:center; }
+  /* 弹出层：下拉菜单 / 头像悬停小窗（圆角 + 阴影） */
+  .popup {
+    position:absolute; top:36px; right:0; width:250px; background:#fff;
+    border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.25), 0 0 1px rgba(0,0,0,.25);
+    padding:6px; z-index:50; color:#333; font-size:13px;
+  }
+  .menu-item { padding:8px 12px; border-radius:6px; cursor:pointer; white-space:nowrap; }
+  .menu-item:hover { background:#f1f3f6; }
+  .pop-sep { height:1px; background:#e8e8e8; margin:5px 6px; }
+  .pp-head { display:flex; flex-direction:column; align-items:center; padding:12px 0 10px; }
+  .pp-avatar { width:44px; height:44px; border-radius:50%; background:#4a9de0; color:#fff; font-size:18px; font-weight:bold; display:flex; align-items:center; justify-content:center; margin-bottom:6px; }
+  .pp-name { font-size:14px; font-weight:bold; color:#222; }
+  .pp-mail { font-size:12px; color:#8a9099; margin-top:2px; }
+  .sync-on { color:#2e7d43; }
+
+  /* 未知域名"无法访问"演出：壳内直接渲染，不单独建页（spec §2.2 兜底；文案占位见 spec 待确认#10） */
+  #unreachable { position:absolute; inset:0; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:20px; }
+  #unreachable h1 { font-size:20px; color:#333; font-weight:normal; }
+  #unreachable .host { font-size:13px; color:#5a6270; }
+  #unreachable .code { font-size:12px; color:#8a9099; font-family:Consolas,monospace; }
+</style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <button class="nav-btn" id="btn-back" title="后退">←</button>
+    <button class="nav-btn" id="btn-fwd" title="前进">→</button>
+    <button class="nav-btn" id="btn-ref" title="刷新">⟳</button>
+    <button class="nav-btn" id="btn-home" title="主页">
+      <svg width="14" height="14" viewBox="0 0 16 16"><path d="M2.5 7.5 L8 2.5 L13.5 7.5 M4 6.8 V13.5 H12 V6.8" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+    </button>
+    <input id="addr" placeholder="输入网址，或直接搜索" spellcheck="false">
+    <div class="tb-right">
+      <div class="menu-wrap" id="gear-wrap">
+        <button class="icon-btn" id="btn-gear" title="设置及快速操作">
+          <svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4" stroke="currentColor" stroke-width="1.1" fill="none"/></svg>
+        </button>
+        <div class="popup" id="gear-menu" hidden>
+          <div class="menu-item">新建标签页</div>
+          <div class="menu-item">历史记录</div>
+          <div class="menu-item">下载</div>
+          <div class="menu-item">打印</div>
+          <div class="menu-item">设置</div>
+        </div>
+      </div>
+      <div class="menu-wrap" id="avatar-wrap">
+        <div class="avatar-btn" id="btn-avatar" title="账号">A</div>
+        <div class="popup" id="avatar-pop" hidden>
+          <div class="pp-head">
+            <div class="pp-avatar">A</div>
+            <div class="pp-name">AxxxWT</div><!-- 昵称占位：spec 待确认#2（主角昵称未定） -->
+            <div class="pp-mail">AxxxWT@chat.com</div><!-- 邮箱取自 spec 附表6 浏览器记忆 -->
+          </div>
+          <div class="pop-sep"></div>
+          <div class="menu-item">密码和自动填充</div>
+          <div class="menu-item">个人资料设置</div>
+          <div class="menu-item sync-on">同步已启用</div>
+          <div class="pop-sep"></div>
+          <div class="menu-item">设置新配置文件</div>
+          <div class="menu-item">以来宾身份浏览</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="view">
+    <iframe id="frame"></iframe>
+
+    <div id="startpage">
+      <div class="logo">Search</div>
+      <input id="start-input" placeholder="输入网址，或直接搜索" spellcheck="false">
+      <div class="hint">输入网址或关键词，按回车</div>
+      <div class="cards">
+        <div class="card card-weather">
+          <svg width="30" height="30" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.2" fill="#f5a623"/><path d="M8 1.2v1.8M8 13v1.8M1.2 8h1.8M13 8h1.8M3.2 3.2l1.3 1.3M11.5 11.5l1.3 1.3M12.8 3.2l-1.3 1.3M4.5 11.5l-1.3 1.3" stroke="#f5a623" stroke-width="1.1"/></svg>
+          <div>
+            <div class="w-temp">26℃</div>
+            <div class="w-desc">晴 · 南安</div>
+          </div>
+        </div>
+        <div class="card card-news">
+          <h4>热点新闻</h4>
+          <ul class="news-list">
+            <li>多地气温骤降，专家提醒：换季注意预防流感</li>
+            <li>大学生暑期兼职防坑指南：这几种工作千万别碰</li>
+            <li>国产3A新游实机演示首曝，玩家直呼"过年了"</li>
+            <li>演唱会门票一秒售罄，黄牛高价倒卖引发热议</li>
+          </ul>
+        </div>
+        <div class="card card-calendar">
+          <h4>日历</h4>
+          <div class="cal-today">今天</div>
+          <div class="cal-date" id="cal-date">----</div>
+          <div class="cal-week" id="cal-week">--</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="unreachable" hidden>
+      <h1>无法访问此网站</h1>
+      <p class="host" id="unreach-host"></p>
+      <p class="code">DNS_ADDRESS_NOT_FOUND</p>
+    </div>
+  </div>
+
+<script>
+/* =========================================================
+ * 游戏内浏览器外壳 — 路由逻辑（spec.md §2.1 附表1 / §2.2 附表2）
+ * 数据驱动：新增词条/域名 = 加数据行，不改逻辑（spec §9）。
+ * ========================================================= */
+
+var frame    = document.getElementById('frame');
+var addr     = document.getElementById('addr');
+var startpage = document.getElementById('startpage');
+var startInput = document.getElementById('start-input');
+var unreach  = document.getElementById('unreachable');
+var unreachHost = document.getElementById('unreach-host');
+var btnBack  = document.getElementById('btn-back');
+var btnFwd   = document.getElementById('btn-fwd');
+var btnRef   = document.getElementById('btn-ref');
+var btnHome  = document.getElementById('btn-home');
+var gearWrap = document.getElementById('gear-wrap');
+var gearMenu = document.getElementById('gear-menu');
+var avatarWrap = document.getElementById('avatar-wrap');
+var avatarPop  = document.getElementById('avatar-pop');
+/* 朋友电脑环境（?env=friend，2026-12-04）：未登录访客态——灰色"访客"头像、不弹账号小窗；
+ * 站点页 URL 追加 env=friend（rfmap 登录页据此关闭邮箱自动填充）。主角桌面无此参数，行为不变 */
+var FRIEND_ENV = new URLSearchParams(location.search).get('env') === 'friend';
+if (FRIEND_ENV) {
+  var bAv = document.getElementById('btn-avatar');
+  bAv.textContent = '客';
+  bAv.classList.add('guest');
+  bAv.title = '未登录';
+  avatarPop.hidden = true;
+}
+
+var hist = [], hi = -1, internalNav = false;
+
+/* 路由页路径以站点根为基准（browser.html 自身在 /browser/ 子目录，相对路径会错位） */
+var ROOT = location.href.replace(/browser\/browser\.html.*$/, '');
+function pageUrl(p) { return ROOT + p + (FRIEND_ENV ? (p.indexOf('?') > -1 ? '&' : '?') + 'env=friend' : ''); }
+
+/* ---------- 附表1：搜索关键词映射（数据驱动） ---------- */
+var SEARCH_MAP = [
+  { keys: ['发光藻'],                                        page: 'web/result_algae.html',   note: '26℃+暖水+珊瑚礁海域' },
+  { keys: ['环礁', '珊瑚环礁分布', '看环礁的网站', '珊瑚礁地图'], page: 'web/baike_atoll.html',    note: '百科条目+CAT论坛老帖（页待建）' },
+  { keys: ['rfmap'],                                         page: 'web/result_rfmap.html',   note: '仍导向老帖（页待建）' },
+  { keys: ['珊瑚白化'],                                       page: 'web/science_bleach.html', note: '白化=死亡倒计时（页待建）' },
+  { keys: ['南海 纬度'],                                      page: 'web/geo_southsea.html',   note: '低纬度带（页待建）' }
+];
+
+/* ---------- 附表2：域名路由（数据驱动；rfmap.org 未知路径兜底 404） ---------- */
+var SITES = {
+  'rfmap.org': {
+    paths: [
+      { re: /^\/(index\.html)?\/?$/,           page: 'web/rfmap_index.html',    disp: 'rfmap.org' },
+      { re: /^\/login\/?$/,                    page: 'web/rfmap_login.html',    disp: 'rfmap.org/login' },
+      { re: /^\/u\/sign\/?$/,                  page: 'web/reeftrace_u_sign.html', disp: 'rfmap.org/u/sign' },
+      { re: /^\/robots\.txt$/,                 page: 'web/rfmap_robots.html',   disp: 'rfmap.org/robots.txt' },
+      { re: /^\/CHANGELOG\.txt$/i,             page: 'web/rfmap_changelog.html', disp: 'rfmap.org/CHANGELOG.txt' },
+      { re: /^\/data\/?$/,                     page: 'web/rfmap_data.html',     disp: 'rfmap.org/data' },
+      { re: /^\/(admin|backup|api)\/?$/,       page: 'web/rfmap_404.html', t: '404', disp: '' },   /* disp 留空 → 回显 host+path */
+      { re: /^\/(server-status|uploads)\/?$/,  page: 'web/rfmap_404.html', t: '403', disp: '' },
+      { re: /[\s\S]*/,                         page: 'web/rfmap_404.html', t: '404', disp: '' }   /* 未知路径兜底：404 */
+    ]
+  },
+  'cat-bbs.com': {
+    paths: [
+      { re: /^\/?$/,   page: 'web/cat_forum.html', disp: 'cat-bbs.com' },          /* 页待建 */
+      { re: /[\s\S]*/, page: 'web/rfmap_404.html', t: '404', disp: '' }           /* 推导：论坛未知路径按 404 处理 */
+    ]
+  }
+};
+
+/* 页面 → 展示地址 反查表（iframe 内点击链接后地址栏回显用） */
+var PAGE_ADDR = {};
+SEARCH_MAP.forEach(function (m) { PAGE_ADDR[m.page] = m.keys[0]; });
+Object.keys(SITES).forEach(function (host) {
+  SITES[host].paths.forEach(function (r) { if (r.disp) PAGE_ADDR[r.page] = r.disp; });
+});
+
+/* 站点页触发 CChat（N1 主线，spec §3.3）：站点 iframe → browser.html 中继 → 桌面壳 index.html */
+window.addEventListener('message', function (e) {
+  var d = e.data || {};
+  if (d.type === 'TRIGGER_CCHAT') { try { window.parent.postMessage(d, '*'); } catch (err) { /* 忽略 */ } }
+});
+
+/* ---------- 归一化与解析 ---------- */
+function normKey(s) { return s.replace(/\s+/g, '').toLowerCase(); }
+SEARCH_MAP.forEach(function (m) { m.nkeys = m.keys.map(normKey); });
+
+/* 判定是否为网址输入：带协议，或含点且不含空白（spec：地址栏即搜索） */
+function isUrl(s) { return /^https?:\/\//i.test(s) || (s.indexOf('.') > -1 && !/\s/.test(s)); }
+
+function splitUrl(s) {
+  s = s.replace(/^https?:\/\//i, '');
+  var i = s.indexOf('/');
+  var host = i < 0 ? s : s.slice(0, i);
+  var path = i < 0 ? '/' : s.slice(i);
+  return { host: host.replace(/^www\./, '').toLowerCase(), path: path };
+}
+
+/* 输入 → 路由条目 {kind:'start'|'page'|'unreachable'} */
+function resolve(raw) {
+  var input = raw.trim();
+  if (!input) return null;
+  if (isUrl(input)) {
+    var u = splitUrl(input), site = SITES[u.host];
+    if (!site) return { kind: 'unreachable', address: input, host: u.host };   /* 未知域名兜底 */
+    for (var i = 0; i < site.paths.length; i++) {
+      var r = site.paths[i];
+      if (r.re.test(u.path)) return { kind: 'page', address: (r.disp ? r.disp : u.host + u.path), page: r.page + (r.t ? '?type=' + r.t : '') };
+    }
+    return { kind: 'unreachable', address: input, host: u.host };
+  }
+  /* 非网址 → 关键词搜索；命中词表 → 结果页，未命中 → 通用结果页（附表1 兜底） */
+  var key = normKey(input);
+  for (var j = 0; j < SEARCH_MAP.length; j++) {
+    if (SEARCH_MAP[j].nkeys.indexOf(key) > -1) return { kind: 'page', address: input, page: SEARCH_MAP[j].page };
+  }
+  return { kind: 'page', address: input, page: 'web/result_generic.html' };
+}
+
+/* ---------- 历史栈与渲染 ---------- */
+function render() {
+  var e = hist[hi];
+  btnBack.disabled = hi <= 0;
+  btnFwd.disabled = hi >= hist.length - 1;
+  if (!e || e.kind === 'start') {
+    startpage.hidden = false;
+    unreach.hidden = true;
+    addr.value = '';
+    frame.removeAttribute('src');
+    return;
+  }
+  startpage.hidden = true;
+  addr.value = e.address;
+  if (e.kind === 'page') {
+    unreach.hidden = true;
+    var target = pageUrl(e.page);
+    if (frame.getAttribute('src') !== target) { internalNav = true; frame.src = target; }
+  } else {
+    unreach.hidden = false;
+    unreachHost.textContent = '找不到 ' + e.host + ' 的服务器。';
+    frame.removeAttribute('src');
+  }
+}
+
+function go(input) {
+  var e = resolve(input);
+  if (!e) return;
+  hist = hist.slice(0, hi + 1);   /* 新导航截断前进栈 */
+  hist.push(e);
+  hi = hist.length - 1;
+  render();
+}
+
+/* 主页按钮：回到起始页（记入历史栈，可后退返回） */
+btnHome.addEventListener('click', function () {
+  if (hist[hi] && hist[hi].kind === 'start') return;
+  hist = hist.slice(0, hi + 1);
+  hist.push({ kind: 'start' });
+  hi = hist.length - 1;
+  render();
+});
+
+/* 设置齿轮：点击开合下拉菜单（选项仅 UI 展示，无实际跳转） */
+document.getElementById('btn-gear').addEventListener('click', function (e) {
+  e.stopPropagation();
+  avatarPop.hidden = true;
+  gearMenu.hidden = !gearMenu.hidden;
+});
+gearMenu.addEventListener('click', function (e) {
+  if (e.target.classList.contains('menu-item')) gearMenu.hidden = true;   /* 点击选项后收起（无动作） */
+});
+
+/* 用户头像：悬停弹出小窗（静态展示），移出关闭；朋友电脑访客态不绑定 */
+if (!FRIEND_ENV) {
+  avatarWrap.addEventListener('mouseenter', function () { avatarPop.hidden = false; });
+  avatarWrap.addEventListener('mouseleave', function () { avatarPop.hidden = true; });
+  document.getElementById('btn-avatar').addEventListener('click', function (e) {
+    e.stopPropagation();
+    gearMenu.hidden = true;
+    avatarPop.hidden = !avatarPop.hidden;
+  });
+}
+
+/* 点击弹窗外部关闭（qa_rules：弹窗必须能正确关闭） */
+document.addEventListener('mousedown', function (e) {
+  if (!gearMenu.contains(e.target) && e.target.closest('#gear-wrap') === null) gearMenu.hidden = true;
+  if (!avatarPop.contains(e.target) && e.target.closest('#avatar-wrap') === null) avatarPop.hidden = true;
+});
+
+/* 起始页日历：当前真实日期（北京时间） */
+var calDate = document.getElementById('cal-date');
+var calWeek = document.getElementById('cal-week');
+var fmtCal  = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' });
+var fmtWeek = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', weekday: 'long' });
+var now = new Date();
+calDate.textContent = fmtCal.format(now);
+calWeek.textContent = fmtWeek.format(now);
+
+btnBack.addEventListener('click', function () { if (hi > 0) { hi--; render(); } });
+btnFwd.addEventListener('click', function () { if (hi < hist.length - 1) { hi++; render(); } });
+btnRef.addEventListener('click', function () {
+  var e = hist[hi];
+  if (e && e.kind === 'page') {
+    internalNav = true;
+    try { frame.contentWindow.location.reload(); }
+    catch (ex) { frame.src = pageUrl(e.page); }
+  }
+});
+
+addr.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') go(addr.value); });
+startInput.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') go(startInput.value); });
+
+/* iframe 内点击链接导致的同源导航（如结果页 → 科普页）：同步地址栏与历史栈 */
+frame.addEventListener('load', function () {
+  if (internalNav) { internalNav = false; return; }
+  try {
+    var loc = frame.contentWindow.location;
+    if (!loc || loc.href === 'about:blank') return;
+    var rel = loc.pathname.replace(/^.*\/web\//, 'web/') + loc.search;
+    var base = rel.split('?')[0];
+    hist = hist.slice(0, hi + 1);
+    hist.push({ kind: 'page', address: PAGE_ADDR[base] || rel, page: rel });
+    hi = hist.length - 1;
+    render();
+  } catch (e) { /* 跨源时忽略 */ }
+});
+
+/* 初始：起始页 */
+hist.push({ kind: 'start' });
+hi = 0;
+render();
+</script>
+</body>
+</html>

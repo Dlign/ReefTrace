@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>记事本</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; overflow:hidden; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#fff; display:flex; flex-direction:column; }
+
+  /* 顶部：菜单栏 + 当前文件名（标题栏由桌面壳提供，文件名显示在此处） */
+  .menubar { flex:0 0 auto; display:flex; align-items:center; background:#f5f6f8; border-bottom:1px solid #e3e7ec; padding:0 2px; user-select:none; position:relative; z-index:30; }
+  .menu { position:relative; }
+  .menu-title { padding:5px 12px; font-size:12px; color:#333; cursor:default; }
+  .menu-title:hover, .menu.open .menu-title { background:#e0e4ea; }
+  .dropdown {
+    position:absolute; top:100%; left:0; min-width:150px; background:#fff;
+    border:1px solid #e0e4ea; border-radius:8px;
+    box-shadow:0 6px 20px rgba(0,0,0,.18); padding:4px; z-index:40;
+  }
+  .dd-item { padding:7px 14px; font-size:12px; color:#333; border-radius:5px; cursor:pointer; white-space:nowrap; }
+  .dd-item:hover { background:#eef2f7; }
+  .dd-sep { height:1px; background:#e8e8e8; margin:4px 8px; }
+  .file-label { margin-left:auto; padding:0 12px; font-size:12px; color:#8a9099; }
+
+  /* 标签页栏（菜单栏下方）：多标签编辑器样式，[+] 固定最右 */
+  #tabbar { flex:0 0 auto; display:flex; align-items:flex-end; background:#eef0f3; border-bottom:1px solid #dfe3e8; padding:5px 8px 0; gap:2px; overflow-x:auto; user-select:none; }
+  .tab { display:flex; align-items:center; gap:6px; max-width:180px; padding:5px 8px 5px 12px; background:#e1e5ea; border:1px solid #d4d9de; border-bottom:none; border-radius:6px 6px 0 0; font-size:12px; color:#555; cursor:default; white-space:nowrap; flex:0 0 auto; }
+  .tab.active { background:#fff; color:#222; border-color:#c9cfda; }
+  .tab-name { overflow:hidden; text-overflow:ellipsis; }
+  .tab-close { width:16px; height:16px; line-height:14px; text-align:center; border-radius:4px; color:#8a9099; font-size:13px; flex:0 0 auto; }
+  .tab-close:hover { background:#cdd3d9; color:#333; }
+  .tab-add { flex:0 0 auto; margin-left:auto; width:22px; height:22px; margin-bottom:3px; display:flex; align-items:center; justify-content:center; border-radius:5px; color:#5a6472; font-size:15px; cursor:default; }
+  .tab-add:hover { background:#dde1e6; color:#222; }
+
+  /* 编辑区 */
+  #pad {
+    flex:1; width:100%; min-height:0;
+    border:none; outline:none; resize:none;
+    background:#fff; color:#222;
+    font-family:Consolas,"Microsoft YaHei",monospace;
+    font-size:14px; line-height:1.7;
+    padding:8px 10px; white-space:pre-wrap;
+  }
+
+  /* 新建弹窗（输入文件名） */
+  #modal-mask { position:absolute; inset:0; background:rgba(0,0,0,.25); z-index:60; display:flex; align-items:center; justify-content:center; }
+  #modal {
+    width:300px; background:#fff; border-radius:10px;
+    box-shadow:0 10px 40px rgba(0,0,0,.3); padding:16px 18px;
+  }
+  #modal h3 { font-size:14px; font-weight:normal; color:#333; margin-bottom:10px; }
+  #modal input {
+    width:100%; height:30px; border:1px solid #c9cfda; border-radius:6px;
+    padding:0 10px; font-size:13px; outline:none;
+  }
+  #modal input:focus { border-color:#4a9de0; }
+  .modal-btns { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+  .modal-btns button { padding:5px 16px; font-size:12px; border:1px solid #c9cfda; background:#f6f7f9; border-radius:5px; cursor:pointer; color:#444; }
+  .modal-btns button:hover { background:#e9edf2; }
+  .modal-btns .primary { background:#4a9de0; border-color:#4a9de0; color:#fff; }
+  .modal-btns .primary:hover { background:#3d8dd0; }
+
+  /* "已保存"提示 */
+  #toast {
+    position:absolute; left:50%; bottom:18px; transform:translateX(-50%);
+    background:rgba(40,44,52,.92); color:#fff; font-size:12px;
+    padding:6px 16px; border-radius:14px; z-index:70;
+    opacity:0; pointer-events:none; transition:opacity .25s;
+  }
+  #toast.show { opacity:1; }
+</style>
+</head>
+<body>
+
+  <div class="menubar">
+    <div class="menu" id="menu-file">
+      <div class="menu-title">文件(F)</div>
+      <div class="dropdown" hidden>
+        <div class="dd-item" data-act="new">新建</div>
+        <div class="dd-item" data-act="save">保存</div>
+        <div class="dd-item" data-act="delete">删除当前文件</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="saveas">另存为...</div>
+      </div>
+    </div>
+    <div class="menu" id="menu-edit">
+      <div class="menu-title">编辑(E)</div>
+      <div class="dropdown" hidden>
+        <div class="dd-item" data-act="undo">撤销</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="cut">剪切</div>
+        <div class="dd-item" data-act="copy">复制</div>
+        <div class="dd-item" data-act="paste">粘贴</div>
+        <div class="dd-sep"></div>
+        <div class="dd-item" data-act="selectall">全选</div>
+      </div>
+    </div>
+    <div class="menu" id="menu-format">
+      <div class="menu-title">格式(O)</div>
+      <div class="dropdown" hidden>
+        <div class="dd-item" data-act="noop">自动换行</div>
+        <div class="dd-item" data-act="noop">字体...</div>
+      </div>
+    </div>
+    <div class="menu" id="menu-view">
+      <div class="menu-title">查看(V)</div>
+      <div class="dropdown" hidden>
+        <div class="dd-item" data-act="noop">缩放</div>
+        <div class="dd-item" data-act="noop">状态栏</div>
+      </div>
+    </div>
+    <div class="menu" id="menu-help">
+      <div class="menu-title">帮助(H)</div>
+      <div class="dropdown" hidden>
+        <div class="dd-item" data-act="noop">关于记事本</div>
+      </div>
+    </div>
+    <div class="file-label" id="file-label"></div>
+  </div>
+
+  <div id="tabbar"></div>
+
+  <textarea id="pad" spellcheck="false"></textarea>
+
+  <div id="modal-mask" hidden>
+    <div id="modal">
+      <h3 id="modal-title">保存文件</h3>
+      <input id="modal-input" placeholder="文件名" spellcheck="false">
+      <div class="modal-btns">
+        <button id="modal-cancel">取消</button>
+        <button id="modal-ok" class="primary">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast">已保存</div>
+
+<script>
+/* =========================================================
+ * 记事本 — 状态交互页（spec §1 / tasks §2）
+ * 多标签页编辑器（2026-12-01 用户需求）：
+ *   标签页仅存内存（含未保存的"无标题"），文件内容持久化 localStorage.notepad_files
+ *   保存新文件 → 写入 localStorage.desktop_files → 桌面壳渲染 txt 图标（notepad-saved-desktop 消息）
+ *   桌面 txt 上限 3 个（含固定"海岛.txt"）；朋友电脑模式(?file=passwordbook)不联动主角桌面
+ * 文件来源（spec §9 数据驱动）：
+ *   默认（主角桌面打开）→ 海岛.txt（copy.md §1 初始笔记本全文）
+ *   ?file=passwordbook（朋友电脑打开）→ 密码本.txt（copy.md §5 扩充弱密码字典）
+ * 允许玩家修改/清空/新建文件（spec §9 防软锁说明）；密码本首行 123456 为剧情关键。
+ * ========================================================= */
+
+var pad = document.getElementById('pad');
+var fileLabel = document.getElementById('file-label');
+var toastEl = document.getElementById('toast');
+var modalMask = document.getElementById('modal-mask');
+var modalTitle = document.getElementById('modal-title');
+var modalInput = document.getElementById('modal-input');
+var tabbarEl = document.getElementById('tabbar');
+
+/* ---------- 文案源（原样引用，不改写） ---------- */
+
+/* copy.md §1 初始笔记本全文（2026-11-30 用户确认：只保留 5 条，无结尾行） */
+var INITIAL_NOTE =
+  '1. 环礁，礁盘围一圈，中间抱着一汪潟湖，围一圈，不是实心的。\n' +
+  '2. 星象跟家里对不上。织女星的高度角差了不少，量过一次，这里纬度应该很低，是往南、低纬度的海。\n' +
+  '3. 水是暖的，温水一样，摸着得有26℃往上。\n' +
+  '4. 夜里会发光，退潮之后岸边一层微光，一片一片的，八成是发光藻。\n' +
+  '5. 礁盘大面发白，珊瑚成片死掉留下的白，白化？看着不是一天两天了。';
+
+/* copy.md §5 朋友电脑·密码本：50 条常见弱密码；首行 123456（剧情关键）、次行 12345678 */
+var PASSWORD_BOOK = [
+  '123456', '12345678', 'password', 'qwerty',
+  '123456789', '1234567890', '12345', '1234',
+  '111111', '000000', '666666', '888888',
+  '123123', '112233', '121212', '123321', '654321',
+  'abc123', 'abc123456', 'a123456', '123abc', 'qwe123',
+  '1q2w3e4r', '1qaz2wsx', 'qwerty123', 'qwertyuiop', 'zxcvbnm', 'asdfghjkl', 'qazwsx',
+  'password1', 'password123',
+  'iloveyou', 'letmein', 'welcome', 'admin', 'admin123',
+  'root', 'toor', 'login', 'guest', 'master',
+  'monkey', 'dragon', 'sunshine', 'princess', 'football', 'baseball', 'starwars', 'trustno1',
+  '5201314'
+].join('\n');
+
+/* ---------- 存储层 ---------- */
+var STORE_KEY = 'notepad_files';   /* UI 状态键：不属于 spec §4 主线冻结键 */
+var FILE_NOTE = '海岛.txt';
+var FILE_PWD  = '密码本.txt';
+
+function loadStore() {
+  try {
+    var s = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (s && s.files) return s;
+  } catch (e) { /* 损坏数据兜底重建 */ }
+  return { current: FILE_NOTE, files: {} };
+}
+/* 两份初始文件缺失时补默认内容（玩家删空保存后视为"存在且为空"，不回填） */
+function ensureDefaults(store) {
+  /* 旧档迁移：主角笔记.txt → 海岛.txt（2026-11-30 文件名变更，保留玩家编辑内容） */
+  if ('主角笔记.txt' in store.files) {
+    store.files['海岛.txt'] = store.files['主角笔记.txt'];
+    delete store.files['主角笔记.txt'];
+    if (store.current === '主角笔记.txt') store.current = '海岛.txt';
+  }
+  if (!(FILE_NOTE in store.files) && localStorage.getItem('desktop_fixed_removed') !== '1') {
+    /* 玩家已主动删除默认笔记（desktop_fixed_removed=1）→ 不回填，防止内容/桌面图标复活 */
+    var legacy = localStorage.getItem('notepad_content');
+    store.files[FILE_NOTE] = (legacy !== null && legacy !== undefined && legacy !== '' && Object.keys(store.files).length === 0)
+      ? legacy : INITIAL_NOTE;
+  }
+  if (!(FILE_PWD in store.files)) store.files[FILE_PWD] = PASSWORD_BOOK;
+  return store;
+}
+
+var store = ensureDefaults(loadStore());
+persist();   /* 首次打开即落盘，保证两份初始文件与迁移内容持久化 */
+
+/* ---------- 桌面文件列表（与桌面壳 index.html 共读写的 UI 状态键） ---------- */
+var DESKTOP_KEY = 'desktop_files';
+function loadDesktopFiles() {
+  try { var v = JSON.parse(localStorage.getItem(DESKTOP_KEY)); if (Array.isArray(v)) return v; } catch (e) {}
+  return [];
+}
+function persistDesktopFiles(list) { localStorage.setItem(DESKTOP_KEY, JSON.stringify(list)); }
+
+function persist() { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
+
+/* ---------- 多标签页状态 ----------
+ * tabs: [{ id, name, unsaved, content }]；unsaved=true 时内容仅存内存，保存后才写入 localStorage */
+var tabs = [];
+var activeTab = null;
+var tabSeq = 0;
+function newSavedTab(name) { return { id: ++tabSeq, name: name, unsaved: false, content: null }; }
+function newBlankTab() { return { id: ++tabSeq, name: '无标题', unsaved: true, content: '' }; }
+
+/* 文件来源（qa_rules 路由边界；2026-12-03 修订：?file=xxx 只开该文件一个标签，绝不附加默认海岛.txt）：
+ * ?file=passwordbook → 朋友电脑模式（仅密码本，不联动主角桌面）
+ * ?file=xxx          → 双击桌面 txt 打开：仅一个 xxx 标签页并读取内容
+ * ?source=app / 无参数 → 开始菜单或直接访问：仅一个空白"无标题"标签页 */
+var param = new URLSearchParams(location.search).get('file');
+var friendMode = (param === 'passwordbook');
+if (friendMode) {
+  tabs.push(newSavedTab(FILE_PWD));
+  activeTab = tabs[0];
+} else if (param) {
+  if (!(param in store.files)) store.files[param] = '';   /* 参数文件内容缺失兜底 */
+  tabs.push(newSavedTab(param));
+  activeTab = tabs[0];
+} else {
+  tabs = [newBlankTab()];
+  activeTab = tabs[0];
+}
+store.current = activeTab.unsaved ? '' : activeTab.name;
+persist();
+
+/* ---------- 渲染 ---------- */
+var undoStack = [], lastValue = null;   /* 撤销栈（须在首次 render 前初始化） */
+function tabText(t) { return t.unsaved ? t.content : (store.files[t.name] || ''); }
+/* 切走前把当前编辑内容写回所属标签（未保存→内存；已保存→localStorage 静默自动保存） */
+function commitCurrent() {
+  if (!activeTab) return;
+  if (activeTab.unsaved) activeTab.content = pad.value;
+  else { store.files[activeTab.name] = pad.value; persist(); }
+}
+function renderTabs() {
+  tabbarEl.innerHTML = '';
+  tabs.forEach(function (t) {
+    var tab = document.createElement('div');
+    tab.className = 'tab' + (t === activeTab ? ' active' : '');
+    tab.title = t.name;
+    var nm = document.createElement('span');
+    nm.className = 'tab-name';
+    nm.textContent = t.name;
+    tab.appendChild(nm);
+    var x = document.createElement('span');
+    x.className = 'tab-close';
+    x.textContent = '×';
+    x.title = '关闭标签页';
+    x.addEventListener('click', function (e) { e.stopPropagation(); closeTab(t); });
+    tab.appendChild(x);
+    tab.addEventListener('click', function () { if (t !== activeTab) switchTab(t); });
+    tabbarEl.appendChild(tab);
+  });
+  var add = document.createElement('div');
+  add.className = 'tab-add';
+  add.textContent = '+';
+  add.title = '新建标签页';
+  add.addEventListener('click', function () { createTab(); });
+  tabbarEl.appendChild(add);
+}
+function render() {
+  pad.value = tabText(activeTab);
+  fileLabel.textContent = activeTab.name + ' - 记事本';
+  document.title = activeTab.name + ' - 记事本';
+  lastValue = pad.value;   /* 切文件时重置撤销基线 */
+  undoStack = [];
+  renderTabs();
+}
+function switchTab(t) {
+  if (t === activeTab) return;
+  commitCurrent();
+  activeTab = t;
+  store.current = t.unsaved ? '' : t.name;
+  persist();
+  render();
+}
+function createTab() {
+  commitCurrent();
+  var t = newBlankTab();
+  tabs.push(t);
+  activeTab = t;
+  render();
+}
+function closeTab(t) {
+  commitCurrent();
+  var i = tabs.indexOf(t);
+  if (i < 0) return;
+  tabs.splice(i, 1);
+  if (activeTab === t) {
+    activeTab = tabs[Math.min(i, tabs.length - 1)] || null;
+    if (!activeTab) { activeTab = newBlankTab(); tabs.push(activeTab); }   /* 关到最后一个 → 补空白标签 */
+  }
+  render();
+}
+render();
+
+/* ---------- 自动保存：已保存文件输入即静默写入；未保存标签只更新内存 ---------- */
+pad.addEventListener('input', function () {
+  if (lastValue !== null && lastValue !== pad.value) {
+    undoStack.push(lastValue);
+    if (undoStack.length > 100) undoStack.shift();
+  }
+  lastValue = pad.value;
+  if (activeTab.unsaved) activeTab.content = pad.value;
+  else { store.files[activeTab.name] = pad.value; persist(); }
+});
+function triggerInput() { pad.dispatchEvent(new Event('input', { bubbles: true })); }
+
+/* ---------- 菜单交互 ---------- */
+var menus = document.querySelectorAll('.menu');
+function closeMenus() {
+  menus.forEach(function (m) {
+    m.classList.remove('open');
+    m.querySelector('.dropdown').hidden = true;
+  });
+}
+menus.forEach(function (m) {
+  m.querySelector('.menu-title').addEventListener('click', function (e) {
+    e.stopPropagation();
+    var dd = m.querySelector('.dropdown');
+    var wasOpen = m.classList.contains('open');
+    closeMenus();
+    if (!wasOpen) { m.classList.add('open'); dd.hidden = false; }
+  });
+});
+/* 点击空白处关闭菜单/弹窗（qa_rules：弹窗必须能正确关闭） */
+document.addEventListener('mousedown', function (e) {
+  if (!e.target.closest('.menu')) closeMenus();
+  if (e.target === modalMask) hideModal();
+});
+
+/* ---------- 菜单动作 ---------- */
+function toast(text) {
+  toastEl.textContent = text;
+  toastEl.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function () { toastEl.classList.remove('show'); }, 1200);
+}
+
+/* 保存弹窗（仅未保存的"无标题"标签触发；已有文件走静默保存） */
+function showModal() {
+  modalTitle.textContent = '保存文件';
+  modalMask.hidden = false;
+  modalInput.value = '无标题.txt';
+  setTimeout(function () { modalInput.focus(); modalInput.select(); }, 0);
+}
+function hideModal() { modalMask.hidden = true; }
+function confirmSave() {
+  var name = modalInput.value.trim();
+  if (!name) name = '无标题.txt';
+  if (!/\.txt$/i.test(name)) name += '.txt';
+  var t = activeTab;
+  if (!t || !t.unsaved) { hideModal(); return; }
+  var isNew = !(name in store.files);
+  /* 数量限制：桌面 txt（固定海岛.txt 1 个 + 已保存列表）≥ 3 → 拒绝保存（朋友电脑模式不联动桌面，不受限） */
+  if (isNew && !friendMode) {
+    var list = loadDesktopFiles();
+    if (list.length + 1 >= 3) { hideModal(); toast('桌面空间不足，请清理多余文件'); return; }
+  }
+  store.files[name] = pad.value;
+  if (isNew && !friendMode) {
+    var list2 = loadDesktopFiles();
+    list2.push(name);
+    persistDesktopFiles(list2);
+    /* 通知桌面壳动态渲染 txt 图标 */
+    try { window.parent.postMessage({ type: 'notepad-saved-desktop', file: name }, '*'); } catch (e) {}
+  }
+  persist();
+  t.unsaved = false;
+  t.name = name;
+  t.content = null;
+  hideModal();
+  render();
+  toast('已保存');
+}
+document.getElementById('modal-ok').addEventListener('click', confirmSave);
+document.getElementById('modal-cancel').addEventListener('click', hideModal);
+modalInput.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') confirmSave();
+  if (e.key === 'Escape') hideModal();
+});
+
+/* 删除当前文件（仅已保存文件）：移除内容与桌面登记，标签变回空白"无标题"，通知桌面重绘 */
+function deleteCurrentFile() {
+  var t = activeTab;
+  if (!t || t.unsaved) { toast('当前文件未保存，无需删除'); return; }
+  if (!confirm('确定要删除该文件吗？此操作不可恢复。')) return;
+  var name = t.name;
+  delete store.files[name];
+  /* 固定默认笔记被删除 → 标记不回填（ensureDefaults 跳过），桌面固定图标也不再渲染 */
+  if (name === FILE_NOTE) localStorage.setItem('desktop_fixed_removed', '1');
+  var list = loadDesktopFiles();
+  var i = list.indexOf(name);
+  if (i > -1) { list.splice(i, 1); persistDesktopFiles(list); }
+  persist();
+  /* 通知桌面壳刷新 txt 图标（含补位重排） */
+  try { window.parent.postMessage({ type: 'notepad-deleted-desktop', file: name }, '*'); } catch (e) {}
+  t.unsaved = true;
+  t.name = '无标题';
+  t.content = '';
+  render();
+}
+
+/* 桌面壳联动：双击 txt 图标 → 打开（或定位）对应标签页；开始菜单 → 新建空白"无标题"标签页 */
+window.addEventListener('message', function (e) {
+  var d = e.data || {};
+  if (friendMode) return;
+  if (d.type === 'notepad-new') { createTab(); return; }
+  if (d.type !== 'notepad-open' || !d.file) return;
+  var name = d.file;
+  if (!(name in store.files)) store.files[name] = '';   /* 桌面列表有但内容缺失的兜底 */
+  var t = null;
+  tabs.forEach(function (x) { if (!x.unsaved && x.name === name) t = x; });
+  if (!t) { t = newSavedTab(name); tabs.push(t); }
+  persist();
+  switchTab(t);
+});
+
+/* 编辑区插入（程序化修改后手动触发自动保存） */
+function insertAtCursor(text) {
+  var s = pad.selectionStart, e = pad.selectionEnd;
+  pad.value = pad.value.slice(0, s) + text + pad.value.slice(e);
+  pad.setSelectionRange(s + text.length, s + text.length);
+  pad.focus();
+  triggerInput();
+}
+
+document.querySelectorAll('.dd-item').forEach(function (item) {
+  item.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var act = item.dataset.act;
+    closeMenus();
+    pad.focus();
+    switch (act) {
+      case 'new': createTab(); break;   /* 仅新建内存标签页，不落盘、不上桌面 */
+      case 'save':
+        if (activeTab.unsaved) { showModal(); }
+        else { commitCurrent(); toast('已保存'); }   /* 已有文件：静默保存 */
+        break;
+      case 'delete': deleteCurrentFile(); break;
+      case 'saveas': break;   /* 未实现：无反应（不弹任何提示） */
+      case 'noop': break;     /* 未实现：无反应（不弹任何提示） */
+      case 'undo':
+        if (undoStack.length) {
+          pad.value = undoStack.pop();         /* 恢复最近一次修改前的快照 */
+          lastValue = pad.value;
+          triggerInput();
+        } else { toast('没有可撤销的操作'); }
+        break;
+      case 'cut':
+        if (!document.execCommand('cut')) {
+          var sel = pad.value.slice(pad.selectionStart, pad.selectionEnd);
+          if (sel && navigator.clipboard) navigator.clipboard.writeText(sel);
+          pad.value = pad.value.slice(0, pad.selectionStart) + pad.value.slice(pad.selectionEnd);
+          triggerInput();
+        }
+        break;
+      case 'copy': document.execCommand('copy'); break;
+      case 'paste':
+        if (!document.execCommand('paste')) {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(insertAtCursor).catch(function () { toast('浏览器拒绝了剪贴板访问'); });
+          } else { toast('浏览器不支持粘贴，请用 Ctrl+V'); }
+        }
+        break;
+      case 'selectall': pad.select(); break;
+    }
+  });
+});
+</script>
+</body>
+</html>
