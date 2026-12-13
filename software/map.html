@@ -4,64 +4,123 @@
 <meta charset="UTF-8">
 <title>weiweimap · 卫星地图</title>
 <style>
-  /* weiweimap 卫星地图（spec §5 / tasks.md §8；2026-12-13 用户修订口径）：
-     - Canvas 深色海域底图 + 经纬网格，鼠标拖拽平移、滚轮缩放（MAP_SOLVE_MIN_ZOOM=8）
-     - 坐标输入框（容错匹配 N/12/47）→ 平滑平移 + 横向半透明搜索带；带内恰 5 座可点击岛屿（形状/长轴按 copy.md §6·附表3 演出）+ 全图装饰性无名岛
-     - 测距工具：点两点直接显示 km（1 世界像素 = 0.08 km，绘制比例一致）
-     - 锁定判定：图钉落点距新月形岛（DR-107）中心 ≤ 长轴6.2km对应像素半径×1.2 → 图钉变绿 + mapSolved=true；
-       缩放不足 → 提示（保留图钉可重试）；点错 → [ERROR] 锁定失败弹窗 → 移除图钉可重试（不锁死不扣次数）
-     - 刷新恢复：mapSolved=true 直接显示已确认状态（绿图钉 + 按钮禁用），不重复演出 */
+  /* weiweimap 卫星地图（spec §5 / tasks.md §8；2026-12-13 视觉大升级：原生 SVG 渲染）
+     - 深海卫星底图：径向渐变 #0A111E→#0F1B2E + feTurbulence 噪点，去除网格线
+     - 左上角毛玻璃悬浮面板（backdrop-filter blur，无边框极简控件）；右下角动态比例尺
+     - 5 座岛屿 = 内联 SVG path/环形描边（墨绿×浅沙、白浅滩光晕）；搜索带 = 极光泛光虚线区
+     - 测距：飞线动画虚线（stroke-dasharray）+ 实时距离标签（跟随鼠标/定于中点），点空白清除
+     - 判定逻辑不变：缩放≥MAP_SOLVE_MIN_ZOOM(8) 且图钉落于新月岛（DR-107）判定圆（长轴6.2km×1.2）
+       → 图钉变绿 + mapSolved=true；点错 → [ERROR] 锁定失败弹窗；刷新恢复已确认态 */
   html, body { height:100%; }
-  body { margin:0; overflow:hidden; background:#0d1f2c; font-family:"Segoe UI","Microsoft YaHei",sans-serif; }
-  #cv { position:absolute; inset:0; cursor:crosshair; display:block; }
+  body { margin:0; overflow:hidden; background:radial-gradient(ellipse at 50% 42%, #0F1B2E 0%, #0A111E 78%);
+         font-family:"Segoe UI","Microsoft YaHei",sans-serif; }
+  #map-svg { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:crosshair; }
+  #noise { position:absolute; inset:0; pointer-events:none; opacity:.055; z-index:2; }
+  #vignette { position:absolute; inset:0; pointer-events:none; z-index:2;
+              background:radial-gradient(ellipse at center, transparent 55%, rgba(2,6,12,.5) 100%); }
+
+  /* ---------- 毛玻璃悬浮面板 ---------- */
   .hud { position:absolute; z-index:10; }
-  #hud-tl { top:12px; left:12px; background:rgba(10,25,35,.85); border:1px solid rgba(120,190,180,.25); border-radius:6px; padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  #hud-tl { top:14px; left:14px; display:flex; flex-direction:column; gap:9px;
+            background:rgba(9,18,28,.55); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+            border:1px solid rgba(140,200,190,.14); border-radius:12px; padding:14px 16px; }
   #hud-tl .row { display:flex; align-items:center; gap:8px; }
-  #coord-input { width:170px; height:30px; box-sizing:border-box; border:1px solid rgba(120,190,180,.35); background:#0a1822; color:#cfe8e0; border-radius:4px; padding:0 10px; font-size:13px; outline:none; font-family:Consolas,monospace; }
-  #coord-input:focus { border-color:#57d9a3; }
-  .hud-btn { height:30px; padding:0 14px; border:1px solid rgba(120,190,180,.35); background:#10303a; color:#cfe8e0; border-radius:4px; font-size:12px; cursor:pointer; font-family:inherit; }
-  .hud-btn:hover { background:#164553; }
-  .hud-btn.active { background:#1d6a5a; border-color:#57d9a3; color:#eafff6; }
-  #zoom-label { font-size:11px; color:#7fa8a0; font-family:Consolas,monospace; }
+  #coord-input { width:168px; height:32px; box-sizing:border-box; border:none; outline:none;
+                 background:rgba(255,255,255,.06); color:#d7ece4; border-radius:7px; padding:0 12px;
+                 font-size:13px; font-family:Consolas,monospace; transition:background .15s; }
+  #coord-input::placeholder { color:#5f7d7a; }
+  #coord-input:focus { background:rgba(87,217,163,.12); }
+  .hud-btn { height:32px; padding:0 16px; border:none; border-radius:7px; font-size:12px; cursor:pointer;
+             background:rgba(255,255,255,.08); color:#bfd8d1; font-family:inherit; transition:background .15s; }
+  .hud-btn:hover { background:rgba(255,255,255,.16); }
+  .hud-btn.active { background:rgba(87,217,163,.25); color:#eafff6; }
+  #zoom-label { font-size:11px; color:#6f9a92; font-family:Consolas,monospace; }
   #dist-label { font-size:12px; color:#e8c96a; font-family:Consolas,monospace; min-height:16px; }
-  #hint-label { font-size:11px; color:#6d9188; }
+  #hint-label { font-size:11px; color:#54706c; }
+
+  /* ---------- 右下角比例尺 ---------- */
+  #scalebar { right:24px; bottom:88px; display:flex; flex-direction:column; align-items:flex-start; gap:3px;
+              pointer-events:none; }
+  #scalebar .sb-label { font-size:11px; color:#9fc4bc; font-family:Consolas,monospace; text-shadow:0 1px 3px rgba(0,0,0,.6); }
+  #scalebar .sb-line { height:3px; border:1px solid #9fc4bc; border-top:none; width:125px; opacity:.85; }
 
   /* 右下角常驻按钮（copy.md §7：确认目标位置） */
-  #confirm-btn { right:24px; bottom:24px; height:44px; padding:0 26px; border:none; border-radius:6px; background:#1d6a5a; color:#eafff6; font-size:15px; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.4); font-family:inherit; }
-  #confirm-btn:hover { background:#25806c; }
-  #confirm-btn:disabled { background:#2a3d42; color:#6d8a86; cursor:default; box-shadow:none; }
+  #confirm-btn { right:24px; bottom:24px; height:44px; padding:0 26px; border:none; border-radius:9px;
+                 background:linear-gradient(135deg,#1d6a5a,#154b41); color:#eafff6; font-size:15px; cursor:pointer;
+                 box-shadow:0 6px 18px rgba(0,0,0,.45); font-family:inherit; letter-spacing:1px; }
+  #confirm-btn:hover { filter:brightness(1.15); }
+  #confirm-btn:disabled { background:#1c2a30; color:#5c7a76; cursor:default; box-shadow:none; filter:none; }
 
-  /* 提示 toast */
-  #toast { position:absolute; top:16px; left:50%; transform:translateX(-50%); background:rgba(10,25,35,.92); border:1px solid rgba(120,190,180,.3); color:#cfe8e0; font-size:13px; padding:9px 20px; border-radius:6px; z-index:30; }
-
-  /* 失败弹窗（用户口径原文：[ERROR] 锁定失败，请重新确认目的地。） */
+  /* toast / 失败弹窗（用户口径原文） */
+  #toast { position:absolute; top:16px; left:50%; transform:translateX(-50%); background:rgba(9,18,28,.75);
+           backdrop-filter:blur(10px); border:1px solid rgba(140,200,190,.2); color:#d7ece4; font-size:13px;
+           padding:9px 20px; border-radius:8px; z-index:30; }
   #fail-mask { position:absolute; inset:0; background:rgba(4,10,14,.55); display:none; z-index:40; }
   #fail-mask.show { display:block; }
-  #fail-box { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:360px; background:#140b0b; border:1px solid #d0483a; border-radius:4px; color:#e8e8e8; font-family:Consolas,monospace; font-size:13px; display:none; z-index:41; }
+  #fail-box { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:360px;
+              background:rgba(18,10,10,.92); backdrop-filter:blur(8px); border:1px solid #d0483a; border-radius:8px;
+              color:#e8e8e8; font-family:Consolas,monospace; font-size:13px; display:none; z-index:41; }
   #fail-box.show { display:block; }
-  #fail-box .f-head { padding:8px 12px; background:#1c1010; border-bottom:1px solid #d0483a; color:#e88a7a; letter-spacing:2px; }
-  #fail-box .f-body { padding:16px 14px; line-height:1.7; white-space:pre-wrap; }
+  #fail-box .f-head { padding:8px 12px; background:rgba(40,16,14,.8); border-bottom:1px solid #d0483a; color:#e88a7a; letter-spacing:2px; }
+  #fail-box .f-body { padding:16px 14px; line-height:1.7; }
   #fail-box .f-body .l1 { color:#e85545; }
   #fail-box .f-foot { padding:10px 12px 12px; text-align:right; }
-  #fail-box .f-foot button { padding:5px 20px; background:#1c1010; color:#c8a8a2; border:1px solid #5a3a34; border-radius:3px; cursor:pointer; font-family:inherit; }
-  #fail-box .f-foot button:hover { background:#2a1a18; }
+  #fail-box .f-foot button { padding:5px 20px; background:rgba(255,255,255,.08); color:#c8a8a2; border:none; border-radius:5px; cursor:pointer; font-family:inherit; }
+  #fail-box .f-foot button:hover { background:rgba(255,255,255,.16); }
+
+  /* 岛屿信息面板（需求四.1：毛玻璃，形状+长轴，不含编号防剧透） */
+  #info-panel { position:absolute; top:14px; right:14px; width:230px; z-index:12; display:none;
+                background:rgba(9,18,28,.55); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+                border:1px solid rgba(140,200,190,.14); border-radius:12px; padding:14px 16px;
+                font-size:12px; color:#c6ded6; line-height:1.9; }
+  #info-panel.show { display:block; }
+  #info-panel .ip-close { position:absolute; top:6px; right:10px; border:none; background:none; color:#6f9a92; cursor:pointer; font-size:14px; }
+  #info-panel .ip-title { font-size:13px; color:#e6f4ee; margin-bottom:6px; font-weight:bold; }
+  #info-panel .ip-row { display:flex; justify-content:space-between; }
+  #info-panel .ip-row .k { color:#6f9a92; }
+
+  /* 测距飞线动画 + 实时标签 */
+  .flyline { stroke-dasharray:7 7; animation:dashmove 1s linear infinite; }
+  @keyframes dashmove { to { stroke-dashoffset:-28; } }
+  #measure-label { position:absolute; z-index:20; display:none; pointer-events:none;
+                   background:rgba(9,18,28,.85); border:1px solid rgba(232,201,106,.4); color:#e8c96a;
+                   font-size:12px; font-family:Consolas,monospace; padding:3px 10px; border-radius:6px;
+                   transform:translate(-50%,-160%); white-space:nowrap; }
+
+  /* 搜索带极光泛光 */
+  .band-aurora { animation:aurora 3.6s ease-in-out infinite; }
+  @keyframes aurora { 0%,100% { opacity:.45; } 50% { opacity:.9; } }
+
+  .island { cursor:pointer; }
 </style>
 </head>
 <body>
-  <canvas id="cv"></canvas>
+  <svg id="map-svg"></svg>
+  <svg id="noise"><filter id="noiseF"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#noiseF)"/></svg>
+  <div id="vignette"></div>
 
   <div class="hud" id="hud-tl">
     <div class="row">
       <input id="coord-input" placeholder="输入坐标，如 N12°47′" spellcheck="false">
       <button class="hud-btn" id="search-btn">搜索</button>
-      <button class="hud-btn" id="measure-btn">测距工具</button>
+      <button class="hud-btn" id="measure-btn">测距</button>
     </div>
     <div class="row"><span id="dist-label"></span><span id="zoom-label"></span></div>
-    <div id="hint-label">拖拽平移 · 滚轮缩放 · 点击地图放置图钉</div>
+    <div id="hint-label">拖拽平移 · 滚轮缩放 · 点击岛屿或海面放置图钉</div>
   </div>
+
+  <div id="info-panel">
+    <button class="ip-close" id="ip-close" title="关闭">×</button>
+    <div class="ip-title" id="ip-title"></div>
+    <div class="ip-row"><span class="k">形态</span><span id="ip-shape"></span></div>
+    <div class="ip-row"><span class="k">测距长轴</span><span id="ip-axis"></span></div>
+  </div>
+
+  <div class="hud" id="scalebar"><span class="sb-label" id="sb-label">10 km</span><div class="sb-line" id="sb-line"></div></div>
 
   <button class="hud" id="confirm-btn">确认目标位置</button>
   <div id="toast" hidden></div>
+  <div id="measure-label"></div>
 
   <div id="fail-mask"></div>
   <div id="fail-box">
@@ -71,30 +130,31 @@
   </div>
 
 <script>
-/* ================= weiweimap 卫星地图（spec §5 常量与判定 / 用户 2026-12-13 修订流程） ================= */
-var KM_PER_WORLD_PX = 0.08;                 /* 演出比例：1 世界像素 = 0.08 km（6.2km 长轴 ≈ 77.5 世界像素，形状可辨） */
-var MAP_SOLVE_MIN_ZOOM = 8;                 /* spec §5.1 已确认 */
-var JUDGE_FACTOR = 1.2;                     /* 判定圆 = 长轴6.2km对应像素半径 × 1.2（spec §5.1 已确认） */
-var TARGET_AXIS_PX = 6.2 / KM_PER_WORLD_PX; /* 6.2km → 77.5 世界像素 */
+/* ================= weiweimap 卫星地图（spec §5 常量与判定不变；2026-12-13 SVG 视觉重构） ================= */
+var KM_PER_WORLD_PX = 0.08;
+var MAP_SOLVE_MIN_ZOOM = 8;
+var JUDGE_FACTOR = 1.2;
+var TARGET_AXIS_PX = 6.2 / KM_PER_WORLD_PX;
 
 var WORLD_W = 8000, WORLD_H = 8000;
-function latToY(lat) { return (40 - lat) * 200; }   /* 演出纬度映射：1° = 200 世界像素 */
-var BAND_LAT = 12 + 47 / 60;                /* N12°47′（copy.md 回信线索：只有纬度 N12°47′） */
+function latToY(lat) { return (40 - lat) * 200; }
+var BAND_LAT = 12 + 47 / 60;
 var BAND_Y = latToY(BAND_LAT);
-var BAND_HALF = 60;                         /* 搜索带半高（±0.3° 演出） */
+var BAND_HALF = 60;
 
-/* 高亮搜索带内恰好 5 座可点击岛屿（需求二；形状与长轴演出） */
+/* 5 座可点击岛屿（需求二 SVG 特征：环形/扁椭圆环/新月+沙洲高光/碎礁带/破碎环） */
 var ISLANDS = [
-  { id: 1, kind: 'circle',    x: 2200, y: BAND_Y - 6,  axis: 5.1, hitR: 42 },   /* 圆形闭合环礁 */
-  { id: 2, kind: 'ellipse',   x: 3100, y: BAND_Y + 8,  axis: 7.8, hitR: 52 },   /* 椭圆形 */
-  { id: 3, kind: 'crescent',  x: 4000, y: BAND_Y,      axis: 6.2, hitR: 48 },   /* 新月形 —— 目标 DR-107 */
-  { id: 4, kind: 'sliver',    x: 4900, y: BAND_Y + 4,  axis: 3.4, hitR: 30 },   /* 狭长形 */
-  { id: 5, kind: 'blob',      x: 5800, y: BAND_Y - 8,  axis: 9.1, hitR: 58 }    /* 不规则状 */
+  { id: 1, kind: 'ring',     x: 2200, y: BAND_Y - 6,  axis: 5.1, shape: '圆形闭合环礁' },
+  { id: 2, kind: 'oval',     x: 3100, y: BAND_Y + 8,  axis: 7.8, shape: '椭圆形环礁' },
+  { id: 3, kind: 'crescent', x: 4000, y: BAND_Y,      axis: 6.2, shape: '新月形环礁' },
+  { id: 4, kind: 'sliver',   x: 4900, y: BAND_Y + 4,  axis: 3.4, shape: '狭长带状碎礁' },
+  { id: 5, kind: 'broken',   x: 5800, y: BAND_Y - 8,  axis: 9.1, shape: '不规则破碎环礁' }
 ];
-var TARGET = ISLANDS[2];                    /* 岛屿 3（新月形，DR-107） */
-var JUDGE_R = TARGET_AXIS_PX * JUDGE_FACTOR;/* 判定圆半径（世界像素） */
+var TARGET = ISLANDS[2];
+var JUDGE_R = TARGET_AXIS_PX * JUDGE_FACTOR;
+var SVGNS = 'http://www.w3.org/2000/svg';
 
-/* 装饰性无名岛（确定性散布，避开搜索带；几十个） */
+/* 装饰性无名岛（确定性散布，避开搜索带） */
 var DECOR = [];
 (function () {
   var seed = 7;
@@ -102,221 +162,260 @@ var DECOR = [];
   for (var i = 0; i < 42; i++) {
     var x = 300 + rnd() * (WORLD_W - 600);
     var y = 300 + rnd() * (WORLD_H - 600);
-    if (Math.abs(y - BAND_Y) < 240) { y = (y > BAND_Y ? y + 480 : y - 480); }   /* 避开搜索带 */
-    DECOR.push({ x: x, y: y, r: 4 + rnd() * 14, irregular: rnd() > 0.5 });
+    if (Math.abs(y - BAND_Y) < 240) { y = (y > BAND_Y ? y + 480 : y - 480); }
+    DECOR.push({ x: x, y: y, r: 6 + rnd() * 20 });
   }
 })();
 
-var cv = document.getElementById('cv');
-var ctx = cv.getContext('2d');
+var svg = document.getElementById('map-svg');
+var zoom = 1, viewX = WORLD_W / 2, viewY = WORLD_H / 2;
+var W = window.innerWidth, H = window.innerHeight;
+var scale = function () { return zoom / MAP_SOLVE_MIN_ZOOM; };
+function s2wX(x) { return (x - W / 2) / scale() + viewX; }
+function s2wY(y) { return (y - H / 2) / scale() + viewY; }
+
+function el(tag, attrs, parent) {
+  var n = document.createElementNS(SVGNS, tag);
+  for (var k in attrs) n.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(n);
+  return n;
+}
+
+/* ---------- 静态图层构建（defs / 海面 / 装饰岛 / 搜索带 / 岛屿 / 测距 / 图钉） ---------- */
+var defs = el('defs', {});
+var grad = el('linearGradient', { id: 'atollG', x1: '0', y1: '0', x2: '1', y2: '1' }, defs);
+el('stop', { offset: '0', 'stop-color': '#3f7261' }, grad);
+el('stop', { offset: '.55', 'stop-color': '#4a6e56' }, grad);
+el('stop', { offset: '1', 'stop-color': '#cdbf8f' }, grad);
+var bandGrad = el('linearGradient', { id: 'bandG', x1: '0', y1: '0', x2: '0', y2: '1' }, defs);
+el('stop', { offset: '0', 'stop-color': 'rgba(87,217,163,0)' }, bandGrad);
+el('stop', { offset: '.5', 'stop-color': 'rgba(87,217,163,.28)' }, bandGrad);
+el('stop', { offset: '1', 'stop-color': 'rgba(87,217,163,0)' }, bandGrad);
+var haloF = el('filter', { id: 'halo', x: '-60%', y: '-60%', width: '220%', height: '220%' }, defs);
+el('feGaussianBlur', { stdDeviation: 7 }, haloF);
+
+var world = el('g', { id: 'world' });
+el('rect', { x: 0, y: 0, width: WORLD_W, height: WORLD_H, fill: 'transparent' }, world);
+
+/* 装饰性无名岛：半透明墨绿斑点 */
+DECOR.forEach(function (d) {
+  var g = el('g', { opacity: .55, 'pointer-events': 'none' }, world);
+  el('path', { d: blobPath(d.x, d.y, d.r, d.r * .7, 10, d.x * 7 + d.y), fill: '#1d3a36', stroke: 'rgba(150,220,200,.15)', 'stroke-width': 1 }, g);
+});
+
+/* 搜索带（极光泛光，初始隐藏） */
+var bandG = el('g', { id: 'band', visibility: 'hidden' }, world);
+el('rect', { x: 0, y: BAND_Y - BAND_HALF, width: WORLD_W, height: BAND_HALF * 2, fill: 'url(#bandG)', 'class': 'band-aurora' }, bandG);
+el('line', { x1: 0, y1: BAND_Y - BAND_HALF, x2: WORLD_W, y2: BAND_Y - BAND_HALF, stroke: 'rgba(87,217,163,.55)', 'stroke-width': 1.5, 'stroke-dasharray': '10 8' }, bandG);
+el('line', { x1: 0, y1: BAND_Y + BAND_HALF, x2: WORLD_W, y2: BAND_Y + BAND_HALF, stroke: 'rgba(87,217,163,.55)', 'stroke-width': 1.5, 'stroke-dasharray': '10 8' }, bandG);
+var bandText = el('text', { x: 14, y: BAND_Y - BAND_HALF - 10, fill: 'rgba(140,240,200,.8)', 'font-size': 16, 'font-family': 'Consolas, monospace', 'letter-spacing': 3 }, bandG);
+bandText.textContent = 'LAT N12°47′ — SEARCH BAND';
+
+/* 岛屿层（SVG path 重绘，需求二） */
+var islandLayer = el('g', { id: 'islands' }, world);
+function blobPath(cx, cy, rx, ry, n, seedPhase) {
+  var d = '', i, a, r, px, py;
+  for (i = 0; i <= n; i++) {
+    a = (i / n) * Math.PI * 2;
+    r = 1 + 0.13 * Math.sin(a * 3 + seedPhase);
+    px = cx + Math.cos(a) * rx * r;
+    py = cy + Math.sin(a) * ry * r;
+    d += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1);
+  }
+  return d + 'Z';
+}
+ISLANDS.forEach(function (isl) {
+  var g = el('g', { 'class': 'island' }, islandLayer);
+  var ax = isl.axis / KM_PER_WORLD_PX;   /* 长轴世界像素 */
+  var half = ax / 2;
+  var halo = null, main = null, hi = null;
+  if (isl.kind === 'ring') {
+    halo = el('ellipse', { cx: isl.x, cy: isl.y, rx: half, ry: half * .82, fill: 'none', stroke: 'rgba(220,240,230,.16)', 'stroke-width': 26, filter: 'url(#halo)' }, g);
+    main = el('ellipse', { cx: isl.x, cy: isl.y, rx: half, ry: half * .82, fill: 'none', stroke: 'url(#atollG)', 'stroke-width': 13 }, g);
+    hi = el('ellipse', { cx: isl.x, cy: isl.y, rx: half, ry: half * .82, fill: 'none', stroke: 'rgba(240,250,235,.4)', 'stroke-width': 2, 'stroke-dasharray': '14 30' }, g);
+  } else if (isl.kind === 'oval') {
+    halo = el('ellipse', { cx: isl.x, cy: isl.y, rx: half, ry: half * .42, fill: 'none', stroke: 'rgba(220,240,230,.16)', 'stroke-width': 22, filter: 'url(#halo)' }, g);
+    main = el('ellipse', { cx: isl.x, cy: isl.y, rx: half, ry: half * .42, fill: 'none', stroke: 'url(#atollG)', 'stroke-width': 11 }, g);
+    hi = el('ellipse', { cx: isl.x, cy: isl.y, rx: half, ry: half * .42, fill: 'none', stroke: 'rgba(240,250,235,.35)', 'stroke-width': 2, 'stroke-dasharray': '18 26' }, g);
+  } else if (isl.kind === 'crescent') {
+    /* 新月形（目标 DR-107）：外弧 + 内切弧，浅色沙洲带高光 */
+    var R = half, r2 = R * .62, ox = isl.x - R * .32, oy = isl.y - R * .18;
+    var a1 = Math.PI * .15, a2 = Math.PI * 1.15;
+    var sx = isl.x + Math.cos(a1) * R, sy = isl.y + Math.sin(a1) * R;
+    var ex = isl.x + Math.cos(a2) * R, ey = isl.y + Math.sin(a2) * R;
+    var d = 'M' + sx.toFixed(1) + ' ' + sy.toFixed(1) +
+            ' A' + R + ' ' + R + ' 0 1 1 ' + ex.toFixed(1) + ' ' + ey.toFixed(1) +
+            ' A' + r2 + ' ' + r2 + ' 0 1 0 ' + sx.toFixed(1) + ' ' + sy.toFixed(1) + 'Z';
+    halo = el('path', { d: d, fill: 'none', stroke: 'rgba(220,240,230,.18)', 'stroke-width': 24, filter: 'url(#halo)' }, g);
+    main = el('path', { d: d, fill: 'url(#atollG)', stroke: 'rgba(220,240,230,.5)', 'stroke-width': 1.5 }, g);
+    hi = el('path', { d: 'M' + (isl.x - R * .75).toFixed(1) + ' ' + (isl.y + R * .5).toFixed(1) +
+                       ' Q' + isl.x.toFixed(1) + ' ' + (isl.y + R * .72).toFixed(1) + ' ' + (isl.x + R * .72).toFixed(1) + ' ' + (isl.y + R * .42).toFixed(1),
+                 fill: 'none', stroke: 'rgba(234,223,178,.75)', 'stroke-width': 4, 'stroke-linecap': 'round', 'pointer-events': 'none' }, g);
+  } else if (isl.kind === 'sliver') {
+    halo = el('ellipse', { cx: isl.x, cy: isl.y, rx: half, ry: half * .3, fill: 'none', stroke: 'rgba(220,240,230,.14)', 'stroke-width': 16, filter: 'url(#halo)' }, g);
+    [-0.62, 0.05, 0.66].forEach(function (k, i) {
+      el('path', { d: blobPath(isl.x + k * ax * .5, isl.y + (i - 1) * 3, ax * .21, ax * .05, 8, isl.x + i * 40),
+                   fill: 'url(#atollG)', stroke: 'rgba(220,240,230,.45)', 'stroke-width': 1.2 }, g);
+    });
+    hi = el('path', { d: blobPath(isl.x, isl.y, ax * .5, ax * .1, 8, 5), fill: 'none', stroke: 'rgba(240,250,235,.25)', 'stroke-width': 1, 'pointer-events': 'none' }, g);
+  } else {
+    /* 不规则破碎环：粗描边虚线环 */
+    halo = el('ellipse', { cx: isl.x, cy: isl.y, rx: half, ry: half * .6, fill: 'none', stroke: 'rgba(220,240,230,.16)', 'stroke-width': 26, filter: 'url(#halo)' }, g);
+    main = el('ellipse', { cx: isl.x, cy: isl.y, rx: half, ry: half * .6, fill: 'none', stroke: 'url(#atollG)', 'stroke-width': 13, 'stroke-dasharray': '34 12 22 9 30 14' }, g);
+    hi = el('ellipse', { cx: isl.x, cy: isl.y, rx: half, ry: half * .6, fill: 'none', stroke: 'rgba(240,250,235,.3)', 'stroke-width': 2, 'stroke-dasharray': '6 40' }, g);
+  }
+  isl._hitR = half + 10;
+  g.addEventListener('click', function (e) { e.stopPropagation(); onIslandClick(isl); });
+});
+
+/* 测距层 + 图钉层（最上层） */
+var measureLayer = el('g', { id: 'measure', 'pointer-events': 'none' }, world);
+var pinLayer = el('g', { id: 'pin-layer', 'pointer-events': 'none' }, world);
+
+/* ---------- 状态与渲染更新 ---------- */
+var measureOn = false, mPt1 = null, mPt2 = null;
+var pin = null, pinSolved = false;
+var solved = localStorage.getItem('mapSolved') === 'true';
 var zoomLabel = document.getElementById('zoom-label');
 var distLabel = document.getElementById('dist-label');
+var sbLabel = document.getElementById('sb-label');
+var sbLine = document.getElementById('sb-line');
 var confirmBtn = document.getElementById('confirm-btn');
 var toastEl = document.getElementById('toast');
+var measureLabel = document.getElementById('measure-label');
 
-/* 视口状态 */
-var zoom = 1, viewX = WORLD_W / 2, viewY = WORLD_H / 2;   /* viewX/Y = 视口中心的世界坐标 */
-var dragging = false, dragMoved = false, lastMX = 0, lastMY = 0;
-var bandVisible = false;
-var measureOn = false, mPt1 = null, mPt2 = null;          /* 测距点（世界坐标） */
-var pin = null, pinSolved = false;                        /* 图钉（世界坐标） */
-var solved = localStorage.getItem('mapSolved') === 'true';
-
-function scale() { return zoom / MAP_SOLVE_MIN_ZOOM; }    /* z=8 → 1 */
-function w2sX(x) { return (x - viewX) * scale() + cv.width / 2; }
-function w2sY(y) { return (y - viewY) * scale() + cv.height / 2; }
-function s2wX(x) { return (x - cv.width / 2) / scale() + viewX; }
-function s2wY(y) { return (y - cv.height / 2) / scale() + viewY; }
-
-function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; draw(); }
-window.addEventListener('resize', resize);
-
-/* ---------- 渲染 ---------- */
-function draw() {
-  ctx.fillStyle = '#0d1f2c';
-  ctx.fillRect(0, 0, cv.width, cv.height);
-
-  /* 经纬网格线（世界坐标 200px = 1°，随平移缩放） */
+function updateTransform() {
   var s = scale();
-  var step = 200 * s;
-  var x0 = w2sX(0), y0 = w2sY(0);
-  ctx.strokeStyle = 'rgba(120,190,180,.10)';
-  ctx.lineWidth = 1;
-  for (var gx = x0 % step; gx < cv.width; gx += step) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, cv.height); ctx.stroke(); }
-  for (var gy = y0 % step; gy < cv.height; gy += step) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(cv.width, gy); ctx.stroke(); }
-  /* 每 5° 主网格稍亮 */
-  ctx.strokeStyle = 'rgba(120,190,180,.18)';
-  var step5 = 1000 * s;
-  for (gx = x0 % step5; gx < cv.width; gx += step5) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, cv.height); ctx.stroke(); }
-  for (gy = y0 % step5; gy < cv.height; gy += step5) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(cv.width, gy); ctx.stroke(); }
-
-  /* 搜索带（半透明横条，屏幕左到右贯通） */
-  if (bandVisible) {
-    var by1 = w2sY(BAND_Y - BAND_HALF), by2 = w2sY(BAND_Y + BAND_HALF);
-    ctx.fillStyle = 'rgba(87,217,163,.13)';
-    ctx.fillRect(0, by1, cv.width, by2 - by1);
-    ctx.strokeStyle = 'rgba(87,217,163,.4)';
-    ctx.setLineDash([6, 5]);
-    ctx.beginPath(); ctx.moveTo(0, by1); ctx.lineTo(cv.width, by1); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, by2); ctx.lineTo(cv.width, by2); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(87,217,163,.75)';
-    ctx.font = '12px Consolas, monospace';
-    ctx.fillText('LAT N12°47′ — SEARCH BAND', 14, by1 - 6);
-  }
-
-  /* 装饰性无名岛 */
-  ctx.fillStyle = '#223c38';
-  DECOR.forEach(function (d) {
-    var dx = w2sX(d.x), dy = w2sY(d.y), dr = Math.max(1.5, d.r * s);
-    if (dx < -40 || dx > cv.width + 40 || dy < -40 || dy > cv.height + 40) return;
-    ctx.beginPath();
-    if (d.irregular) {
-      ctx.moveTo(dx + dr, dy);
-      ctx.quadraticCurveTo(dx + dr * .4, dy - dr, dx - dr * .5, dy - dr * .4);
-      ctx.quadraticCurveTo(dx - dr, dy + dr * .3, dx - dr * .2, dy + dr * .8);
-      ctx.quadraticCurveTo(dx + dr * .4, dy + dr, dx + dr, dy);
-    } else { ctx.arc(dx, dy, dr, 0, Math.PI * 2); }
-    ctx.fill();
-  });
-
-  /* 5 座可点击岛屿（带内；形状按 kind 演出，长轴按 axis 比例） */
-  ISLANDS.forEach(function (isl) { drawIsland(isl, s); });
-
-  /* 测距线 */
-  if (mPt1 && mPt2) {
-    var ax = w2sX(mPt1.x), ay = w2sY(mPt1.y), bx = w2sX(mPt2.x), by = w2sY(mPt2.y);
-    ctx.strokeStyle = '#e8c96a';
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-    ctx.setLineDash([]);
-    [mPt1, mPt2].forEach(function (p) {
-      ctx.fillStyle = '#e8c96a';
-      ctx.beginPath(); ctx.arc(w2sX(p.x), w2sY(p.y), 4, 0, Math.PI * 2); ctx.fill();
-    });
-  } else if (mPt1) {
-    ctx.fillStyle = '#e8c96a';
-    ctx.beginPath(); ctx.arc(w2sX(mPt1.x), w2sY(mPt1.y), 4, 0, Math.PI * 2); ctx.fill();
-  }
-
-  /* 图钉（红=待判定 / 绿=已确认） */
-  if (pin) {
-    var px = w2sX(pin.x), py = w2sY(pin.y);
-    var col = pinSolved ? '#57d9a3' : '#e05a4a';
-    ctx.strokeStyle = col; ctx.fillStyle = col;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(px, py - 12, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(px, py - 7); ctx.lineTo(px, py); ctx.stroke();
-    ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill();
-  }
-
+  world.setAttribute('transform', 'translate(' + (W / 2 - viewX * s) + ' ' + (H / 2 - viewY * s) + ') scale(' + s + ')');
+  /* 比例尺：从 20/10/5/2/1 km 中选使线段长 60~190px 的最大档 */
+  var km = 20;
+  while (km > 0.5 && (km / KM_PER_WORLD_PX) * s > 190) km = km / 2;
+  while ((km / KM_PER_WORLD_PX) * s < 60 && km < 20) km = km * 2;
+  sbLine.style.width = ((km / KM_PER_WORLD_PX) * s).toFixed(0) + 'px';
+  sbLabel.textContent = km + ' km';
   zoomLabel.textContent = '缩放 x' + zoom + (zoom < MAP_SOLVE_MIN_ZOOM ? '（未达岛礁级）' : '（岛礁级）');
+  renderMeasure();
+  renderPin();
 }
 
-function drawIsland(isl, s) {
-  var cx = w2sX(isl.x), cy = w2sY(isl.y);
-  var ax = isl.axis / KM_PER_WORLD_PX * s;   /* 长轴像素 */
-  var half = ax / 2;
-  ctx.save();
-  ctx.fillStyle = '#33564d';
-  ctx.strokeStyle = 'rgba(150,220,200,.45)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  if (isl.kind === 'circle') {
-    ctx.arc(cx, cy, half, 0, Math.PI * 2);
-  } else if (isl.kind === 'ellipse') {
-    ctx.ellipse(cx, cy, half, half * 0.58, 0, 0, Math.PI * 2);
-  } else if (isl.kind === 'crescent') {
-    /* 新月形：外弧 + 内切弧（缺口朝西北，潟湖侧留沙洲缺口演出） */
-    ctx.arc(cx, cy, half, Math.PI * 0.15, Math.PI * 1.15);
-    ctx.arc(cx - half * 0.32, cy - half * 0.18, half * 0.62, Math.PI * 1.02, Math.PI * 0.22, true);
-    ctx.closePath();
-  } else if (isl.kind === 'sliver') {
-    ctx.moveTo(cx - half, cy);
-    ctx.quadraticCurveTo(cx, cy - half * 0.22, cx + half, cy);
-    ctx.quadraticCurveTo(cx, cy + half * 0.22, cx - half, cy);
+function renderMeasure() {
+  measureLayer.innerHTML = '';
+  if (!mPt1) return;
+  if (mPt2) {
+    el('line', { x1: mPt1.x, y1: mPt1.y, x2: mPt2.x, y2: mPt2.y, stroke: '#e8c96a', 'stroke-width': 2, 'class': 'flyline' }, measureLayer);
+    [mPt1, mPt2].forEach(function (p) { el('circle', { cx: p.x, cy: p.y, r: 5, fill: '#e8c96a' }, measureLayer); });
+    var km = Math.hypot(mPt2.x - mPt1.x, mPt2.y - mPt1.y) * KM_PER_WORLD_PX;
+    var s = scale();
+    measureLabel.style.display = 'block';
+    measureLabel.style.left = ((mPt1.x + mPt2.x) / 2 - viewX) * s + W / 2 + 'px';
+    measureLabel.style.top = ((mPt1.y + mPt2.y) / 2 - viewY) * s + H / 2 + 'px';
+    measureLabel.textContent = km.toFixed(1) + ' km';
+    distLabel.textContent = km.toFixed(1) + ' km';
   } else {
-    /* 不规则 blob */
-    ctx.moveTo(cx + half, cy);
-    ctx.quadraticCurveTo(cx + half * .3, cy - half * .8, cx - half * .4, cy - half * .5);
-    ctx.quadraticCurveTo(cx - half, cy, cx - half * .5, cy + half * .6);
-    ctx.quadraticCurveTo(cx + half * .2, cy + half * .9, cx + half, cy);
+    el('circle', { cx: mPt1.x, cy: mPt1.y, r: 5, fill: '#e8c96a' }, measureLayer);
   }
-  ctx.fill(); ctx.stroke();
-  ctx.restore();
 }
 
-/* ---------- 交互：拖拽平移 / 滚轮缩放 ---------- */
-cv.addEventListener('mousedown', function (e) { dragging = true; dragMoved = false; lastMX = e.clientX; lastMY = e.clientY; });
+function renderPin() {
+  pinLayer.innerHTML = '';
+  if (!pin) return;
+  var col = pinSolved ? '#57d9a3' : '#e05a4a';
+  var halo = pinSolved ? 'rgba(87,217,163,.5)' : 'rgba(224,90,74,.45)';
+  el('circle', { cx: pin.x, cy: pin.y, r: 14, fill: halo, filter: 'url(#halo)' }, pinLayer);
+  el('circle', { cx: pin.x, cy: pin.y - 12, r: 7, fill: col }, pinLayer);
+  el('line', { x1: pin.x, y1: pin.y - 6, x2: pin.x, y2: pin.y, stroke: col, 'stroke-width': 2.5 }, pinLayer);
+  el('circle', { cx: pin.x, cy: pin.y, r: 3.5, fill: col }, pinLayer);
+}
+
+function draw() { updateTransform(); }
+
+/* ---------- 交互：拖拽 / 缩放 / 点击 ---------- */
+var dragging = false, dragMoved = false, lastMX = 0, lastMY = 0;
+svg.addEventListener('mousedown', function (e) { dragging = true; dragMoved = false; lastMX = e.clientX; lastMY = e.clientY; });
 window.addEventListener('mousemove', function (e) {
-  if (!dragging) return;
-  var dx = e.clientX - lastMX, dy = e.clientY - lastMY;
-  if (Math.abs(dx) + Math.abs(dy) > 2) dragMoved = true;
-  viewX -= dx / scale(); viewY -= dy / scale();
-  lastMX = e.clientX; lastMY = e.clientY;
-  draw();
+  if (dragging) {
+    var dx = e.clientX - lastMX, dy = e.clientY - lastMY;
+    if (Math.abs(dx) + Math.abs(dy) > 2) dragMoved = true;
+    viewX -= dx / scale(); viewY -= dy / scale();
+    lastMX = e.clientX; lastMY = e.clientY;
+    draw();
+  }
+  /* 测距实时标签：已选起点未定点时跟随鼠标实时显示距离（需求三.2） */
+  if (measureOn && mPt1 && !mPt2) {
+    var wx = s2wX(e.clientX), wy = s2wY(e.clientY);
+    var km = Math.hypot(wx - mPt1.x, wy - mPt1.y) * KM_PER_WORLD_PX;
+    measureLabel.style.display = 'block';
+    measureLabel.style.left = e.clientX + 'px';
+    measureLabel.style.top = e.clientY + 'px';
+    measureLabel.textContent = km.toFixed(1) + ' km';
+  }
 });
 window.addEventListener('mouseup', function (e) {
   if (!dragging) return;
   dragging = false;
-  if (dragMoved) return;                     /* 拖拽结束不视为点击 */
-  onMapClick(e.clientX, e.clientY);
+  if (dragMoved) return;
+  if (e.target === svg) onSeaClick(e.clientX, e.clientY);   /* 岛屿点击由自身处理器接管 */
 });
-cv.addEventListener('wheel', function (e) {
+svg.addEventListener('wheel', function (e) {
   e.preventDefault();
   var nz = Math.max(1, Math.min(12, zoom + (e.deltaY < 0 ? 1 : -1)));
   if (nz === zoom) return;
-  /* 缩放以光标为锚点 */
   var wx = s2wX(e.clientX), wy = s2wY(e.clientY);
   zoom = nz;
-  viewX = wx - (e.clientX - cv.width / 2) / scale();
-  viewY = wy - (e.clientY - cv.height / 2) / scale();
+  viewX = wx - (e.clientX - W / 2) / scale();
+  viewY = wy - (e.clientY - H / 2) / scale();
   draw();
 }, { passive: false });
 
-/* ---------- 点击分流：测距 / 放图钉 / 命中岛屿 ---------- */
-function onMapClick(sx, sy) {
+/* 海面点击：测距模式 → 测距点/清除；否则放图钉 */
+function onSeaClick(sx, sy) {
   var wx = s2wX(sx), wy = s2wY(sy);
   if (measureOn) {
-    if (!mPt1 || mPt2) { mPt1 = { x: wx, y: wy }; mPt2 = null; distLabel.textContent = '已选起点，再点一点'; }
-    else {
+    if (!mPt1 || mPt2) {           /* 点空白清除上一条测距线（需求三.3） */
+      mPt1 = { x: wx, y: wy }; mPt2 = null;
+      measureLabel.style.display = 'none';
+      distLabel.textContent = '已选起点，再点一点';
+    } else {
       mPt2 = { x: wx, y: wy };
-      var km = Math.hypot(mPt2.x - mPt1.x, mPt2.y - mPt1.y) * KM_PER_WORLD_PX;
-      distLabel.textContent = km.toFixed(1) + ' km';
     }
     draw(); return;
   }
-  /* 命中可点击岛屿 → 图钉钉在岛心；否则钉在点击处 */
-  var hit = null;
-  ISLANDS.forEach(function (isl) {
-    if (Math.hypot(wx - isl.x, wy - isl.y) <= isl.hitR) hit = isl;
-  });
-  pin = hit ? { x: hit.x, y: hit.y } : { x: wx, y: wy };
-  pinSolved = false;
+  pin = { x: wx, y: wy }; pinSolved = false;
   draw();
 }
+
+/* 岛屿点击：信息面板（形状+长轴）+ 图钉钉岛心（判定逻辑不变） */
+var infoPanel = document.getElementById('info-panel');
+function onIslandClick(isl) {
+  if (measureOn) return;
+  pin = { x: isl.x, y: isl.y }; pinSolved = false;
+  draw();
+  document.getElementById('ip-title').textContent = '未知岛礁 · 卫星测绘';
+  document.getElementById('ip-shape').textContent = isl.shape;
+  document.getElementById('ip-axis').textContent = isl.axis.toFixed(1) + ' km';
+  infoPanel.classList.add('show');
+}
+document.getElementById('ip-close').addEventListener('click', function () { infoPanel.classList.remove('show'); });
 
 /* ---------- 坐标搜索（容错：含 N / 12 / 47 即命中） ---------- */
 document.getElementById('search-btn').addEventListener('click', doSearch);
 document.getElementById('coord-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSearch(); });
-
 function doSearch() {
   var raw = (document.getElementById('coord-input').value || '').toLowerCase().replace(/\s+/g, '');
   if (raw.indexOf('n') > -1 && raw.indexOf('12') > -1 && raw.indexOf('47') > -1) {
-    bandVisible = true;
+    bandG.setAttribute('visibility', 'visible');
     smoothPan(TARGET.x, BAND_Y);
     toast('已在 N12°47′ 纬度带内发现 ' + ISLANDS.length + ' 座岛屿');
   } else {
     toast('未找到该坐标区域，请输入类似 N12°47′ 的纬度');
   }
 }
-
 function smoothPan(tx, ty) {
   var sx = viewX, sy = viewY, t0 = null, DUR = 900;
   function step(ts) {
     if (!t0) t0 = ts;
     var k = Math.min(1, (ts - t0) / DUR);
-    k = k * k * (3 - 2 * k);   /* smoothstep */
+    k = k * k * (3 - 2 * k);
     viewX = sx + (tx - sx) * k;
     viewY = sy + (ty - sy) * k;
     draw();
@@ -330,22 +429,24 @@ var measureBtn = document.getElementById('measure-btn');
 measureBtn.addEventListener('click', function () {
   measureOn = !measureOn;
   measureBtn.classList.toggle('active', measureOn);
-  if (!measureOn) { mPt1 = mPt2 = null; distLabel.textContent = ''; draw(); }
-  else { toast('测距模式：在地图上点击两点'); }
+  mPt1 = mPt2 = null;
+  measureLabel.style.display = 'none';
+  distLabel.textContent = '';
+  if (measureOn) toast('测距模式：点击两点测距，点空白清除');
+  draw();
 });
 
-/* ---------- 锁定判定（需求三） ---------- */
+/* ---------- 锁定判定（需求四：逻辑不变） ---------- */
 function toast(text, ms) {
   toastEl.textContent = text;
   toastEl.hidden = false;
   clearTimeout(toast._t);
   toast._t = setTimeout(function () { toastEl.hidden = true; }, ms || 2200);
 }
-
 confirmBtn.addEventListener('click', function () {
   if (confirmBtn.disabled) return;
   if (!pin) { toast('请先在地图上点击放置图钉'); return; }
-  if (zoom < MAP_SOLVE_MIN_ZOOM) { toast('请放大地图至岛礁级别'); return; }   /* 保留图钉，可缩放后重试（spec 待确认#8 默认） */
+  if (zoom < MAP_SOLVE_MIN_ZOOM) { toast('请放大地图至岛礁级别'); return; }
   var d = Math.hypot(pin.x - TARGET.x, pin.y - TARGET.y);
   if (d <= JUDGE_R) {
     pinSolved = true;
@@ -358,29 +459,30 @@ confirmBtn.addEventListener('click', function () {
     showFail();
   }
 });
-
 var failMask = document.getElementById('fail-mask');
 var failBox = document.getElementById('fail-box');
 function showFail() { failMask.classList.add('show'); failBox.classList.add('show'); }
 function closeFail() {
   failMask.classList.remove('show'); failBox.classList.remove('show');
-  pin = null; pinSolved = false;   /* 移除图钉，可重新尝试（不锁死不扣次数） */
+  pin = null; pinSolved = false;
   draw();
 }
 document.getElementById('fail-ok').addEventListener('click', closeFail);
 failMask.addEventListener('click', closeFail);
 
-/* ---------- 刷新恢复：mapSolved=true 直接显示已确认状态，不重复演出（spec §5.3-7） ---------- */
+/* ---------- 刷新恢复 ---------- */
 if (solved) {
   pin = { x: TARGET.x, y: TARGET.y };
   pinSolved = true;
   confirmBtn.disabled = true;
   confirmBtn.textContent = '目的地已确认';
-  bandVisible = true;
+  bandG.setAttribute('visibility', 'visible');
   toast('已确认目标坐标：DR-107', 2600);
 }
 
-resize();
+window.addEventListener('resize', function () { W = window.innerWidth; H = window.innerHeight; svg.setAttribute('width', W); svg.setAttribute('height', H); draw(); });
+svg.setAttribute('width', W); svg.setAttribute('height', H);
+draw();
 </script>
 </body>
 </html>
