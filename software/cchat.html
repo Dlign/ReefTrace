@@ -339,11 +339,12 @@ function showView(name) {
   profileEmpty.hidden = name !== 'profile-empty';
   momentsView.hidden = name !== 'moments';
   profileView.hidden = name !== 'profile';
+  if (mailView) mailView.hidden = name !== 'mail';   /* 邮箱视图（spec §3.4） */
 }
 
 /* ---------- 左侧列表（按 Tab 渲染） ---------- */
 function renderList() {
-  if (activeTab === 'moments') return;
+  if (activeTab === 'moments' || activeTab === 'mail') return;
   var q = searchInput.value.trim();
   var shown = FRIENDS.filter(function (f) { return !q || displayName(f).indexOf(q) > -1 || f.name.indexOf(q) > -1; });
   if (!shown.length) {
@@ -435,14 +436,17 @@ function renderMessages() {
 /* ---------- Tab 切换 ---------- */
 function switchTab(tab) {
   activeTab = tab;
-  sidebarEl.hidden = tab === 'moments';
-  setNavActive(tab === 'chat' ? navChat : tab === 'contacts' ? navContacts : navMoments);
+  sidebarEl.hidden = tab === 'moments' || tab === 'mail';
+  setNavActive(tab === 'chat' ? navChat : tab === 'contacts' ? navContacts : tab === 'mail' ? navMail : navMoments);
   if (tab === 'chat') {
     showView('chat');
     renderMessages();
   } else if (tab === 'contacts') {
     profileFid = null;
     showView('profile-empty');
+  } else if (tab === 'mail') {
+    showView('mail');
+    renderMail();
   } else {
     showMoments('global');
   }
@@ -863,10 +867,212 @@ window.addEventListener('message', function (e) {
   if (d.type === 'cchat-msg') receiveMessage({ from: d.from, text: d.text });
   if (d.type === 'cchat-pending' && d.list) d.list.forEach(function (m) { receiveMessage(m); });
   if (d.type === 'cchat-open-chat' && d.from) switchChat(fidByName(d.from));
+  if (d.type === 'cchat-open-mail') switchTab('mail');   /* 防呆联动：邮件通知点击 → 直接进邮箱收件箱（spec §4.5） */
 });
 
 /* 就绪握手：告知桌面壳（壳回推 cchat-open-chat） */
 try { window.parent.postMessage({ type: 'cchat-ready' }, '*'); } catch (e) {}
+
+/* ---------- 邮箱（spec §3.4，2026-12-13 用户需求；tasks.md §10-3） ----------
+ * 入口：左侧导航栏朋友圈下方【邮箱】图标；邮箱视图 = 左侧文件夹（收件箱/写邮件）+ 右侧内容区。
+ * 预置邮件文案原样取自 copy.md §9（营造真实生活感，不含解谜线索）。
+ * 持久化：cchat_mail_inbox（UI 状态键，spec §6 口径注记；邮件列表与已读态）。
+ * 联动：桌面壳 postMessage {type:'cchat-open-mail'} → 直接切至邮箱收件箱（spec §4.5 防呆联动）。
+ * 回信剧情（发邮件给 oceansee@amail.com → 收回信）归 tasks.md §10-5，文案待确认#20，本模块仅实现发送演出。 */
+var navRailEl = document.querySelector('.nav-rail');
+var mainEl = document.querySelector('.main');
+var navMail = document.createElement('div');
+navMail.id = 'nav-mail';
+navMail.className = 'nav-icon';
+navMail.title = '邮箱';
+navMail.innerHTML =
+  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>' +
+  '<span id="mail-badge" hidden></span>';
+navRailEl.appendChild(navMail);   /* 朋友圈图标下方（nav-moments 之后） */
+navMail.addEventListener('click', function () { switchTab('mail'); });
+
+var mailView = document.createElement('div');
+mailView.id = 'mail-view';
+mailView.hidden = true;
+mailView.innerHTML =
+  '<div class="mail-folders">' +
+    '<div class="mail-folder" id="mf-inbox">收件箱<span class="mf-badge" id="mf-inbox-badge" hidden></span></div>' +
+    '<div class="mail-folder" id="mf-compose">写邮件</div>' +
+  '</div>' +
+  '<div class="mail-content" id="mail-content"></div>';
+mainEl.appendChild(mailView);
+
+var mailStyle = document.createElement('style');
+mailStyle.textContent =
+  '#mail-view{flex:1;display:flex;min-width:0;background:#f5f6f7;font-family:"Segoe UI","Microsoft YaHei",sans-serif}' +
+  '#mail-view[hidden]{display:none}' +
+  '.mail-folders{width:140px;flex:0 0 auto;background:#f7f8f9;border-right:1px solid #e2e5ea;padding-top:10px}' +
+  '.mail-folder{padding:10px 18px;font-size:13px;color:#3b4450;cursor:pointer;position:relative}' +
+  '.mail-folder:hover{background:#eef1f5}' +
+  '.mail-folder.active{background:#e6ecf3;color:#2e6da4;font-weight:bold}' +
+  '.mf-badge{position:absolute;right:14px;top:11px;min-width:16px;height:16px;line-height:16px;text-align:center;background:#e34f4f;color:#fff;font-size:10px;border-radius:8px;padding:0 4px;font-weight:normal}' +
+  '.mail-content{flex:1;display:flex;flex-direction:column;min-width:0;background:#fff}' +
+  '.mail-list-head{padding:14px 18px 10px;font-size:14px;color:#2b3a48;border-bottom:1px solid #eef1f5;font-weight:bold}' +
+  '.mail-item{padding:12px 18px;border-bottom:1px solid #f0f2f5;cursor:pointer}' +
+  '.mail-item:hover{background:#f6f8fa}' +
+  '.mail-item .mi-line1{display:flex;align-items:center}' +
+  '.mail-item .mi-from{font-size:13px;color:#2b3a48}' +
+  '.mail-item .mi-from.unread{font-weight:bold;color:#111}' +
+  '.mail-item .mi-time{margin-left:auto;font-size:11px;color:#9aa3ad}' +
+  '.mail-item .mi-subject{font-size:12px;color:#6b7682;margin-top:4px}' +
+  '.mail-item .mi-subject.unread{font-weight:bold;color:#333}' +
+  '.mail-item .mi-dot{width:8px;height:8px;background:#e34f4f;border-radius:50%;margin-right:8px;flex:0 0 auto}' +
+  '.mail-detail-head{padding:16px 20px;border-bottom:1px solid #eef1f5}' +
+  '.mail-detail-head .md-subject{font-size:15px;color:#1c2733;font-weight:bold;margin-bottom:8px}' +
+  '.mail-detail-head .md-meta{font-size:12px;color:#8b95a1}' +
+  '.mail-detail-body{flex:1;padding:20px;overflow-y:auto;font-size:13px;color:#3b4450;line-height:1.9;white-space:pre-wrap}' +
+  '.mail-back{margin-bottom:10px;font-size:12px;color:#2e6da4;cursor:pointer;background:none;border:none;padding:0;font-family:inherit}' +
+  '.mail-back:hover{text-decoration:underline}' +
+  '.mail-compose{flex:1;display:flex;flex-direction:column;padding:18px 20px;overflow-y:auto}' +
+  '.mail-compose label{font-size:12px;color:#8b95a1;display:block;margin:10px 0 4px}' +
+  '.mail-compose input,.mail-compose textarea{width:100%;box-sizing:border-box;border:1px solid #d9dee6;border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;outline:none;resize:vertical}' +
+  '.mail-compose input:focus,.mail-compose textarea:focus{border-color:#4a9de0}' +
+  '.mail-compose textarea{min-height:180px}' +
+  '.mail-send-row{margin-top:14px}' +
+  '.mail-send-btn{padding:7px 26px;background:#4a9de0;color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer;font-family:inherit}' +
+  '.mail-send-btn:hover{background:#3d8ccf}' +
+  '#mail-toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#3b4450;color:#fff;font-size:12px;padding:8px 18px;border-radius:6px;z-index:9999;font-family:"Segoe UI","Microsoft YaHei",sans-serif}' +
+  '#nav-mail{position:relative}' +
+  '#mail-badge{position:absolute;top:2px;right:2px;min-width:15px;height:15px;line-height:15px;text-align:center;background:#e34f4f;color:#fff;font-size:9px;border-radius:8px;padding:0 3px}';
+document.head.appendChild(mailStyle);
+
+/* 预置邮件（copy.md §9 原文，2026-12-13 草稿定稿：生活感文案，不含解谜线索） */
+var MAIL_PRESETS = [
+  { id: 'mail-wabbit', from: 'wabbit', subject: '【wabbit】新作品《深海回声》已发布',
+    body: '你关注的作者 wabbit 发布了新作品：《深海回声》。\n一段关于海底声音采集的短片小说，欢迎前往主页阅读。\n如不想再收到此类通知，可在设置中关闭订阅。',
+    time: '昨天 21:14', read: false },
+  { id: 'mail-pixel', from: 'PixelStore', subject: '限时特惠｜愿望单游戏迎来史低！',
+    body: '你愿望单中的《退潮之前》当前价格已降至历史最低（-62%）。\n优惠持续 48 小时，错过再等一年。\n立即前往商店页面查看。',
+    time: '3天前', read: false }
+];
+
+/* 存档：cchat_mail_inbox（UI 状态键）；旧档缺预置邮件时增量补齐（迁移友好） */
+var mailStore = loadJSON('cchat_mail_inbox', null);
+if (!mailStore || !mailStore.length) mailStore = JSON.parse(JSON.stringify(MAIL_PRESETS));
+MAIL_PRESETS.forEach(function (p) {
+  if (!mailStore.some(function (m) { return m.id === p.id; })) mailStore.push(JSON.parse(JSON.stringify(p)));
+});
+function persistMail() { localStorage.setItem('cchat_mail_inbox', JSON.stringify(mailStore)); }
+persistMail();
+
+var mailMode = 'inbox';        /* inbox | read | compose */
+var mailCurrentId = null;
+var mailContentEl = document.getElementById('mail-content');
+var mfInbox = document.getElementById('mf-inbox');
+var mfCompose = document.getElementById('mf-compose');
+var mfBadge = document.getElementById('mf-inbox-badge');
+var mailBadge = document.getElementById('mail-badge');
+
+function unreadCount() {
+  var n = 0;
+  mailStore.forEach(function (m) { if (!m.read) n++; });
+  return n;
+}
+function updateMailBadge() {
+  var n = unreadCount();
+  mfBadge.hidden = n === 0;
+  mfBadge.textContent = n;
+  mailBadge.hidden = n === 0;
+  mailBadge.textContent = n;
+}
+
+function setMailFolder(mode) {
+  mfInbox.classList.toggle('active', mode === 'inbox' || mode === 'read');
+  mfCompose.classList.toggle('active', mode === 'compose');
+}
+
+/* 邮箱视图渲染：inbox 列表 / read 详情 / compose 写邮件（数据驱动，spec §9） */
+function renderMail() {
+  updateMailBadge();
+  setMailFolder(mailMode);
+  mailContentEl.innerHTML = '';
+  if (mailMode === 'inbox') {
+    var head = document.createElement('div');
+    head.className = 'mail-list-head';
+    head.textContent = '收件箱';
+    mailContentEl.appendChild(head);
+    mailStore.forEach(function (m) {
+      var item = document.createElement('div');
+      item.className = 'mail-item';
+      var l1 = document.createElement('div');
+      l1.className = 'mi-line1';
+      if (!m.read) { var dot = document.createElement('span'); dot.className = 'mi-dot'; l1.appendChild(dot); }
+      var from = document.createElement('span');
+      from.className = 'mi-from' + (m.read ? '' : ' unread');
+      from.textContent = m.from;
+      var time = document.createElement('span');
+      time.className = 'mi-time';
+      time.textContent = m.time;
+      l1.appendChild(from); l1.appendChild(time);
+      var sub = document.createElement('div');
+      sub.className = 'mi-subject' + (m.read ? '' : ' unread');
+      sub.textContent = m.subject;
+      item.appendChild(l1); item.appendChild(sub);
+      item.addEventListener('click', function () { openMail(m.id); });
+      mailContentEl.appendChild(item);
+    });
+  } else if (mailMode === 'read') {
+    var m = null;
+    mailStore.forEach(function (x) { if (x.id === mailCurrentId) m = x; });
+    if (!m) { mailMode = 'inbox'; renderMail(); return; }
+    var wrap = document.createElement('div');
+    wrap.className = 'mail-detail-head';
+    wrap.innerHTML = '<button class="mail-back" id="mail-back">‹ 返回收件箱</button>' +
+      '<div class="md-subject"></div><div class="md-meta"></div>';
+    wrap.querySelector('.md-subject').textContent = m.subject;
+    wrap.querySelector('.md-meta').textContent = m.from + ' · ' + m.time;
+    var body = document.createElement('div');
+    body.className = 'mail-detail-body';
+    body.textContent = m.body;
+    mailContentEl.appendChild(wrap); mailContentEl.appendChild(body);
+    document.getElementById('mail-back').addEventListener('click', function () { mailMode = 'inbox'; renderMail(); });
+  } else {
+    /* 写邮件：发送为演出（toast 反馈 + 清空表单）；回信剧情归 §10-5（文案待确认#20） */
+    var form = document.createElement('div');
+    form.className = 'mail-compose';
+    form.innerHTML =
+      '<label>收件人</label><input id="mail-to" placeholder="收件人邮箱地址" spellcheck="false">' +
+      '<label>主题</label><input id="mail-subject" placeholder="邮件主题" spellcheck="false">' +
+      '<label>正文</label><textarea id="mail-body" placeholder="正文内容…" spellcheck="false"></textarea>' +
+      '<div class="mail-send-row"><button class="mail-send-btn" id="mail-send">发送</button></div>';
+    mailContentEl.appendChild(form);
+    document.getElementById('mail-send').addEventListener('click', sendMail);
+  }
+}
+
+function openMail(id) {
+  mailCurrentId = id;
+  mailMode = 'read';
+  mailStore.forEach(function (m) { if (m.id === id) m.read = true; });
+  persistMail();
+  renderMail();
+}
+
+function mailToast(text) {
+  var t = document.createElement('div');
+  t.id = 'mail-toast';
+  t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, 1800);
+}
+
+function sendMail() {
+  var to = document.getElementById('mail-to').value.trim();
+  if (!to) { mailToast('请填写收件人邮箱地址'); return; }
+  mailToast('邮件已发送');
+  mailMode = 'inbox';
+  renderMail();
+}
+
+mfInbox.addEventListener('click', function () { mailMode = 'inbox'; renderMail(); });
+mfCompose.addEventListener('click', function () { mailMode = 'compose'; renderMail(); });
+updateMailBadge();
 
 /* ---------- 朋友电脑模式（?env=friend 或 ?pc=1）：Iruri 的电脑未登录社交软件 → 全屏遮罩 + 白色登录卡片（纯演出，登录按钮无实际逻辑） ----------
  * 环境隔离（2026-12-04 用户需求）：彻底隐藏主角聊天主界面（.nav-rail/#sidebar/.main），防止半透明遮罩透出任何主角数据；

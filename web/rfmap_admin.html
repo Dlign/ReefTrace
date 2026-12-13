@@ -389,10 +389,12 @@ maskEl.addEventListener('click', closeDetail);
 /* ---------- 复制坐标 500 报错（spec §4.4 原文逐字；写 adminCoordErrorTriggered，env=friend 不写） ---------- */
 var errMask = document.getElementById('errMask');
 var errBox = document.getElementById('errBox');
+var pendingCoordNotify = false;   /* 仅首次触发置位：报错框可重复弹，但联动计时只启动一次（spec §4.5/§6） */
 
 function showCoordError() {
   if (!FRIEND_ENV && localStorage.getItem('adminCoordErrorTriggered') !== 'true') {
-    localStorage.setItem('adminCoordErrorTriggered', 'true');   /* spec §6：首次弹出置 true，防呆联动（§4.5）以此为准 */
+    localStorage.setItem('adminCoordErrorTriggered', 'true');   /* spec §6：首次弹出置 true */
+    pendingCoordNotify = true;
   }
   errMask.classList.add('show');
   errBox.classList.add('show');
@@ -400,6 +402,11 @@ function showCoordError() {
 function closeErr() {
   errMask.classList.remove('show');
   errBox.classList.remove('show');
+  /* 报错弹窗关闭 → 经 browser.html 白名单中继通知桌面壳 → 7 秒后右下角弹 CChat 邮件通知（spec §4.5） */
+  if (pendingCoordNotify) {
+    pendingCoordNotify = false;
+    try { window.parent.postMessage({ type: 'ADMIN_COORD_ERROR' }, '*'); } catch (e) { /* 忽略 */ }
+  }
 }
 document.getElementById('eClose').addEventListener('click', closeErr);
 document.getElementById('eOk').addEventListener('click', closeErr);

@@ -193,6 +193,19 @@
     font-size:12px; color:#666; margin-top:3px;
     max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   }
+  /* ===== CChat 邮件通知弹窗（防呆联动，spec §4.5：复刻日常推送弹窗样式） ===== */
+  #mail-popup {
+    position:absolute; right:10px; bottom:calc(var(--taskbar-h) + 6px); width:264px;
+    background:#fff; border-radius:8px;
+    box-shadow:0 6px 26px rgba(0,0,0,.42);
+    z-index:100001; cursor:pointer; overflow:hidden;
+  }
+  #mail-popup-close {
+    position:absolute; top:2px; left:2px; width:24px; height:22px;
+    border:none; background:transparent; color:#999; font-size:14px; cursor:pointer;
+  }
+  #mail-popup-close:hover { color:#333; background:#eee; }
+  #mail-popup .popup-avatar { background:#e8a020; }
 </style>
 </head>
 <body>
@@ -210,6 +223,18 @@
       <div>
         <div class="popup-nick" id="popup-nick">朋友</div><!-- 昵称占位：spec 待确认#2 -->
         <div class="popup-preview" id="popup-preview">（消息预览占位）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CChat 邮件通知弹窗（防呆联动，默认隐藏；spec §4.5） -->
+  <div id="mail-popup" hidden>
+    <button id="mail-popup-close" title="关闭弹窗">×</button>
+    <div id="popup-body">
+      <div class="popup-avatar">邮</div>
+      <div>
+        <div class="popup-nick">CChat · 邮件</div>
+        <div class="popup-preview">PixelStore：限时特惠｜愿望单游戏迎来史低！</div>
       </div>
     </div>
   </div>
@@ -868,6 +893,7 @@ window.addEventListener('message', function (e) {
     try { windows.get('cchat').frame.contentWindow.postMessage({ type: 'cchat-open-chat', from: cchat.lastFrom }, '*'); }
     catch (err) { /* 忽略 */ }
     flushCChatPending();
+    tryNotifyMail();   /* 邮件通知点击时 CChat 窗口尚未就绪 → 握手后补跳邮箱 */
   }
   /* 记事本保存/删除文件 → 单点 DOM 追加/移除（2026-12-01 用户需求：绝不全量重绘，原图标位置不动） */
   if (d.type === 'notepad-saved-desktop' && d.file) addTxtIcon(d.file);
@@ -896,6 +922,43 @@ window.addEventListener('message', function (e) {
     cchatIncoming({ from: '朋友', nick: 'Iruri', text: '服了。车差点没赶上。' });
     cchatIncoming({ from: '朋友', nick: 'Iruri', text: '还好我是体育生，沉淀一下就没事了。' });
   }
+  /* 数据后台复制坐标 500 报错弹窗已关闭（rfmap_admin → browser 白名单中继，spec §4.5 防呆联动）：
+   * cchatMailNotified 防重复 → 延迟 7 秒（spec：7~8 秒）右下角弹 CChat 邮件通知（PixelStore 史低） */
+  if (d.type === 'ADMIN_COORD_ERROR' && localStorage.getItem('cchatMailNotified') !== 'true') {
+    setTimeout(showMailNotify, 7000);
+  }
+});
+
+/* ---------- CChat 邮件通知弹窗（spec §4.5 / tasks.md §10-4） ---------- */
+var mailPopupEl = document.getElementById('mail-popup');
+var mailNavPending = false;   /* 弹窗已点击但 CChat 窗口/iframe 未就绪，等握手后补跳邮箱 */
+
+function showMailNotify() {
+  localStorage.setItem('cchatMailNotified', 'true');   /* spec §6：弹出战置 true，防重复通知 */
+  mailPopupEl.hidden = false;
+}
+
+function tryNotifyMail() {
+  /* 不检查 frameLoaded：通知点击后新开的 CChat 窗口在 cchat-ready 握手时 frameLoaded 尚未置位，
+   * 与 cchat-open-chat 握手直发同一机制；此时 cchat.html 脚本已执行完毕（postMessage 为异步投递），可安全跳转 */
+  var cw = windows.get('cchat');
+  if (mailNavPending && cw) {
+    try { cw.frame.contentWindow.postMessage({ type: 'cchat-open-mail' }, '*'); } catch (e) { /* 忽略 */ }
+    mailNavPending = false;
+  }
+}
+
+/* 点邮件通知 → 打开 CChat 并直接进入邮箱收件箱（利用日常通知暗示邮箱功能存在，spec §4.5） */
+mailPopupEl.addEventListener('click', function () {
+  mailPopupEl.hidden = true;
+  openApp('cchat');
+  mailNavPending = true;
+  tryNotifyMail();
+});
+/* 点通知左上角 × → 仅关闭弹窗（cchatMailNotified 已置位，不再重弹；邮箱仍可经导航图标进入） */
+document.getElementById('mail-popup-close').addEventListener('click', function (e) {
+  e.stopPropagation();
+  mailPopupEl.hidden = true;
 });
 
 /* 兜底：localStorage 跨文档变更事件（iframe 写入 / postMessage 丢失时差量同步） */

@@ -246,10 +246,11 @@ Object.keys(SITES).forEach(function (host) {
   SITES[host].paths.forEach(function (r) { if (r.disp) PAGE_ADDR[r.page] = r.disp; });
 });
 
-/* 站点页触发 CChat（N1 主线，spec §3.3）：站点 iframe → browser.html 中继 → 桌面壳 index.html */
+/* 站点页触发 CChat（N1 主线，spec §3.3）：站点 iframe → browser.html 中继 → 桌面壳 index.html
+ * ADMIN_COORD_ERROR（spec §4.5 防呆联动）：后台复制坐标 500 报错弹窗关闭 → 中继 → 桌面壳 7 秒后弹邮件通知 */
 window.addEventListener('message', function (e) {
   var d = e.data || {};
-  if (d.type === 'TRIGGER_CCHAT') { try { window.parent.postMessage(d, '*'); } catch (err) { /* 忽略 */ } }
+  if (d.type === 'TRIGGER_CCHAT' || d.type === 'ADMIN_COORD_ERROR') { try { window.parent.postMessage(d, '*'); } catch (err) { /* 忽略 */ } }
 });
 
 /* ---------- 归一化与解析 ---------- */
