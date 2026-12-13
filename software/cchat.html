@@ -942,21 +942,30 @@ mailStyle.textContent =
   '#mail-badge{position:absolute;top:2px;right:2px;min-width:15px;height:15px;line-height:15px;text-align:center;background:#e34f4f;color:#fff;font-size:9px;border-radius:8px;padding:0 3px}';
 document.head.appendChild(mailStyle);
 
-/* 预置邮件（copy.md §9 原文，2026-12-13 草稿定稿：生活感文案，不含解谜线索） */
+/* 预置邮件（copy.md §9 原文，2026-12-13 用户更新文案：生活感文案，不含解谜线索） */
 var MAIL_PRESETS = [
-  { id: 'mail-wabbit', from: 'wabbit', subject: '【wabbit】新作品《深海回声》已发布',
-    body: '你关注的作者 wabbit 发布了新作品：《深海回声》。\n一段关于海底声音采集的短片小说，欢迎前往主页阅读。\n如不想再收到此类通知，可在设置中关闭订阅。',
+  { id: 'mail-wabbit', from: 'wabbit', subject: '【wabbit】新作品《回声》已发布',
+    body: '你关注的作者 wabbit 发布了新作品：《回声》。\n“我租的单身公寓只有十平米，这种空间是绝对不可能产生物理回音的。但我最近每晚说话，都能听到延迟两秒的回音。昨天我实在忍不住...”欢迎前往主页阅读。\n如不想再收到此类通知，可在设置中关闭订阅。',
     time: '昨天 21:14', read: false },
   { id: 'mail-pixel', from: 'PixelStore', subject: '限时特惠｜愿望单游戏迎来史低！',
-    body: '你愿望单中的《退潮之前》当前价格已降至历史最低（-62%）。\n优惠持续 48 小时，错过再等一年。\n立即前往商店页面查看。',
+    body: '你愿望单中的《黎明之前》当前价格已降至历史最低（-62%）。\n优惠持续 48 小时，错过再等一年。\n立即前往商店页面查看。',
     time: '3天前', read: false }
 ];
 
-/* 存档：cchat_mail_inbox（UI 状态键）；旧档缺预置邮件时增量补齐（迁移友好） */
+/* 存档：cchat_mail_inbox（UI 状态键）。预置邮件内容以 copy.md 为唯一事实源——每次启动刷新预置邮件正文（2026-12-13 文案更新迁移），
+ * 仅保留玩家的已读态；玩家不可编辑预置邮件，故不存在玩家内容丢失问题。 */
 var mailStore = loadJSON('cchat_mail_inbox', null);
 if (!mailStore || !mailStore.length) mailStore = JSON.parse(JSON.stringify(MAIL_PRESETS));
 MAIL_PRESETS.forEach(function (p) {
-  if (!mailStore.some(function (m) { return m.id === p.id; })) mailStore.push(JSON.parse(JSON.stringify(p)));
+  var idx = -1;
+  mailStore.forEach(function (m, i) { if (m.id === p.id) idx = i; });
+  if (idx < 0) {
+    mailStore.push(JSON.parse(JSON.stringify(p)));
+  } else {
+    var wasRead = !!mailStore[idx].read;
+    mailStore[idx] = JSON.parse(JSON.stringify(p));
+    mailStore[idx].read = wasRead;
+  }
 });
 function persistMail() { localStorage.setItem('cchat_mail_inbox', JSON.stringify(mailStore)); }
 persistMail();

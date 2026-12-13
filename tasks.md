@@ -110,7 +110,7 @@
 
 - [x] 搭建 Node.js + MySQL 后端，实现 /api/atolls 接口（spec §1.1：Express + MySQL2 连接池 + cors + dotenv；backend/api.md 为接口规范、proposal.md 为架构提案、schema.sql 建库 reeftrace_db + atolls 表 + 30 条种子数据；已实测：四维筛选恰返 DR-107/DR-113/DR-101，DR-107 lat/lon 为 NULL，DECIMAL 归一化为 Number）
 - [x] 重构 rfmap_admin.html 为前后端分离的图片墙（spec §4.4：废弃表格布局与写死假数据，fetch 请求 GET /api/atolls 渲染；保留四维筛选 → DR-107 / DR-113 / DR-101；DR-107 详情经纬度显示 NULL；双轨制——localhost/127.0.0.1 走后端、公网走内置 mockData 30 条兜底，fetch 失败降级 mockData 防卡关；浏览器实测 6 步全过）
-- [x] 开发 CChat 邮箱模块并预置日常收件箱（spec §3.4：左侧导航朋友圈下方【邮箱】图标（含未读角标）→ 邮箱视图，左文件夹收件箱/写邮件+右内容区；预置邮件 wabbit《深海回声》更新通知 / PixelStore 史低推送，文案 copy.md §9；持久化 cchat_mail_inbox（UI 状态键）；写邮件发送演出+toast；2026-12-13 实现并浏览器自测通过）
+- [x] 开发 CChat 邮箱模块并预置日常收件箱（spec §3.4：左侧导航朋友圈下方【邮箱】图标（含未读角标）→ 邮箱视图，左文件夹收件箱/写邮件+右内容区；预置邮件 wabbit《回声》更新通知 / PixelStore《黎明之前》史低推送，文案以 copy.md §9 为准（2026-12-13 用户更新）；持久化 cchat_mail_inbox（UI 状态键）；写邮件发送演出+toast；2026-12-13 实现并浏览器自测通过）
 - [x] 实现 500 报错与延迟邮件通知的防呆联动（spec §4.5：DR-107 详情【复制坐标】→ 500 报错框原文 → 关闭弹窗后延迟 7 秒 → 桌面右下角弹 CChat 邮件通知（PixelStore 史低）→ 点击跳转邮箱收件箱；ADMIN_COORD_ERROR 经 browser.html 白名单中继；键 adminCoordErrorTriggered / cchatMailNotified 双重防重复；2026-12-13 实现并跨 iframe 自测通过）
 - [ ] 打通"发邮件-收回信-获取残缺坐标"的剧情闭环（spec §3.4/§4.5：玩家向 oceansee@amail.com 发邮件（oceanMailSent）→ 回信进收件箱提供线索；回信文案【待确认#20】）
 - 验收：spec §1.1 / §3.4 / §4.4 / §4.5 全条目 + §6 新增三键写入时机；文案以 copy.md §9 定稿为准
