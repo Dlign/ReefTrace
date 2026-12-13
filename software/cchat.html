@@ -1074,9 +1074,37 @@ function mailToast(text) {
 function sendMail() {
   var to = document.getElementById('mail-to').value.trim();
   if (!to) { mailToast('请填写收件人邮箱地址'); return; }
+  /* 开发者回信联动（copy.md §9 定稿 / spec §4.5·§6）：首次向 oceansee@amail.com 发信 → 写 oceanMailSent → 两封回信间隔 3 秒到达（仅触发一次） */
+  if (!PC_ENV && to.toLowerCase() === 'oceansee@amail.com' && localStorage.getItem('oceanMailSent') !== 'true') {
+    localStorage.setItem('oceanMailSent', 'true');
+    scheduleReplies();
+  }
   mailToast('邮件已发送');
   mailMode = 'inbox';
   renderMail();
+}
+
+/* 两封回信（copy.md §9 原文逐字）：第一封 3 秒后、第二封再隔 3 秒；到达即 toast + 角标刷新 */
+function scheduleReplies() {
+  function fmtNow() { var d = new Date(); function p(n) { return n < 10 ? '0' + n : '' + n; } return p(d.getHours()) + ':' + p(d.getMinutes()); }
+  var replies = [
+    { id: 'mail-reply-1', from: 'oceansee@amail.com', subject: '（无主题）',
+      body: '？这几年前的破站居然还能打开？？而且你咋找到我邮箱的？把那破站底朝天抄了？当年被爬虫搞烦了，我好像把库都删了吧，不应该啊，服务器都没再续费，还没到期吗。。。行吧，我去老硬盘里找找看有没有留底。',
+      time: '', read: false },
+    { id: 'mail-reply-2', from: 'oceansee@amail.com', subject: '（无主题）',
+      body: '翻到了，老电脑里就剩个残缺的 txt ，只有纬度N12°47′，你去地图上慢慢扫吧，，祝你好运。',
+      time: '', read: false }
+  ];
+  replies.forEach(function (r, i) {
+    setTimeout(function () {
+      r.time = fmtNow();
+      mailStore.push(r);
+      persistMail();
+      updateMailBadge();
+      if (mailMode === 'inbox') renderMail();
+      mailToast('收到一封新邮件：' + r.from);
+    }, 3000 * (i + 1));
+  });
 }
 
 mfInbox.addEventListener('click', function () { mailMode = 'inbox'; renderMail(); });
