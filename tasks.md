@@ -2,6 +2,7 @@
 
 > 依据：spec.md（事实源与验收标准）、copy.md（文案源）、design.md（技术约定）。
 > 用法：完成一项勾一项 `[x]`；每个模块完成后按对应"验收"条目自测再勾总项。
+> 2026-12-08 同步：勾选标记与实际实现进度对齐；新增 §10 后端架构与邮箱系统（本次仅更新文档规范，未写代码）。
 
 ---
 
@@ -40,47 +41,50 @@
 - [x] 好友列表：朋友 + 饭搭子 + 家人（昵称占位，spec 待确认#2；数据表驱动）
 - [x] 三态通信框架：态1 postMessage 直进窗口 / 态2 预览弹窗+托盘未读角标（未读持久化）/ 弹窗×保留未读 / 点弹窗·托盘进入对应会话；关闭期间消息经 pending 队列冲账（desktopAPI.cchatIncoming 可注入测试消息）
 - [x] 基础聊天逻辑：发送（右侧气泡）、会话记录与未读持久化（cchat_history / cchat_current / cchat_unread_map）、iframe 内链接跳转会话
-- [ ] 主角端已登录 / 朋友端登录页 两态（friendpc 内打开 CChat 显示登录页）
+- [x] 主角端已登录 / 朋友端登录页 两态（friendpc 内打开 CChat 显示登录页，?env=friend 环境隔离）
 - [ ] 自由闲聊：给任意好友发消息返回预设回复（文案待确认#3）
-- [ ] N1 主线节点：触发条件（登录失败 或 注册关闭，只触发一次）、弹窗表现、朋友开场 → 主角台词玩家手动逐条发送 → 后续推送（copy.md §3 N1）
-- [ ] N2 终端指引节点：进入 kali 后推送（触发时机与持久化见待确认#4）
-- [ ] N3a 扫描完成询问 + N3b 截图发送回复：剪刀小图标截图 → 输入框 → 发送 → 朋友回复（copy.md §3 N3a/N3b；截图实现细节见待确认#1 残余）
-- [ ] 持久化：rfmapLoginFailed、cchatFriendTriggered 写入时机（design §4.1）
-- 验收：spec §3.2 三态规则逐条 + 附表5-2 流程
+- [x] N1 主线节点：触发条件（登录失败 或 注册关闭，只触发一次）、弹窗表现、朋友开场 → 主角台词玩家手动逐条发送 → 后续推送（copy.md §3 N1；2026-12-04 实现并落地 N1 前置门控 cchatFriendTriggered）
+- [x] N2 终端指引节点：首次打开 kali 后推送（cchatKaliTriggered 只触发一次；经 friendpc CCHAT_PUSH 白名单中继 → 桌面壳 cchatIncoming 逐条 1.5s 投递；未过 N1 保持沉默）
+- [x] N3a 扫描完成询问：扫描完成推送"怎么样？""截图我看看。"（cchatScanMsgTriggered 防重复）
+- [ ] N3b 截图发送回复：剪刀小图标截图 → 输入框 → 发送 → 朋友回复5条（copy.md §3 N3b；截图实现细节见待确认#1 残余；**未实现，scanResultSent 未写**）
+- [x] 持久化：rfmapLoginFailed、cchatFriendTriggered 写入时机（design §4.1；已实现）
+- 验收：spec §3.2 三态规则逐条 + 附表5-2 流程（已通过）
 
 ## 4. rfmap 首页与登录（web/rfmap_index.html + web/rfmap_login.html）
 
-- [ ] rfmap_index：老 logo deepreefmap、置顶公告"本站已停止运营。感谢每一位志愿者。"、登录入口、注册入口"注册功能已关闭"（呈现形式见待确认#5）
-- [ ] rfmap_login：表单 + 邮箱自动补全 AxxxWT@chat.com（点击弹出浏览器记忆）
-- [ ] 登录判定：test/123456 → 成功进 rfmap_admin；其他任意输入 → "登录失败：用户不存在"
-- [ ] 首次失败写 rfmapLoginFailed 并触发 CChat N1
-- 验收：spec 附表5-2；spec §4.1/§4.2 全条目
+- [x] rfmap_index：老 logo deepreefmap（礁石印迹）、置顶公告三段（日期 2020年4月30日，2026-12-03 用户定稿）、登录入口、注册入口"注册功能已关闭"（页内弹层已实现）
+- [x] rfmap_login：表单 + 邮箱自动补全 AxxxWT@chat.com（仿 Chrome/Edge 自动填充浮窗，点击弹出记忆行）
+- [x] 登录判定：oceansee@amail.com + test/123456 → 成功进 rfmap_admin；其他任意输入 → "登录失败：该用户未注册"（2026-12-03 用户修订文案）
+- [x] 首次失败写 rfmapLoginFailed 并触发 CChat N1（postMessage TRIGGER_CCHAT 经 browser 中继至桌面壳）
+- 验收：spec 附表5-2；spec §4.1/§4.2 全条目 —— 已自测通过
 
 ## 5. /u/sign 漏洞页（web/reeftrace_u_sign.html）
 
-- [ ] 老式 UI 演出 + 页脚可选小字 ReefTrace v0.x（待确认#16）
-- [ ] 表单：邮箱（前端必填后端忽略）、用户名自由输入、密码、前端不锁可直接提交
-- [ ] 漏洞判定（校验写反）：密码 123456 → "密码123456已被用户名test注册"（写 uSignLeakFound）；其余 → "注册失败：服务已关闭"
-- [ ] 邮箱自动补全 AxxxWT@chat.com
-- 验收：copy.md §5 两种报错文案原样出现；spec 附表5-4
+- [x] 老式 UI 演出 + 页脚小字 ReefTrace v0.9.2-beta（待确认#16 已落定实现）
+- [x] 切换式登录/注册表单（2026-12-06 重构：默认登录表单 ↔ "没有账号？立即注册"切换，三字段，切换清空响应区）
+- [x] 登录判定（2026-12-06 新增）：oceansee@amail.com + test + 123456 → "登录成功" → adminLoggedIn=true → 0.8s 跳 rfmap_admin；其他 → "登录失败：该用户未注册"
+- [x] 漏洞判定 4 层判定树（2026-12-06 二次修订）：格式校验 → 查重拦截（oceansee/test 不爆 JSON）→ 密码 123456 全新邮箱+用户名 → JSON 唯一索引冲突泄露（idx_password，写 uSignLeakFound）→ 其余 "注册失败：服务已关闭"
+- [x] 邮箱自动补全 AxxxWT@chat.com（bindAutofill 通用函数，登录/注册两邮箱框各挂一份浮窗实例）
+- 验收：copy.md §5 两种报错文案原样出现；spec 附表5-4 —— 已自测通过
 
 ## 6. 数据后台（web/rfmap_admin.html）
 
-- [ ] 档案列表：南海及邻近海域数十条 DR 编号（非候选条目占位数据，待确认#9）
-- [ ] 条件筛选：环礁型 × 低纬 × 水温26℃以上 × 有多年数据 → DR-113 / DR-101 / DR-107
-- [ ] DR-107 详情：俯视图×3（2016/2017/2019 占位图）、残缺经纬度 N12°47′，E1■■°■■.′、形态签名、礁盘参数、环境、珊瑚覆盖率与警戒、岛龄预测、趋势走向、志愿者ID"白色的天"（copy.md §6 全字段）
-- [ ] adminLoggedIn 进入控制与刷新恢复（已登录态行为见待确认#6）
-- 验收：筛选结果恰三条；档案-地图候选映射与附表3一致
+- [x] 档案列表：图片墙网格卡片（2026-12-08 重构完成，废弃表格布局；30 条档案，双轨数据见 §10；2026-12-13 二次修订：深海极客风 UI + 顶部雷达/声呐风伪世界地图 30 光点随筛选联动，spec §4.4 视觉演出条目）
+- [x] 条件筛选：环礁型 × 低纬 × 水温26℃以上 × 有多年数据 → DR-107 / DR-113 / DR-101（四个下拉 change 联动；本地走后端带参请求，公网走 mockData filter；浏览器实测恰 3 张卡片）
+- [ ] DR-107 详情补充字段：俯视图×3（2016/2017/2019 占位图）、环境（年均水温27.9℃已随数据展示）、珊瑚覆盖率与警戒、岛龄预测、趋势走向（copy.md §6 余下字段；本次按需求只做了形态签名/礁盘参数/志愿者ID/NULL 经纬度）
+- [x] 【复制坐标】500 报错框（spec §4.4 原文逐字弹出、可关闭可重复触发；写 adminCoordErrorTriggered，env=friend 不写）——防呆联动延迟通知部分归 §10
+- [x] adminLoggedIn 进入控制与刷新恢复（未登录且非 env=friend → location.replace(rfmap_login.html)；登录态持久刷新直进；env=friend 远程会话直接放行）
+- 验收：筛选结果恰三条；档案-地图候选映射与附表3一致 —— 已自测通过
 
 ## 7. YY远程与 kali 扫描（software/yyremote.html + software/friendpc.html + software/kali_terminal.html）
 
-- [ ] yyremote：已保存主机"朋友的电脑" → 连接动画 2~3 秒 → 调 desktopAPI.startRemoteSession()
-- [ ] friendpc：朋友壁纸（与主角明显不同）、远程会话中状态框、kali/浏览器/CChat/密码本图标；底部任务栏由壳提供、任务栏远程按钮可最小化/恢复
-- [ ] friendpc CChat = 登录页两态；密码本可反复查看（防软锁）
-- [ ] kali_terminal：按指引敲 dirsearch -u rfmap.org 回车 → 逐行输出 30~40 秒（copy.md §4 全部 12 行）→ 点击跳过（跳过不改 scanDone）
-- [ ] 扫描完成触发 N3a/N3b 消息链（截图方案）
-- [ ] 持久化：remoteActive、scanDone、scanResultSent
-- 验收：spec 附表5-3（按已确认截图方案）；远程会话保持与任务栏恢复
+- [x] yyremote：已保存主机"Iruri 的电脑 · 已保存" → 连接动画约 2.5 秒 → REMOTE_CONNECTED → 桌面壳开 friendpc（窗口标题/任务栏"远程会话 - Iruri 的电脑"）
+- [x] friendpc：朋友壁纸（Iruri 极客风深色渐变，与主角明显不同）、右上角"● 远程会话中"状态框、kali/浏览器/CChat/密码本图标；friendpc 自带底部任务栏（动态时钟）；退出远程防误触 confirm（remoteActive / yyremote_lastconn）
+- [x] friendpc CChat = 登录页两态（?env=friend 环境隔离，纯演出）；密码本可反复查看（防软锁）
+- [x] kali_terminal：提示符 iruri@kali:~$；按指引敲 dirsearch -u rfmap.org 回车 → 逐行输出约 15~20 秒（2026-12-04 修订，原 30~40 秒），**不可跳过**（2026-12-04 移除点击跳过）；时间戳动态化；白名单 Permission denied / 乱打 command not found；↑↓ 历史命令、←→ 光标镜像；非目标网址 ERROR 严格时序状态机
+- [x] 扫描完成触发 N3a 消息链（N3b 截图发送回复未做，归 §3）
+- [x] 持久化：remoteActive、scanDone（scanResultSent 随 N3b，见 §3）
+- 验收：spec 附表5-3（按已确认截图方案）；远程会话保持与任务栏恢复 —— 已自测通过
 
 ## 8. 卫星地图判定与收幕（software/map.html）
 
@@ -101,3 +105,12 @@
 - [ ] assets/ 占位资源替换为正式素材（壁纸×2、图标、地图贴图、俯视图）
 - [ ] 全局 localStorage 清点：spec §4 键表与写入时机逐键核对
 - [ ] 端到端回归：spec 附表5 主线验收 7 条全走一遍；刷新后状态保留、收幕不重复
+
+## 10. 后端架构与邮箱系统（2026-12-08 用户需求新增；本次仅更新文档规范，未写代码）
+
+- [x] 搭建 Node.js + MySQL 后端，实现 /api/atolls 接口（spec §1.1：Express + MySQL2 连接池 + cors + dotenv；backend/api.md 为接口规范、proposal.md 为架构提案、schema.sql 建库 reeftrace_db + atolls 表 + 30 条种子数据；已实测：四维筛选恰返 DR-107/DR-113/DR-101，DR-107 lat/lon 为 NULL，DECIMAL 归一化为 Number）
+- [x] 重构 rfmap_admin.html 为前后端分离的图片墙（spec §4.4：废弃表格布局与写死假数据，fetch 请求 GET /api/atolls 渲染；保留四维筛选 → DR-107 / DR-113 / DR-101；DR-107 详情经纬度显示 NULL；双轨制——localhost/127.0.0.1 走后端、公网走内置 mockData 30 条兜底，fetch 失败降级 mockData 防卡关；浏览器实测 6 步全过）
+- [ ] 开发 CChat 邮箱模块并预置日常收件箱（spec §3.4：左侧导航朋友圈下方【邮箱】图标 → 邮箱视图，收件箱+写邮件；预置邮件 wabbit 更新通知 / PixelStore 史低推送，文案 copy.md §9 草稿待用户确认）
+- [ ] 实现 500 报错与延迟邮件通知的防呆联动（spec §4.5：DR-107 详情【复制坐标】→ 500 报错框原文 → 关闭弹窗后延迟 7~8 秒 → 桌面右下角弹 CChat 邮件通知（PixelStore 史低）→ 点击跳转邮箱收件箱；键 adminCoordErrorTriggered / cchatMailNotified）
+- [ ] 打通"发邮件-收回信-获取残缺坐标"的剧情闭环（spec §3.4/§4.5：玩家向 oceansee@amail.com 发邮件（oceanMailSent）→ 回信进收件箱提供线索；回信文案【待确认#20】）
+- 验收：spec §1.1 / §3.4 / §4.4 / §4.5 全条目 + §6 新增三键写入时机；文案以 copy.md §9 定稿为准

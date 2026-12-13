@@ -4,18 +4,409 @@
 <meta charset="UTF-8">
 <title>deepreefmap · 数据后台</title>
 <style>
-  body { margin:0; background:#f4f5f2; color:#333; font-family:"Times New Roman","SimSun",serif; }
-  header { background:#e7eae4; border-bottom:1px solid #c9cdc4; padding:18px 24px 14px; }
-  .logo { font-size:22px; color:#1d5a7a; }
-  .logo-sub { font-size:12px; color:#7a8580; margin-top:2px; }
-  main { max-width:760px; margin:50px auto; color:#8a948d; font-size:14px; }
+  /* rfmap_admin 数据后台（spec §4.4 图片墙重构，2026-12-08；2026-12-13 二次修订：深海极客风 + 顶部雷达/声呐风伪世界地图）
+     - 双轨数据：localhost/127.0.0.1 → fetch http://localhost:3000/api/atolls；公网/兜底 → 内置 mockData
+     - 顶部伪地图：纯 CSS 经纬网格（repeating-linear-gradient），30 个光点由 mockData 统一驱动 JS 循环生成，呼吸闪烁模拟声呐回波；筛选后未命中的点变暗（需求三）
+     - 四维筛选：type / lat_zone / temp>=26 / years>=5(multi) → 恰剩 DR-107 / DR-113 / DR-101
+     - DR-107 详情：经纬度 NULL +【复制坐标】→ 500 报错框（spec §4.4 原文，逐字）；写 adminCoordErrorTriggered（env=friend 不写，spec §6）
+     - 进入控制（spec §4.4）：无 adminLoggedIn 且非 env=friend → 跳回 rfmap_login.html
+     - 视觉口径：深海极客风（暗底/荧光绿老式终端感）、[ SYSTEM: READ-ONLY ] 只读标签、SCANNING... 噪点扫描占位、十字准星装饰——均为演出，不涉及剧情与键变化 */
+  html, body { height:100%; }
+  body { margin:0; background:#0b1016; color:#b8c6bd; font-family:Consolas,"Courier New","SimSun",monospace; overflow-x:hidden; }
+  header { background:#0e1620; border-bottom:1px solid #1f2c38; padding:16px 24px 13px; display:flex; align-items:baseline; gap:14px; }
+  .logo { font-size:20px; color:#57d9a3; letter-spacing:1px; }
+  .logo-sub { font-size:12px; color:#5a6f66; }
+  .sys-tag { font-size:11px; color:#3fae7a; border:1px solid #2a4a3c; padding:2px 8px; border-radius:2px; letter-spacing:1px; animation:tagPulse 3.2s ease-in-out infinite; }
+  @keyframes tagPulse { 0%,100% { opacity:.55; } 50% { opacity:1; } }
+
+  /* ---------- 顶部 Hero：雷达/声呐风伪世界地图（需求一/二） ---------- */
+  #mapBox { position:relative; width:100%; height:400px; background:#0a1522; border-bottom:1px solid #1f2c38; overflow:hidden;
+    background-image:
+      radial-gradient(ellipse at 50% 120%, rgba(87,217,163,.05), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(87,217,163,.07) 0 1px, transparent 1px 40px),
+      repeating-linear-gradient(90deg, rgba(87,217,163,.07) 0 1px, transparent 1px 40px); }
+  .map-title { position:absolute; left:16px; top:12px; font-size:11px; color:#3f5a50; letter-spacing:2px; }
+  .map-cap { position:absolute; left:16px; bottom:10px; font-size:10px; color:#33503f; letter-spacing:1px; }
+  .legend { position:absolute; right:16px; top:12px; font-size:10px; color:#3f5a50; }
+  .legend i { display:inline-block; width:7px; height:7px; border-radius:50%; margin:0 5px 0 12px; vertical-align:middle; }
+  .legend .lg-normal { background:#57d9a3; box-shadow:0 0 4px rgba(87,217,163,.7); }
+  .legend .lg-target { background:#e8b64c; box-shadow:0 0 4px rgba(232,182,76,.7); }
+  /* 声呐光点：JS 循环生成，绝对定位；呼吸闪烁（需求二.3/2.4） */
+  .dot { position:absolute; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%;
+    background:#57d9a3; box-shadow:0 0 7px 2px rgba(87,217,163,.55);
+    animation:sonar 2.6s ease-in-out infinite; transition:opacity .4s; }
+  .dot.target { background:#e8b64c; box-shadow:0 0 8px 3px rgba(232,182,76,.5); }
+  .dot.dim { animation:none; opacity:.12; box-shadow:none; transform:none; }
+  @keyframes sonar { 0%,100% { opacity:.5; transform:scale(1); } 50% { opacity:1; transform:scale(1.3); } }
+
+  /* ---------- 筛选工具条 ---------- */
+  .toolbar { display:flex; align-items:center; gap:14px; padding:13px 24px; background:#0e1620; border-bottom:1px solid #1f2c38; flex-wrap:wrap; }
+  .toolbar label { font-size:12px; color:#5a6f66; }
+  .toolbar select { font-family:inherit; font-size:12px; padding:4px 8px; border:1px solid #2a3a44; background:#101c26; color:#c8d6cf; border-radius:0; outline:none; cursor:pointer; }
+  .toolbar select:focus { border-color:#3fae7a; }
+  .toolbar .count { margin-left:auto; font-size:11px; color:#5a6f66; letter-spacing:1px; }
+
+  /* ---------- 图片墙：生硬细边框卡片（需求四.2） ---------- */
+  #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:16px; padding:20px 24px 40px; max-width:1100px; margin:0 auto; }
+  .card { background:#0f1720; border:1px solid #26343e; border-radius:0; overflow:hidden; cursor:pointer; transition:border-color .15s; }
+  .card:hover { border-color:#3fae7a; }
+  .card.target { border-color:#4a4230; }
+  .card.target:hover { border-color:#e8b64c; }
+  .card .ph { height:110px; position:relative; }
+  /* 噪点/扫描线滤镜 + SCANNING...（需求四.2） */
+  .card .ph::before { content:"SCANNING..."; position:absolute; left:8px; top:6px; font-size:10px; color:#3fae7a; letter-spacing:1px; animation:scanBlink 1.6s step-end infinite; z-index:2; }
+  .card .ph .noise { position:absolute; inset:0; z-index:1;
+    background:repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px),
+               repeating-linear-gradient(90deg, rgba(255,255,255,.02) 0 1px, transparent 1px 5px); }
+  /* 十字准星装饰（需求四.4） */
+  .card .ph::after { content:"+"; position:absolute; right:8px; bottom:4px; font-size:16px; color:rgba(87,217,163,.75); font-family:Consolas, monospace; z-index:2; }
+  @keyframes scanBlink { 0%,100% { opacity:.25; } 50% { opacity:.95; } }
+  .card .ph .code { position:relative; z-index:2; display:flex; align-items:center; justify-content:center; height:100%; color:rgba(220,235,228,.85); font-size:17px; letter-spacing:2px; text-shadow:0 1px 4px rgba(0,0,0,.5); }
+  .card.target .ph .code { color:#f0d9a0; }
+  .card .meta { padding:10px 12px 12px; border-top:1px solid #26343e; }
+  .card .meta .t { font-size:13px; color:#d7e4dc; margin-bottom:6px; }
+  .card .meta .row { font-size:11px; color:#6f8279; line-height:1.7; }
+  #empty { grid-column:1 / -1; text-align:center; color:#5a6f66; font-size:12px; padding:40px 0; letter-spacing:1px; }
+
+  /* ---------- 详情遮罩面板（老式终端风） ---------- */
+  #mask { position:fixed; inset:0; background:rgba(4,10,14,.6); display:none; z-index:100; }
+  #mask.show { display:block; }
+  #detail { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:460px; max-width:calc(100vw - 40px); max-height:80vh; overflow-y:auto; background:#0f1720; border:1px solid #2a3a44; border-radius:0; box-shadow:0 0 24px rgba(63,174,122,.15); display:none; z-index:101; }
+  #detail.show { display:block; }
+  #detail .d-head { background:#0e1620; border-bottom:1px solid #2a3a44; padding:12px 16px; display:flex; align-items:center; }
+  #detail .d-head .d-code { font-size:14px; color:#57d9a3; letter-spacing:1px; }
+  #detail .d-head .d-close { margin-left:auto; width:24px; height:24px; line-height:22px; text-align:center; border:1px solid #2a3a44; background:transparent; color:#5a6f66; cursor:pointer; font-size:13px; font-family:Arial, sans-serif; }
+  #detail .d-head .d-close:hover { color:#57d9a3; border-color:#3fae7a; }
+  #detail .d-body { padding:14px 16px 18px; font-size:12px; line-height:1.9; }
+  #detail .d-row { display:flex; margin-bottom:6px; }
+  #detail .d-row .k { width:88px; flex-shrink:0; color:#5a6f66; }
+  #detail .d-row .v { color:#d7e4dc; flex:1; word-break:break-all; }
+  #detail .d-sec { margin:10px 0 6px; color:#3fae7a; font-size:12px; letter-spacing:1px; }
+  #detail .v.null { color:#ff6b57; font-weight:bold; letter-spacing:1px; }
+
+  /* 【复制坐标】按钮（老式终端风） */
+  #copyCoordBtn { margin-top:10px; padding:6px 14px; font-size:12px; font-family:inherit; color:#57d9a3; background:transparent; border:1px solid #3fae7a; border-radius:0; cursor:pointer; letter-spacing:1px; }
+  #copyCoordBtn:hover { background:rgba(87,217,163,.12); }
+
+  /* 500 报错弹窗（spec §4.4 原文，逐字） */
+  #errMask { position:fixed; inset:0; background:rgba(4,10,14,.7); display:none; z-index:200; }
+  #errMask.show { display:block; }
+  #errBox { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:420px; max-width:calc(100vw - 40px); background:#140b0b; border:1px solid #d0483a; border-radius:0; color:#e8e8e8; font-family:Consolas,"Courier New",monospace; font-size:13px; display:none; z-index:201; }
+  #errBox.show { display:block; }
+  #errBox .e-head { padding:8px 12px; background:#1c1010; border-bottom:1px solid #d0483a; color:#e88a7a; display:flex; align-items:center; letter-spacing:2px; }
+  #errBox .e-head .e-close { margin-left:auto; cursor:pointer; color:#774a44; font-family:Arial, sans-serif; padding:0 4px; }
+  #errBox .e-head .e-close:hover { color:#e88a7a; }
+  #errBox .e-body { padding:14px 12px; white-space:pre-wrap; line-height:1.8; }
+  #errBox .e-body .l1 { color:#e85545; }
+  #errBox .e-foot { padding:10px 12px 12px; text-align:right; }
+  #errBox .e-foot button { font-family:inherit; padding:4px 16px; background:#1c1010; color:#c8a8a2; border:1px solid #5a3a34; border-radius:0; cursor:pointer; }
+  #errBox .e-foot button:hover { background:#2a1a18; }
 </style>
 </head>
 <body>
   <header>
-    <div class="logo">deepreefmap</div>
-    <div class="logo-sub">礁石印迹 · 数据后台</div>
+    <span class="logo">deepreefmap</span>
+    <span class="logo-sub">礁石印迹 · 数据后台</span>
+    <span class="sys-tag">[ SYSTEM: READ-ONLY ]</span>
   </header>
-  <main>DR 数据档案</main>
+
+  <!-- Hero：伪世界地图（需求一.1 / 需求二） -->
+  <div id="mapBox">
+    <span class="map-title">GLOBAL REEF MONITORING</span>
+    <span class="legend"><i class="lg-normal"></i>档案点<i class="lg-target"></i>重点档案</span>
+    <span class="map-cap">SONAR ECHO OVERLAY — SOUTH CHINA &amp; ADJACENT SEAS</span>
+    <div id="dots"></div>
+  </div>
+
+  <div class="toolbar">
+    <label>岛屿类型 <select id="fType">
+      <option value="">全部</option>
+      <option value="环礁">环礁</option>
+      <option value="堡礁">堡礁</option>
+      <option value="岸礁">岸礁</option>
+      <option value="台礁">台礁</option>
+    </select></label>
+    <label>纬度带 <select id="fLat">
+      <option value="">全部</option>
+      <option value="低纬">低纬</option>
+      <option value="中纬">中纬</option>
+      <option value="高纬">高纬</option>
+    </select></label>
+    <label>年均水温 <select id="fTemp">
+      <option value="">全部</option>
+      <option value="26">26℃以上</option>
+    </select></label>
+    <label>数据年份 <select id="fYears">
+      <option value="">全部</option>
+      <option value="multi">多年数据</option>
+    </select></label>
+    <span class="count" id="countLabel"></span>
+  </div>
+
+  <div id="grid"></div>
+
+  <div id="mask"></div>
+  <div id="detail">
+    <div class="d-head"><span class="d-code" id="dCode"></span><span class="d-close" id="dClose" title="关闭">×</span></div>
+    <div class="d-body" id="dBody"></div>
+  </div>
+
+  <div id="errMask"></div>
+  <div id="errBox">
+    <div class="e-head">ERROR<span class="e-close" id="eClose" title="关闭">×</span></div>
+    <div class="e-body"><span class="l1">[ERROR] 500 - NullPointerException: Coordinate field is null.</span>
+（错误：数据缺失，请联系站点维护人员。）</div>
+    <div class="e-foot"><button id="eOk">确定</button></div>
+  </div>
+
+<script>
+/* ================= 数据后台（spec §4.4 图片墙重构 / tasks.md §10-2；2026-12-13 视觉特色化） ================= */
+var FRIEND_ENV = new URLSearchParams(location.search).get('env') === 'friend';
+
+/* 进入控制（spec §4.4）：登录成功（adminLoggedIn=true）方可进入；env=friend（朋友电脑远程会话）直接放行。
+ * 刷新恢复：adminLoggedIn 持久化，刷新后仍在后台。 */
+if (!FRIEND_ENV && localStorage.getItem('adminLoggedIn') !== 'true') {
+  location.replace('rfmap_login.html');
+}
+
+/* ---------- 内置兜底数据（公网环境 / fetch 失败时使用；与 backend/schema.sql 种子数据一致） ---------- */
+var mockData = [
+  { dr_code:'DR-107', name:'月牙礁',   type:'环礁', lat_zone:'低纬', temp:27.9, years:8,  length:6.2, description:'新月形弯曲的礁环；潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），东南口门', image_path:'/assets/atolls/DR-107.jpg', lat:null,  lon:null,  is_target:1 },
+  { dr_code:'DR-113', name:'环珠外礁', type:'环礁', lat_zone:'低纬', temp:26.4, years:6,  length:5.1, description:'圆形闭合环礁，潟湖全空，无连接带，形态完整但单调', image_path:'/assets/atolls/DR-113.jpg', lat:11.83, lon:117.42, is_target:1 },
+  { dr_code:'DR-101', name:'澜心礁',   type:'环礁', lat_zone:'低纬', temp:26.8, years:7,  length:7.8, description:'椭圆形环礁，弯曲不明显，潟湖开阔，无沙洲连接带', image_path:'/assets/atolls/DR-101.jpg', lat:13.05, lon:116.78, is_target:1 },
+  { dr_code:'DR-001', name:'青螺礁',   type:'岸礁', lat_zone:'低纬', temp:28.2, years:3,  length:2.1, description:'贴岸窄条状岸礁，随岸线延伸', image_path:'/assets/atolls/DR-001.jpg', lat:12.10, lon:114.32, is_target:0 },
+  { dr_code:'DR-002', name:'白鞍礁',   type:'堡礁', lat_zone:'低纬', temp:27.4, years:6,  length:4.8, description:'离岸堡礁，与主岛间有宽阔水道', image_path:'/assets/atolls/DR-002.jpg', lat:10.55, lon:115.20, is_target:0 },
+  { dr_code:'DR-003', name:'双帆礁',   type:'环礁', lat_zone:'低纬', temp:24.6, years:8,  length:5.5, description:'双峰突起环礁，水温偏低，观测期生物量少', image_path:'/assets/atolls/DR-003.jpg', lat:9.88,  lon:113.90, is_target:0 },
+  { dr_code:'DR-004', name:'铁锚礁',   type:'环礁', lat_zone:'中纬', temp:25.1, years:9,  length:6.4, description:'中纬度环礁，冬季水温骤降，白化记录稀疏', image_path:'/assets/atolls/DR-004.jpg', lat:26.42, lon:121.77, is_target:0 },
+  { dr_code:'DR-005', name:'鹭洲',     type:'岸礁', lat_zone:'中纬', temp:22.8, years:2,  length:1.9, description:'小型岸礁，数据仅覆盖两个航次', image_path:'/assets/atolls/DR-005.jpg', lat:24.10, lon:119.65, is_target:0 },
+  { dr_code:'DR-006', name:'沉星台礁', type:'台礁', lat_zone:'低纬', temp:29.1, years:5,  length:3.2, description:'独立台礁，无潟湖构造', image_path:'/assets/atolls/DR-006.jpg', lat:8.72,  lon:112.45, is_target:0 },
+  { dr_code:'DR-007', name:'灰沙洲',   type:'环礁', lat_zone:'高纬', temp:19.5, years:12, length:7.0, description:'高纬度冷水环礁，几乎无活珊瑚覆盖', image_path:'/assets/atolls/DR-007.jpg', lat:33.60, lon:128.10, is_target:0 },
+  { dr_code:'DR-008', name:'燕尾礁',   type:'堡礁', lat_zone:'低纬', temp:26.7, years:7,  length:5.9, description:'分叉堡礁，两翼呈燕尾状展开', image_path:'/assets/atolls/DR-008.jpg', lat:11.24, lon:116.05, is_target:0 },
+  { dr_code:'DR-009', name:'半月礁',   type:'环礁', lat_zone:'低纬', temp:25.3, years:10, length:6.1, description:'弧形环礁，水温未达暖水阈值，历史观测断续', image_path:'/assets/atolls/DR-009.jpg', lat:10.02, lon:114.88, is_target:0 },
+  { dr_code:'DR-010', name:'蓝湾礁',   type:'堡礁', lat_zone:'中纬', temp:23.9, years:4,  length:4.4, description:'港湾内侧堡礁，泥沙影响显著', image_path:'/assets/atolls/DR-010.jpg', lat:25.33, lon:120.44, is_target:0 },
+  { dr_code:'DR-011', name:'石栏礁',   type:'环礁', lat_zone:'中纬', temp:21.7, years:11, length:8.2, description:'中纬大型环礁，潮差大，数据年限长', image_path:'/assets/atolls/DR-011.jpg', lat:27.86, lon:124.53, is_target:0 },
+  { dr_code:'DR-012', name:'银带礁',   type:'台礁', lat_zone:'低纬', temp:27.8, years:6,  length:2.8, description:'狭长台礁，无环礁潟湖特征', image_path:'/assets/atolls/DR-012.jpg', lat:9.45,  lon:113.21, is_target:0 },
+  { dr_code:'DR-013', name:'涌浪礁',   type:'环礁', lat_zone:'低纬', temp:23.2, years:5,  length:5.0, description:'迎风面环礁，涌浪强，水温偏低', image_path:'/assets/atolls/DR-013.jpg', lat:8.90,  lon:111.76, is_target:0 },
+  { dr_code:'DR-014', name:'鹰喙礁',   type:'堡礁', lat_zone:'高纬', temp:18.9, years:3,  length:6.6, description:'高纬堡礁，记录仅来自单次科考', image_path:'/assets/atolls/DR-014.jpg', lat:35.12, lon:129.87, is_target:0 },
+  { dr_code:'DR-015', name:'白帆礁',   type:'环礁', lat_zone:'中纬', temp:26.1, years:7,  length:5.7, description:'中纬环礁，夏季短时高温，年均不达标', image_path:'/assets/atolls/DR-015.jpg', lat:28.44, lon:123.08, is_target:0 },
+  { dr_code:'DR-016', name:'长门礁',   type:'岸礁', lat_zone:'低纬', temp:28.5, years:2,  length:1.5, description:'小型岸礁，观测数据刚起步', image_path:'/assets/atolls/DR-016.jpg', lat:7.66,  lon:110.94, is_target:0 },
+  { dr_code:'DR-017', name:'玉环礁',   type:'环礁', lat_zone:'低纬', temp:25.8, years:9,  length:4.9, description:'环形完整但年均水温略低于阈值', image_path:'/assets/atolls/DR-017.jpg', lat:10.71, lon:115.54, is_target:0 },
+  { dr_code:'DR-018', name:'黑石礁',   type:'堡礁', lat_zone:'中纬', temp:24.4, years:6,  length:7.3, description:'玄武岩基底堡礁，珊瑚带狭窄', image_path:'/assets/atolls/DR-018.jpg', lat:26.05, lon:122.36, is_target:0 },
+  { dr_code:'DR-019', name:'浮玉礁',   type:'台礁', lat_zone:'中纬', temp:25.6, years:3,  length:3.5, description:'孤立台礁，数据有限', image_path:'/assets/atolls/DR-019.jpg', lat:24.98, lon:121.19, is_target:0 },
+  { dr_code:'DR-020', name:'澜洲',     type:'环礁', lat_zone:'高纬', temp:20.8, years:13, length:9.1, description:'高纬环礁，常年低温，属边缘案例', image_path:'/assets/atolls/DR-020.jpg', lat:31.27, lon:126.40, is_target:0 },
+  { dr_code:'DR-021', name:'鲸背礁',   type:'堡礁', lat_zone:'低纬', temp:27.2, years:8,  length:8.4, description:'大型堡礁，隆起如鲸背', image_path:'/assets/atolls/DR-021.jpg', lat:12.38, lon:117.90, is_target:0 },
+  { dr_code:'DR-022', name:'隐礁',     type:'环礁', lat_zone:'低纬', temp:22.4, years:6,  length:3.8, description:'低纬环礁但终年受冷水团影响', image_path:'/assets/atolls/DR-022.jpg', lat:9.13,  lon:112.80, is_target:0 },
+  { dr_code:'DR-023', name:'银滩礁',   type:'岸礁', lat_zone:'高纬', temp:19.8, years:1,  length:0.9, description:'高纬微型岸礁，仅一次测绘记录', image_path:'/assets/atolls/DR-023.jpg', lat:34.75, lon:127.62, is_target:0 },
+  { dr_code:'DR-024', name:'叠翠礁',   type:'环礁', lat_zone:'中纬', temp:26.9, years:4,  length:6.8, description:'中纬环礁，水温达标但数据年限不足', image_path:'/assets/atolls/DR-024.jpg', lat:25.71, lon:122.85, is_target:0 },
+  { dr_code:'DR-025', name:'落霞礁',   type:'堡礁', lat_zone:'低纬', temp:26.3, years:5,  length:5.2, description:'低纬堡礁，晚霞观测点，志愿者较多', image_path:'/assets/atolls/DR-025.jpg', lat:11.57, lon:114.21, is_target:0 },
+  { dr_code:'DR-026', name:'平顶礁',   type:'台礁', lat_zone:'低纬', temp:28.0, years:9,  length:4.1, description:'平顶台礁，退潮时部分出露', image_path:'/assets/atolls/DR-026.jpg', lat:10.29, lon:113.55, is_target:0 },
+  { dr_code:'DR-027', name:'孤星礁',   type:'环礁', lat_zone:'高纬', temp:21.3, years:10, length:7.6, description:'孤立高纬环礁，周边无其他礁盘', image_path:'/assets/atolls/DR-027.jpg', lat:30.18, lon:125.73, is_target:0 }
+];
+
+/* 地图点位口径：数据库中 DR-107 的 lat/lon 为 NULL（清库演出，spec §4.4），地图光点属前端视觉演出，
+ * 其显示坐标依据 copy.md §6 残缺经纬 N12°47′（纬度 12.78）+ 相邻档案海区推定的演出经度，不代表数据库真实数据。 */
+var MAP_POS_FALLBACK = { 'DR-107': { lat: 12.78, lon: 116.30 } };
+
+/* ---------- 双轨数据请求 ---------- */
+function isLocalEnv() {
+  var h = window.location.hostname;
+  return h === 'localhost' || h === '127.0.0.1';
+}
+
+function applyMockFilters(type, latZone, temp, years) {
+  return mockData.filter(function (a) {
+    if (type && a.type !== type) return false;
+    if (latZone && a.lat_zone !== latZone) return false;
+    if (temp && a.temp < Number(temp)) return false;
+    if (years === 'multi' && a.years < 5) return false;
+    return true;
+  });
+}
+
+/* 本地 → fetch 后端（带筛选参数）；公网 → mockData + JS filter。
+ * 本地 fetch 失败（后端未启动）→ 降级 mockData，防卡关。 */
+function fetchAtolls(type, latZone, temp, years) {
+  if (!isLocalEnv()) {
+    return Promise.resolve(applyMockFilters(type, latZone, temp, years));
+  }
+  var qs = [];
+  if (type) qs.push('type=' + encodeURIComponent(type));
+  if (latZone) qs.push('lat_zone=' + encodeURIComponent(latZone));
+  if (temp) qs.push('temp=' + encodeURIComponent(temp));
+  if (years) qs.push('years=' + encodeURIComponent(years));
+  var url = 'http://localhost:3000/api/atolls' + (qs.length ? '?' + qs.join('&') : '');
+  return fetch(url)
+    .then(function (res) { return res.json(); })
+    .then(function (json) { return json.data || []; })
+    .catch(function (err) {
+      console.warn('[rfmap_admin] 后端接口不可用，降级为内置数据：', err.message);
+      return applyMockFilters(type, latZone, temp, years);
+    });
+}
+
+/* ---------- 图片墙渲染（需求一.2） ---------- */
+var PALETTE = ['#16302e', '#16283a', '#1d3220', '#2a2438', '#33261c', '#122a28', '#263018', '#331c26'];
+var gridEl = document.getElementById('grid');
+var countEl = document.getElementById('countLabel');
+
+function renderGrid(list) {
+  gridEl.innerHTML = '';
+  countEl.textContent = '共 ' + list.length + ' 条档案';
+  if (!list.length) {
+    var empty = document.createElement('div');
+    empty.id = 'empty';
+    empty.textContent = '没有符合条件的档案记录。';
+    gridEl.appendChild(empty);
+    return;
+  }
+  list.forEach(function (a, i) {
+    var card = document.createElement('div');
+    card.className = 'card' + (a.is_target ? ' target' : '');
+    card.dataset.code = a.dr_code;
+    var ph = document.createElement('div');
+    ph.className = 'ph';
+    ph.style.background = 'linear-gradient(135deg,' + PALETTE[i % PALETTE.length] + ',' + PALETTE[(i + 3) % PALETTE.length] + ')';
+    ph.innerHTML = '<div class="noise"></div>';
+    var code = document.createElement('span');
+    code.className = 'code';
+    code.textContent = a.dr_code;
+    ph.appendChild(code);
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.innerHTML =
+      '<div class="t">' + a.name + '</div>' +
+      '<div class="row">类型：' + a.type + '</div>' +
+      '<div class="row">水温：' + a.temp + '℃</div>' +
+      '<div class="row">长轴：' + a.length + 'km</div>';
+    card.appendChild(ph);
+    card.appendChild(meta);
+    card.addEventListener('click', function () { openDetail(a.dr_code); });
+    gridEl.appendChild(card);
+  });
+}
+
+/* ---------- 雷达/声呐风伪地图：30 个光点（需求二；mockData 统一驱动 JS 循环生成） ---------- */
+var dotsEl = document.getElementById('dots');
+var LON_MIN = 105, LON_MAX = 135, LAT_MIN = 5, LAT_MAX = 38;
+
+function dotPos(a) {
+  var lat = a.lat, lon = a.lon;
+  if (lat === null || lon === null) {
+    var fb = MAP_POS_FALLBACK[a.dr_code];
+    if (!fb) return null;
+    lat = fb.lat; lon = fb.lon;
+  }
+  return {
+    left: ((lon - LON_MIN) / (LON_MAX - LON_MIN) * 100).toFixed(2) + '%',
+    top: ((LAT_MAX - lat) / (LAT_MAX - LAT_MIN) * 100).toFixed(2) + '%'
+  };
+}
+
+function renderMap(filtered) {
+  var litCodes = {};
+  filtered.forEach(function (a) { litCodes[a.dr_code] = true; });
+  dotsEl.innerHTML = '';
+  mockData.forEach(function (a, i) {
+    var p = dotPos(a);
+    if (!p) return;
+    var d = document.createElement('div');
+    d.className = 'dot' + (a.is_target ? ' target' : '') + (litCodes[a.dr_code] ? '' : ' dim');
+    d.style.left = p.left;
+    d.style.top = p.top;
+    d.style.animationDelay = (i * 0.17).toFixed(2) + 's';
+    d.title = a.dr_code + ' ' + a.name;
+    dotsEl.appendChild(d);
+  });
+}
+
+/* ---------- 筛选联动（需求三：地图光点变暗 + 卡片墙同步） ---------- */
+var fType = document.getElementById('fType');
+var fLat = document.getElementById('fLat');
+var fTemp = document.getElementById('fTemp');
+var fYears = document.getElementById('fYears');
+[fType, fLat, fTemp, fYears].forEach(function (sel) {
+  sel.addEventListener('change', loadGrid);
+});
+
+function loadGrid() {
+  fetchAtolls(fType.value, fLat.value, fTemp.value, fYears.value).then(function (list) {
+    renderGrid(list);
+    renderMap(list);
+  });
+}
+
+/* ---------- 详情面板（需求四；DR-107 字段原文引 copy.md §6） ---------- */
+var maskEl = document.getElementById('mask');
+var detailEl = document.getElementById('detail');
+var dCode = document.getElementById('dCode');
+var dBody = document.getElementById('dBody');
+
+function dRow(k, v, cls) {
+  return '<div class="d-row"><span class="k">' + k + '</span><span class="v' + (cls ? ' ' + cls : '') + '">' + v + '</span></div>';
+}
+
+function openDetail(code) {
+  var a = mockData.filter(function (x) { return x.dr_code === code; })[0];
+  if (!a) return;
+  dCode.textContent = a.dr_code + (a.name ? ' · ' + a.name : '');
+  if (code === 'DR-107') {
+    /* DR-107 详情（copy.md §6 原文）：经纬度 NULL + 【复制坐标】500 报错演出（spec §4.4） */
+    dBody.innerHTML =
+      dRow('名称', a.name) +
+      dRow('经纬度', 'NULL', 'null') +
+      '<div class="d-sec">形态签名</div>' +
+      '<div style="color:#d7e4dc;">新月形弯曲的礁环；潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），月牙里搭着桥，一眼能认，俯视图和卫星图上都是同一个特征，两边对得上。</div>' +
+      '<div class="d-sec">礁盘参数</div>' +
+      dRow('长轴', '6.2km') +
+      dRow('短轴', '3.8km') +
+      dRow('口门', '×1（东南）') +
+      dRow('潟湖深', '18m') +
+      dRow('志愿者ID', '白色的天') +
+      '<button id="copyCoordBtn">复制坐标</button>';
+  } else {
+    /* DR-113 / DR-101 及其余档案：仅基础干扰信息，无报错按钮 */
+    dBody.innerHTML =
+      dRow('名称', a.name) +
+      dRow('类型', a.type) +
+      dRow('纬度带', a.lat_zone) +
+      dRow('年均水温', a.temp + '℃') +
+      dRow('长轴', a.length + 'km') +
+      dRow('形态特征', a.description);
+  }
+  maskEl.classList.add('show');
+  detailEl.classList.add('show');
+  var btn = document.getElementById('copyCoordBtn');
+  if (btn) btn.addEventListener('click', showCoordError);
+}
+
+function closeDetail() {
+  maskEl.classList.remove('show');
+  detailEl.classList.remove('show');
+}
+document.getElementById('dClose').addEventListener('click', closeDetail);
+maskEl.addEventListener('click', closeDetail);
+
+/* ---------- 复制坐标 500 报错（spec §4.4 原文逐字；写 adminCoordErrorTriggered，env=friend 不写） ---------- */
+var errMask = document.getElementById('errMask');
+var errBox = document.getElementById('errBox');
+
+function showCoordError() {
+  if (!FRIEND_ENV && localStorage.getItem('adminCoordErrorTriggered') !== 'true') {
+    localStorage.setItem('adminCoordErrorTriggered', 'true');   /* spec §6：首次弹出置 true，防呆联动（§4.5）以此为准 */
+  }
+  errMask.classList.add('show');
+  errBox.classList.add('show');
+}
+function closeErr() {
+  errMask.classList.remove('show');
+  errBox.classList.remove('show');
+}
+document.getElementById('eClose').addEventListener('click', closeErr);
+document.getElementById('eOk').addEventListener('click', closeErr);
+errMask.addEventListener('click', closeErr);
+
+/* ---------- 初始加载 ---------- */
+loadGrid();
+</script>
 </body>
 </html>
