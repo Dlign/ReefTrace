@@ -5,5 +5,7 @@ Thumbs.db
 *.log
 *.txt
 *.zip
+.env
+node_modules/
 .trae/html-share-package*
 .trae-html-share-packages/

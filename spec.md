@@ -42,7 +42,7 @@
 | web/rfmap_data.html | 幽灵页：/data（Index of /data 空目录） | 纯展示 |
 | assets/wallpaper.jpg | 主角的桌面壁纸 | 资源（占位符先行） |
 | assets/friend_wallpaper.jpg | 朋友的桌面壁纸（和主角的明显不同） | 资源（占位符先行） |
-| assets/map/ | 架空南海底图+岛礁贴图（三候选+目标岛） | 资源（占位符先行） |
+| assets/map/ | 世界地图全屏静态底图（如 world_map.jpg，2026-12-13 修订为图片底图方案）+ 岛屿贴图（按需） | 资源（占位符先行，素材待确认#21） |
 | assets/atolls/ | 无人机俯视图（目标岛2016/2017/2019三张+候选岛） | 资源（占位符先行） |
 | assets/icons/ | 应用图标 | 资源（占位符先行） |
 
@@ -139,7 +139,7 @@ N3b 之后：远程会话依旧挂着，剩下的路玩家自己走。远程保�
 - 收件箱预置日常邮件（文案见 copy.md §9，用于营造真实生活感，**不含任何解谜线索**）：
   - 预置邮件 1：`wabbit` 作者发布新作品的更新通知；
   - 预置邮件 2：虚构商城 `PixelStore` 的游戏史低推送通知。
-- 写邮件与回信：玩家可向任意地址发信；向 `oceansee@amail.com` 发送邮件后，会收到对方回信，回信内容提供线索推动情节（回信文案【待确认#20】；发送后写 oceanMailSent，见§6）。
+- 写邮件与回信：玩家可向任意地址发信；向 `oceansee@amail.com` 发送邮件后，会收到对方回信，回信内容提供线索推动情节（回信文案【待确认#20】；发送后写 oceanMailSent，见§6）。开发者求助流程前置门控（2026-12-20）：仅当玩家在 rfmap_admin 的 DR-107 详情点击【复制坐标】触发 500 报错并关闭弹窗（adminCoordErrorTriggered='true'）后流程才激活——激活前向该地址发送提示"发送失败"、无自动填充、不进回信队列；且整个流程仅成功发送一次（oceanMailSent 已置位后再发同样"发送失败"、无自动填充，已收回信与未读不受影响）。
 - 防呆联动入口：邮箱视图平时无任何引导，首次暴露依赖 §4.5 的延迟邮件通知（右下角通知小窗 → 点击 → 跳转邮箱收件箱）。
 - 扩展性：邮件列表按数据结构组织（发件人/标题/正文/时间/已读态），增量邮件只加数据，不改邮箱视图逻辑（见 §9）。
 - 实现注记（2026-12-13）：左侧导航邮箱图标带未读角标（红点数字）；邮箱视图=左文件夹列（收件箱/写邮件）+右内容区；收件箱数据持久化于 `cchat_mail_inbox`（UI 状态键，预置邮件旧档增量补齐）；桌面壳经 `postMessage {type:'cchat-open-mail'}` 指示 CChat 直接切至邮箱（弹窗点击与 cchat-ready 握手两条路径均覆盖）。写邮件发送为演出（toast 反馈），回信剧情归 §10-5（文案待确认#20）。
@@ -222,6 +222,18 @@ N3b 之后：远程会话依旧挂着，剩下的路玩家自己走。远程保�
 
 ## 5. 地图判定规格（map.html）
 
+### 5.0 底图与渲染方案（2026-12-13 用户修订：图片底图 + 透明热区叠加，现行口径）
+
+- **废弃**此前"代码绘制网格底图 + 几何色块岛屿"的纯 CSS/Canvas/SVG 方案（含已实现的 SVG 环礁版本——留作过渡实现，待切换后移除）。
+- **新方案**：由用户提供一张真实感地图图片（如 `assets/map/world_map.jpg`）作为**全屏静态底图**【图片素材待确认#21】。
+- **交互层（透明热区叠加）**：
+  - 底图上方叠加一个透明的交互层（absolute，覆盖全图）。
+  - 使用**绝对定位百分比**（如 `left: 30%; top: 50%;`）在底图特定位置放置 5 个透明 `<div>` 岛屿点击热区（宽高建议 50px×50px）【5 座岛屿的百分比坐标待图片到位后标定，见待确认#21】。
+  - 玩家点击热区 → 触发弹窗，显示对应岛屿档案（如"新月形，6.2km"）；该点击同时承担"点击岛屿"语义——在该岛中心放置图钉，沿用 §5.2 判定流程（判定圆 / 缩放门控不变，用户未改动判定）。
+- **缩放逻辑**：鼠标滚轮缩放时，整个底图容器与其上方热区**一起等比缩放**（利用 CSS `transform: scale`），确保热区始终与图片上岛屿像素对齐。
+- **测距工具**：点击两点，计算两点在图片上的**像素距离**，乘以比例尺系数（像素→km，**系数由用户后续提供**【待确认#21】），显示为真实 km 数值。
+- 底图为架空世界演出，沿用真实经纬度框架，不考真实地理。
+
 ### 5.1 常量与判定数据
 
 - `MAP_SOLVE_MIN_ZOOM` = 8（岛礁级缩放阈值，已确认）。
@@ -303,7 +315,10 @@ success
 | mapSolveTriggered | 收幕是否已播放 | ✅ | 收幕演出触发时置 true，防重复 |
 | adminCoordErrorTriggered | 后台复制坐标500报错是否已触发过（防呆联动防重复） | ✅ | rfmap_admin.html DR-107 详情首次点击【复制坐标】弹出 500 报错框时置 true；报错框本身可重复弹，不重复置位/不重复启动通知计时（2026-12-08 新增；env=friend 不写） |
 | cchatMailNotified | 防呆联动邮件通知是否已弹出 | ✅ | 500 报错弹窗关闭后延迟 7~8 秒，桌面右下角弹出 CChat 邮件通知（PixelStore 史低）时置 true，防重复通知（2026-12-08 新增；env=friend 不写） |
-| oceanMailSent | 玩家是否已向 oceansee@amail.com 发送邮件 | ✅ | 邮箱写邮件发送至 oceansee@amail.com 成功时置 true，触发对方回信进收件箱（2026-12-08 新增；env=friend 不写） |
+| oceanMailSent | 玩家是否已向 oceansee@amail.com 成功发送求助邮件（一次性） | ✅ | 前置门控（2026-12-20）：仅当 adminCoordErrorTriggered='true' 且尚未置位时，写邮件发送至 oceansee@amail.com（正文非空）成功才置 true 并启动回信队列；门控未触发或已发送过 → 提示"发送失败"，不写键（2026-12-08 新增；env=friend 不写） |
+| oceanMailSentAt | 上述发送成功的时刻（毫秒时间戳） | ✅ | 与 oceanMailSent 同时写入；回信延迟队列（20s 第 1 封、再 30s 第 2 封）以此计算 elapsed（2026-12-19 新增；env=friend 不写） |
+| oceanMailReplyStage | 回信队列阶段：pending（待第 1 封）→ first（待第 2 封）→ second（完成） | ✅ | cchat 邮箱模块初始化（页面加载/点击邮箱图标）与定时器按 elapsed 补发回信并推进阶段；超 50s 一次性补发两封；收件人错误/正文为空不写入、不启动队列（2026-12-19 新增；env=friend 不写） |
+| cchat_mail_notified | 已弹过桌面右下角通知的动态回信邮件 id 集（JSON 数组） | — | index.html 收到 cchat 的 MAIL_INCOMING 时写入防重复弹窗；预置邮件不弹窗；点弹窗 × 保留未读（2026-12-19 新增；桌面壳 UI 辅助键，不入主线冻结） |
 
 页面内状态（不持久化）：mapConfirmMode、mapSelectedPoint（见§5.2）。
 
@@ -399,7 +414,10 @@ result_generic.html 具体内容、浏览器未知域名"无法访问"演出文�
 MySQL 库 reeftrace_db、表 atolls（dr_code/name/type/lat_zone/temp/years/length/description/image_path/lat/lon/is_target），DR-107 的 lat/lon 存 NULL；非候选档案占位条目 27 条入库。接口规范详见 backend/api.md，架构提案详见 backend/proposal.md。
 
 **#20 邮箱回信文案与残缺坐标线索（2026-12-13 已落定，copy.md §9 定稿）**
-玩家向 oceansee@amail.com 发送邮件后（oceanMailSent）依次收到两封回信（间隔3秒、仅首次触发）：第一封吐槽站已废弃+去老硬盘找留底；第二封给出残缺坐标线索——只有纬度 N12°47′，引导 weiweimap 搜索带。文案原文见 copy.md §9；cchat.html 已实现（scheduleReplies）。
+玩家向 oceansee@amail.com 发送邮件后（oceanMailSent + oceanMailSentAt + oceanMailReplyStage）依次收到两封回信：发送后 20 秒第一封吐槽站已废弃+去老硬盘找留底，再隔 30 秒第二封给出残缺坐标线索——只有纬度 N12°47′，引导 weiweimap 搜索带。前置门控（2026-12-20）：仅 adminCoordErrorTriggered='true' 且首次发送才进入队列；未触发或二次发送提示"发送失败"，自动填充同样按此门控出现。回信队列为 localStorage 时间戳持久化方案：cchat iframe 存活（含最小化）时由 cchat 页面加载/点击邮箱图标检查补发；CChat 关闭（iframe 销毁）后由 index.html 桌面壳每秒轮询直投共享收件箱并弹桌面通知（2026-12-20 修订）；回信时间戳固定 = 发送时刻 + 延迟、order 字段平局裁决，批量补发时第 2 封恒在第 1 封上方；仅首次触发。文案原文见 copy.md §9；cchat.html（checkMailReplies/deliverReply）与 index.html（checkMailQueue/deliverShellReply）已实现。动态回信到达时 cchat 经 postMessage（MAIL_INCOMING）通知桌面壳在右下角弹邮件通知小窗（复刻 PixelStore 通知样式，含发件人/主题/正文预览；预置邮件不弹），点弹窗进入收件箱并定位高亮该邮件，点 × 保留未读；CChat 正在看收件箱且窗口可见时不弹仅刷新；托盘角标 = 聊天未读 + 邮件未读合计（cchat 经 MAIL_UNREAD 同步，2026-12-19 新增）。
+
+**#21 地图图片底图方案配套素材与参数（2026-12-13 新增，随 §5.0 修订）**
+①底图图片 `assets/map/world_map.jpg` 未提供；②像素→km 比例尺系数由用户后续提供；③5 座岛屿热区的百分比坐标（left/top）待图片到位后标定；④热区点击是否仍保留"确认目标位置"二次判定流程（当前口径：保留，热区点击=选岛+放图钉）。
 
 ---
 

@@ -194,18 +194,19 @@
     max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   }
   /* ===== CChat 邮件通知弹窗（防呆联动，spec §4.5：复刻日常推送弹窗样式） ===== */
-  #mail-popup {
+  #mail-popup, #mail-dyn-popup {
     position:absolute; right:10px; bottom:calc(var(--taskbar-h) + 6px); width:264px;
     background:#fff; border-radius:8px;
     box-shadow:0 6px 26px rgba(0,0,0,.42);
     z-index:100001; cursor:pointer; overflow:hidden;
   }
-  #mail-popup-close {
+  #mail-dyn-popup.stacked { bottom:calc(var(--taskbar-h) + 122px); }   /* 与 PixelStore 通知同屏时上移避让 */
+  #mail-popup-close, #mail-dyn-close {
     position:absolute; top:2px; left:2px; width:24px; height:22px;
     border:none; background:transparent; color:#999; font-size:14px; cursor:pointer;
   }
-  #mail-popup-close:hover { color:#333; background:#eee; }
-  #mail-popup .popup-avatar { background:#e8a020; }
+  #mail-popup-close:hover, #mail-dyn-close:hover { color:#333; background:#eee; }
+  #mail-popup .popup-avatar, #mail-dyn-popup .popup-avatar { background:#e8a020; }
 </style>
 </head>
 <body>
@@ -235,6 +236,18 @@
       <div>
         <div class="popup-nick">CChat · 邮件</div>
         <div class="popup-preview">PixelStore：限时特惠｜愿望单游戏迎来史低！</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CChat 动态回信通知弹窗（oceansee 延迟回信到达，2026-12-19；样式复刻 mail-popup） -->
+  <div id="mail-dyn-popup" hidden>
+    <button id="mail-dyn-close" title="关闭弹窗">×</button>
+    <div id="popup-body">
+      <div class="popup-avatar">邮</div>
+      <div>
+        <div class="popup-nick" id="mail-dyn-nick">CChat · 新邮件</div>
+        <div class="popup-preview" id="mail-dyn-preview"></div>
       </div>
     </div>
   </div>
@@ -812,7 +825,8 @@ function makeResizable(w) {
 var cchat = {
   unread: parseInt(localStorage.getItem('cchat_unread'), 10) || 0,
   lastFrom: localStorage.getItem('cchat_lastfrom') || '朋友',
-  opened: false
+  opened: false,
+  mailUnread: 0   /* 邮件未读（运行时由 cchat 经 MAIL_UNREAD postMessage 同步，不持久化） */
 };
 
 function isCChatVisible() {
@@ -821,10 +835,12 @@ function isCChatVisible() {
 }
 
 function updateTray() {
-  /* 托盘显示条件：CChat 已开窗但处于最小化/挂起，或存在未读（刷新后未读保留）；窗口可见时隐藏（spec §3.2） */
-  trayEl.hidden = !((cchat.opened && !isCChatVisible()) || cchat.unread > 0);
-  badgeEl.hidden = cchat.unread === 0;
-  badgeEl.textContent = cchat.unread > 0 ? String(cchat.unread) : '';
+  /* 托盘显示条件：CChat 已开窗但处于最小化/挂起，或存在未读（刷新后未读保留）；窗口可见时隐藏（spec §3.2）
+     角标 = 聊天未读 + 邮件未读合计（2026-12-19：动态回信到达时同步邮件未读） */
+  var total = cchat.unread + (cchat.mailUnread || 0);
+  trayEl.hidden = !((cchat.opened && !isCChatVisible()) || total > 0);
+  badgeEl.hidden = total === 0;
+  badgeEl.textContent = total > 0 ? String(total) : '';
 }
 
 function hidePopup() { popupEl.hidden = true; }
@@ -922,6 +938,25 @@ window.addEventListener('message', function (e) {
     cchatIncoming({ from: '朋友', nick: 'Iruri', text: '服了。车差点没赶上。' });
     cchatIncoming({ from: '朋友', nick: 'Iruri', text: '还好我是体育生，沉淀一下就没事了。' });
   }
+  /* CChat 邮件未读数同步（cchat 初始化 / 回信到达 / 点开邮件时上报，2026-12-19） */
+  if (d.type === 'MAIL_UNREAD' && typeof d.count === 'number') {
+    cchat.mailUnread = d.count;
+    updateTray();
+  }
+  /* CChat 动态回信到达（oceansee 延迟回信队列排程/补发触发，2026-12-19）：
+   * 右下角弹邮件通知（复用 mail-popup 样式）；localStorage 已通知集防同一条重弹；
+   * CChat 可见且正看收件箱（inInbox）→ 不弹仅刷新，但仍计入已通知 */
+  if (d.type === 'MAIL_INCOMING' && d.mailId) {
+    var notified = [];
+    try { notified = JSON.parse(localStorage.getItem('cchat_mail_notified')) || []; } catch (err) {}
+    var seen = notified.indexOf(d.mailId) >= 0;
+    if (!seen) {
+      notified.push(d.mailId);
+      localStorage.setItem('cchat_mail_notified', JSON.stringify(notified));
+    }
+    if (!seen && !(d.inInbox && windows.has('cchat') && isCChatVisible())) showMailNotifyDynamic(d);
+    updateTray();
+  }
   /* 数据后台复制坐标 500 报错弹窗已关闭（rfmap_admin → browser 白名单中继，spec §4.5 防呆联动）：
    * cchatMailNotified 防重复 → 延迟 7 秒（spec：7~8 秒）右下角弹 CChat 邮件通知（PixelStore 史低） */
   if (d.type === 'ADMIN_COORD_ERROR' && localStorage.getItem('cchatMailNotified') !== 'true') {
@@ -931,20 +966,42 @@ window.addEventListener('message', function (e) {
 
 /* ---------- CChat 邮件通知弹窗（spec §4.5 / tasks.md §10-4） ---------- */
 var mailPopupEl = document.getElementById('mail-popup');
-var mailNavPending = false;   /* 弹窗已点击但 CChat 窗口/iframe 未就绪，等握手后补跳邮箱 */
+var mailNavPendingId = null;   /* 弹窗已点击但 CChat 窗口/iframe 未就绪：暂存待跳转邮件 id（null=仅进收件箱），握手后补跳 */
 
 function showMailNotify() {
   localStorage.setItem('cchatMailNotified', 'true');   /* spec §6：弹出战置 true，防重复通知 */
   mailPopupEl.hidden = false;
 }
 
+/* 动态回信通知弹窗（2026-12-19）：内容由 MAIL_INCOMING 驱动，点击进收件箱并定位高亮该邮件 */
+var mailDynEl = document.getElementById('mail-dyn-popup');
+var mailDynMailId = null;
+function showMailNotifyDynamic(d) {
+  mailDynMailId = d.mailId || null;
+  document.getElementById('mail-dyn-nick').textContent = 'CChat · 新邮件：' + (d.subject || '（无主题）');
+  document.getElementById('mail-dyn-preview').textContent = (d.from || '') + '：' + (d.preview || '');
+  mailDynEl.classList.toggle('stacked', !mailPopupEl.hidden);   /* 与 PixelStore 通知同屏时上移避让 */
+  mailDynEl.hidden = false;
+}
+mailDynEl.addEventListener('click', function () {
+  mailDynEl.hidden = true;
+  openApp('cchat');
+  mailNavPendingId = mailDynMailId;
+  tryNotifyMail();
+});
+/* 点 × 仅关闭弹窗：未读保留（红点/角标不变，回信后到收件箱仍可见） */
+document.getElementById('mail-dyn-close').addEventListener('click', function (e) {
+  e.stopPropagation();
+  mailDynEl.hidden = true;
+});
+
 function tryNotifyMail() {
   /* 不检查 frameLoaded：通知点击后新开的 CChat 窗口在 cchat-ready 握手时 frameLoaded 尚未置位，
    * 与 cchat-open-chat 握手直发同一机制；此时 cchat.html 脚本已执行完毕（postMessage 为异步投递），可安全跳转 */
   var cw = windows.get('cchat');
-  if (mailNavPending && cw) {
-    try { cw.frame.contentWindow.postMessage({ type: 'cchat-open-mail' }, '*'); } catch (e) { /* 忽略 */ }
-    mailNavPending = false;
+  if (mailNavPendingId !== null && cw) {
+    try { cw.frame.contentWindow.postMessage({ type: 'cchat-open-mail', mailId: mailNavPendingId }, '*'); } catch (e) { /* 忽略 */ }
+    mailNavPendingId = null;
   }
 }
 
@@ -952,9 +1009,64 @@ function tryNotifyMail() {
 mailPopupEl.addEventListener('click', function () {
   mailPopupEl.hidden = true;
   openApp('cchat');
-  mailNavPending = true;
+  mailNavPendingId = null;
   tryNotifyMail();
 });
+
+/* ---------- oceansee 延迟回信：桌面壳全局调度（2026-12-20 修复 Bug1） ----------
+ * CChat 关闭即销毁 iframe（windows.delete + el.remove），内部定时逻辑停止 → 重开才补发、无弹窗。
+ * 修复：回信检查提升到壳，每秒轮询共享 localStorage（oceanMailSentAt / oceanMailReplyStage）；
+ * 仅在 cchat iframe 不存活时由壳直投（存活/最小化时仍由 cchat 自身定时器投递并上报 MAIL_INCOMING，
+ * inInbox 抑制与防重复逻辑不变）。回信文案 = copy.md §9，与 cchat.html buildReply 逐字一致；
+ * 时间戳固定 = sentAt + 延迟、order 字段平局裁决（与 cchat 侧同规则，修复批量补发顺序 Bug2）。 ---------- */
+var REPLY_TEMPLATES = {
+  1: { id: 'mail-reply-1', from: 'oceansee@amail.com', subject: '（无主题）',
+       body: '？这几年前的破站居然还能打开？？而且你咋找到我邮箱的？把那破站底朝天抄了？当年被爬虫搞烦了，我好像把库都删了吧，不应该啊，服务器都没再续费，还没到期吗。。。行吧，我去老硬盘里找找看有没有留底。' },
+  2: { id: 'mail-reply-2', from: 'oceansee@amail.com', subject: '（无主题）',
+       body: '翻到了，老电脑里就剩个残缺的 txt ，只有纬度N12°47′，你去地图上慢慢扫吧，，祝你好运。' }
+};
+function cchatIframeAlive() {
+  var w = windows.get('cchat');
+  return !!(w && w.frameLoaded && w.frame && w.frame.contentWindow);
+}
+function checkMailQueue() {
+  var stage = localStorage.getItem('oceanMailReplyStage');
+  if (!stage || stage === 'second') return;
+  if (cchatIframeAlive()) return;   /* iframe 存活 → cchat 自身负责投递（保持收件箱抑制语义） */
+  var sentAt = +localStorage.getItem('oceanMailSentAt');
+  if (!sentAt) return;
+  var elapsed = Date.now() - sentAt;
+  if (stage === 'pending' && elapsed >= 20000) {
+    deliverShellReply(1);
+    if (elapsed >= 50000) {
+      /* 超 50s 一次性补发两封：错开 1.6s 顺序更新通知（不合并成一条） */
+      setTimeout(function () { deliverShellReply(2); }, 1600);
+    }
+  } else if (stage === 'first' && Date.now() - sentAt >= 50000) {
+    deliverShellReply(2);
+  }
+}
+function deliverShellReply(n) {
+  var t = REPLY_TEMPLATES[n];
+  var inbox = [];
+  try { inbox = JSON.parse(localStorage.getItem('cchat_mail_inbox')) || []; } catch (e) {}
+  var exists = inbox.some(function (m) { return m.id === t.id; });   /* 幂等：cchat 已投递则只推进阶段 */
+  if (!exists) {
+    var sentAt = +localStorage.getItem('oceanMailSentAt') || Date.now();
+    inbox.push({ id: t.id, from: t.from, subject: t.subject, body: t.body,
+                 ts: sentAt + (n === 1 ? 20000 : 50000), order: n, time: '', read: false });
+    localStorage.setItem('cchat_mail_inbox', JSON.stringify(inbox));
+    cchat.mailUnread = inbox.filter(function (m) { return !m.read; }).length;
+    var notified = [];
+    try { notified = JSON.parse(localStorage.getItem('cchat_mail_notified')) || []; } catch (e) {}
+    if (notified.indexOf(t.id) < 0) { notified.push(t.id); localStorage.setItem('cchat_mail_notified', JSON.stringify(notified)); }
+    showMailNotifyDynamic({ mailId: t.id, from: t.from, subject: t.subject, preview: t.body.replace(/\s+/g, ' ').slice(0, 28) });
+    updateTray();
+  }
+  localStorage.setItem('oceanMailReplyStage', n === 1 ? 'first' : 'second');
+}
+setInterval(checkMailQueue, 1000);
+checkMailQueue();
 /* 点通知左上角 × → 仅关闭弹窗（cchatMailNotified 已置位，不再重弹；邮箱仍可经导航图标进入） */
 document.getElementById('mail-popup-close').addEventListener('click', function (e) {
   e.stopPropagation();

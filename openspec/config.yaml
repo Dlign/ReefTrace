@@ -1,0 +1,31 @@
+schema: spec-driven
+
+# 项目全局上下文
+context: |
+  - 项目名称：ReefTrace 珊瑚礁解谜游戏（网页端）。
+  - 技术栈：纯前端 HTML/CSS/原生 JS（严禁引入 React/Vue/前端框架）；后端为 Node.js + Express + MySQL。
+  - 核心规则：绝对不允许擅自新增剧情或修改 copy.md 中的既定文案；接口请求必须处理 localhost 与公网环境的降级兜底。
+  - UI 风格：深海科研风、黑客极客风、复古系统风。
+
+# 针对不同工件的专属规则
+rules:
+  proposal:
+    - 提案必须精简，字数不超过 300 字。
+    - 必须明确写出“本次改动包含什么”以及“绝对不包含什么（Out of Scope）”。
+  tasks:
+    - 任务必须拆解成可以独立验证的小步骤。
+    - 每个任务必须能在 1 小时内由 AI 独立完成。
+  spec:
+    - 如果涉及接口，必须明确规定请求参数和 JSON 响应结构。
+    - 如果涉及状态机（如 CChat 三态、地图判定），必须列出所有的状态流转路径。
+
+# 执行操作时的指导建议
+operations:
+  apply:
+    guidance:
+      - 写代码前必须先检查 spec.md 和 copy.md。
+      - 每次只实现当前 tasks.md 里的一个任务，完成后立刻自测。
+  archive:
+    guidance:
+      - 归档前必须确认代码已经提交到 Git，并且功能通过测试。
+      - 归档总结必须简短，概述实现了什么功能。

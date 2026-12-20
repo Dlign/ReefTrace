@@ -867,7 +867,10 @@ window.addEventListener('message', function (e) {
   if (d.type === 'cchat-msg') receiveMessage({ from: d.from, text: d.text });
   if (d.type === 'cchat-pending' && d.list) d.list.forEach(function (m) { receiveMessage(m); });
   if (d.type === 'cchat-open-chat' && d.from) switchChat(fidByName(d.from));
-  if (d.type === 'cchat-open-mail') switchTab('mail');   /* 防呆联动：邮件通知点击 → 直接进邮箱收件箱（spec §4.5） */
+  if (d.type === 'cchat-open-mail') {   /* 防呆联动/回信弹窗点击 → 直接进邮箱收件箱；带 mailId 时定位高亮 */
+    switchTab('mail');
+    if (d.mailId) highlightMailItem(d.mailId);
+  }
 });
 
 /* 就绪握手：告知桌面壳（壳回推 cchat-open-chat） */
@@ -890,7 +893,7 @@ navMail.innerHTML =
   '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>' +
   '<span id="mail-badge" hidden></span>';
 navRailEl.appendChild(navMail);   /* 朋友圈图标下方（nav-moments 之后） */
-navMail.addEventListener('click', function () { switchTab('mail'); });
+navMail.addEventListener('click', function () { checkMailReplies(); armReplyTimers(); switchTab('mail'); });
 
 var mailView = document.createElement('div');
 mailView.id = 'mail-view';
@@ -921,6 +924,9 @@ mailStyle.textContent =
   '.mail-item .mi-from.unread{font-weight:bold;color:#111}' +
   '.mail-item .mi-time{margin-left:auto;font-size:11px;color:#9aa3ad}' +
   '.mail-item .mi-subject{font-size:12px;color:#6b7682;margin-top:4px}' +
+  /* 弹窗跳转定位高亮（2.4s 淡出） */
+  '.mail-item.mi-highlight{animation:mi-flash 2.4s ease-out 1}' +
+  '@keyframes mi-flash{0%,60%{background:#fdf3d7}100%{background:transparent}}' +
   '.mail-item .mi-subject.unread{font-weight:bold;color:#333}' +
   '.mail-item .mi-dot{width:8px;height:8px;background:#e34f4f;border-radius:50%;margin-right:8px;flex:0 0 auto}' +
   '.mail-detail-head{padding:16px 20px;border-bottom:1px solid #eef1f5}' +
@@ -939,10 +945,17 @@ mailStyle.textContent =
   '.mail-send-btn:hover{background:#3d8ccf}' +
   '#mail-toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#3b4450;color:#fff;font-size:12px;padding:8px 18px;border-radius:6px;z-index:9999;font-family:"Segoe UI","Microsoft YaHei",sans-serif}' +
   '#nav-mail{position:relative}' +
-  '#mail-badge{position:absolute;top:2px;right:2px;min-width:15px;height:15px;line-height:15px;text-align:center;background:#e34f4f;color:#fff;font-size:9px;border-radius:8px;padding:0 3px}';
+  '#mail-badge{position:absolute;top:2px;right:2px;min-width:15px;height:15px;line-height:15px;text-align:center;background:#e34f4f;color:#fff;font-size:9px;border-radius:8px;padding:0 3px}' +
+  /* 自动填充建议条（样式沿用浏览器记忆自动补全：白色小窗 + 阴影） */
+  '.mail-suggest{display:flex;align-items:center;gap:8px;margin-top:5px;padding:6px 10px;background:#fff;border:1px solid #e2e6ec;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.14);cursor:pointer;font-size:12px;color:#3b4450;font-family:inherit}' +
+  '.mail-suggest:hover{background:#f4f7fb}' +
+  '.mail-suggest .ms-tag{color:#8b95a1;flex:none}' +
+  '.mail-suggest .ms-text{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
 document.head.appendChild(mailStyle);
 
-/* 预置邮件（copy.md §9 原文，2026-12-13 用户更新文案：生活感文案，不含解谜线索） */
+/* 预置邮件（copy.md §9 原文，2026-12-13 用户更新文案：生活感文案，不含解谜线索）
+ * 排序与时间显示（2026-12-19 修订）：邮件带毫秒时间戳 ts，收件箱按 ts 倒序；
+ * 显示规则——今天 HH:mm / 昨天 HH:mm / N天前 / 日期。预置邮件 ts 每次启动按"今天"重算。 */
 var MAIL_PRESETS = [
   { id: 'mail-wabbit', from: 'wabbit', subject: '【wabbit】新作品《回声》已发布',
     body: '你关注的作者 wabbit 发布了新作品：《回声》。\n“我租的单身公寓只有十平米，这种空间是绝对不可能产生物理回音的。但我最近每晚说话，都能听到延迟两秒的回音。昨天我实在忍不住...”欢迎前往主页阅读。\n如不想再收到此类通知，可在设置中关闭订阅。',
@@ -951,6 +964,36 @@ var MAIL_PRESETS = [
     body: '你愿望单中的《黎明之前》当前价格已降至历史最低（-62%）。\n优惠持续 48 小时，错过再等一年。\n立即前往商店页面查看。',
     time: '3天前', read: false }
 ];
+
+/* 相对时间标签 → 毫秒时间戳（存档迁移用：旧存档只有 time 字符串） */
+function parseMailTs(s) {
+  if (!s) return Date.now();
+  var m, now = new Date();
+  if ((m = s.match(/^昨天\s*(\d{1,2}):(\d{2})$/)))
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, +m[1], +m[2]).getTime();
+  if ((m = s.match(/^(\d+)天前$/))) return now.getTime() - (+m[1]) * 864e5;
+  if ((m = s.match(/^(\d{1,2}):(\d{2})$/)))
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate(), +m[1], +m[2]).getTime();
+  return Date.now();
+}
+/* 毫秒时间戳 → 显示标签：今天 HH:mm / 昨天 HH:mm / N天前 / M月D日 */
+function fmtMailTs(ts) {
+  var d = new Date(ts), now = new Date();
+  function p(n) { return n < 10 ? '0' + n : '' + n; }
+  var hm = p(d.getHours()) + ':' + p(d.getMinutes());
+  var diffDays = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) -
+                             new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (diffDays <= 0) return hm;
+  if (diffDays === 1) return '昨天 ' + hm;
+  if (diffDays <= 7) return diffDays + '天前';
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
+/* 预置邮件 ts 相对"今天"重算（与 time 标签语义一致） */
+function presetTs(id) {
+  if (id === 'mail-wabbit') return parseMailTs('昨天 21:14');
+  if (id === 'mail-pixel') return Date.now() - 3 * 864e5;
+  return Date.now();
+}
 
 /* 存档：cchat_mail_inbox（UI 状态键）。预置邮件内容以 copy.md 为唯一事实源——每次启动刷新预置邮件正文（2026-12-13 文案更新迁移），
  * 仅保留玩家的已读态；玩家不可编辑预置邮件，故不存在玩家内容丢失问题。 */
@@ -967,6 +1010,8 @@ MAIL_PRESETS.forEach(function (p) {
     mailStore[idx].read = wasRead;
   }
 });
+/* 回信/旧存档补 ts（无 ts 的条目按旧 time 字符串换算；回信按到达时刻计） */
+mailStore.forEach(function (m) { if (!m.ts) m.ts = (m.id === 'mail-wabbit' || m.id === 'mail-pixel') ? presetTs(m.id) : parseMailTs(m.time); });
 function persistMail() { localStorage.setItem('cchat_mail_inbox', JSON.stringify(mailStore)); }
 persistMail();
 
@@ -991,10 +1036,44 @@ function updateMailBadge() {
   mailBadge.textContent = n;
 }
 
+/* 桌面壳联动（2026-12-19）：邮件未读数与动态回信到达通知 postMessage 上报。
+ * index.html 以 MAIL_UNREAD 维护托盘角标（聊天未读 + 邮件未读合计），
+ * 以 MAIL_INCOMING 触发右下角弹窗（inInbox=true 且 CChat 可见时壳端自行抑制弹窗）。 */
+function syncMailUnread() {
+  try { window.parent.postMessage({ type: 'MAIL_UNREAD', count: unreadCount() }, '*'); } catch (e) {}
+}
+function notifyDesktopMail(m, inInbox) {
+  try {
+    window.parent.postMessage({
+      type: 'MAIL_INCOMING',
+      mailId: m.id,
+      from: m.from,
+      subject: m.subject || '（无主题）',
+      preview: (m.body || '').replace(/\s+/g, ' ').slice(0, 28),
+      inInbox: !!inInbox
+    }, '*');
+  } catch (e) {}
+}
+/* 收件箱内定位并高亮指定邮件（弹窗点击跳转后视觉锚点，2.4s 后自动淡出） */
+function highlightMailItem(id) {
+  setTimeout(function () {
+    var el = mailContentEl.querySelector('[data-mail-id="' + id + '"]');
+    if (!el) return;
+    el.classList.remove('mi-highlight');
+    void el.offsetWidth;   /* 重启动画 */
+    el.classList.add('mi-highlight');
+    setTimeout(function () { el.classList.remove('mi-highlight'); }, 2600);
+  }, 80);
+}
+
 function setMailFolder(mode) {
   mfInbox.classList.toggle('active', mode === 'inbox' || mode === 'read');
   mfCompose.classList.toggle('active', mode === 'compose');
 }
+
+/* 自动填充建议文案（2026-12-19 用户定稿，仅收件人为 oceansee@amail.com 时出现） */
+var MAIL_SUG_SUBJECT = 'DR-107 档案坐标数据缺失反馈';
+var MAIL_SUG_BODY = '你好，我在数据后台查看档案 DR-107 时，坐标字段显示 NULL，点击复制提示联系站点维护人员。请问还能恢复部分经纬度数据吗？';
 
 /* 邮箱视图渲染：inbox 列表 / read 详情 / compose 写邮件（数据驱动，spec §9） */
 function renderMail() {
@@ -1006,9 +1085,11 @@ function renderMail() {
     head.className = 'mail-list-head';
     head.textContent = '收件箱';
     mailContentEl.appendChild(head);
-    mailStore.forEach(function (m) {
+    /* 时间戳倒序；同 ts 平局按 order 倒序（2026-12-20：保证第 2 封恒在第 1 封上方） */
+    mailStore.slice().sort(function (a, b) { return (b.ts - a.ts) || ((b.order || 0) - (a.order || 0)); }).forEach(function (m) {
       var item = document.createElement('div');
       item.className = 'mail-item';
+      item.setAttribute('data-mail-id', m.id);   /* 供弹窗跳转后定位高亮 */
       var l1 = document.createElement('div');
       l1.className = 'mi-line1';
       if (!m.read) { var dot = document.createElement('span'); dot.className = 'mi-dot'; l1.appendChild(dot); }
@@ -1017,7 +1098,7 @@ function renderMail() {
       from.textContent = m.from;
       var time = document.createElement('span');
       time.className = 'mi-time';
-      time.textContent = m.time;
+      time.textContent = fmtMailTs(m.ts);
       l1.appendChild(from); l1.appendChild(time);
       var sub = document.createElement('div');
       sub.className = 'mi-subject' + (m.read ? '' : ' unread');
@@ -1035,22 +1116,46 @@ function renderMail() {
     wrap.innerHTML = '<button class="mail-back" id="mail-back">‹ 返回收件箱</button>' +
       '<div class="md-subject"></div><div class="md-meta"></div>';
     wrap.querySelector('.md-subject').textContent = m.subject;
-    wrap.querySelector('.md-meta').textContent = m.from + ' · ' + m.time;
+    wrap.querySelector('.md-meta').textContent = m.from + ' · ' + fmtMailTs(m.ts);
     var body = document.createElement('div');
     body.className = 'mail-detail-body';
     body.textContent = m.body;
     mailContentEl.appendChild(wrap); mailContentEl.appendChild(body);
     document.getElementById('mail-back').addEventListener('click', function () { mailMode = 'inbox'; renderMail(); });
   } else {
-    /* 写邮件：发送为演出（toast 反馈 + 清空表单）；回信剧情归 §10-5（文案待确认#20） */
+    /* 写邮件：发送为演出（toast 反馈 + 清空表单）；回信剧情归 §10-5。
+       自动填充引导（2026-12-19）：仅当收件人为 oceansee@amail.com（忽略大小写/空格）时，
+       在空的主题/正文输入框下方显示建议条，点击填入；可忽略手动撰写。 */
     var form = document.createElement('div');
     form.className = 'mail-compose';
     form.innerHTML =
-      '<label>收件人</label><input id="mail-to" placeholder="收件人邮箱地址" spellcheck="false">' +
-      '<label>主题</label><input id="mail-subject" placeholder="邮件主题" spellcheck="false">' +
+      '<label>收件人</label><input id="mail-to" placeholder="收件人邮箱地址" spellcheck="false" autocomplete="off">' +
+      '<label>主题</label><input id="mail-subject" placeholder="邮件主题" spellcheck="false" autocomplete="off">' +
+      '<div class="mail-suggest" id="mail-sug-sub" hidden><span class="ms-tag">自动填充建议</span><span class="ms-text">' + MAIL_SUG_SUBJECT + '</span></div>' +
       '<label>正文</label><textarea id="mail-body" placeholder="正文内容…" spellcheck="false"></textarea>' +
+      '<div class="mail-suggest" id="mail-sug-body" hidden><span class="ms-tag">自动填充建议</span><span class="ms-text">' + MAIL_SUG_BODY + '</span></div>' +
       '<div class="mail-send-row"><button class="mail-send-btn" id="mail-send">发送</button></div>';
     mailContentEl.appendChild(form);
+    var toEl = document.getElementById('mail-to');
+    var subEl = document.getElementById('mail-subject');
+    var bodyEl = document.getElementById('mail-body');
+    var sugSub = document.getElementById('mail-sug-sub');
+    var sugBody = document.getElementById('mail-sug-body');
+    function hitOceansee() { return toEl.value.trim().toLowerCase() === 'oceansee@amail.com'; }
+    /* 前置门控（2026-12-20）：自动填充仅当 500 报错已触发（adminCoordErrorTriggered='true'）
+     * 且尚未成功发送过（oceanMailSent !== 'true'）时出现；二次发送不再出现 */
+    function mailGateOpen() { return localStorage.getItem('adminCoordErrorTriggered') === 'true'; }
+    function refreshSuggest() {
+      var on = hitOceansee() && mailGateOpen() && localStorage.getItem('oceanMailSent') !== 'true';
+      sugSub.hidden = !(on && !subEl.value.trim());    /* 填对收件人 且 该输入框为空 才出现 */
+      sugBody.hidden = !(on && !bodyEl.value.trim());
+    }
+    sugSub.addEventListener('click', function () { subEl.value = MAIL_SUG_SUBJECT; sugSub.hidden = true; subEl.focus(); });
+    sugBody.addEventListener('click', function () { bodyEl.value = MAIL_SUG_BODY; sugBody.hidden = true; bodyEl.focus(); });
+    toEl.addEventListener('input', refreshSuggest);
+    subEl.addEventListener('input', refreshSuggest);
+    bodyEl.addEventListener('input', refreshSuggest);
+    refreshSuggest();
     document.getElementById('mail-send').addEventListener('click', sendMail);
   }
 }
@@ -1061,55 +1166,113 @@ function openMail(id) {
   mailStore.forEach(function (m) { if (m.id === id) m.read = true; });
   persistMail();
   renderMail();
+  syncMailUnread();   /* 已读数变化 → 同步桌面壳托盘角标 */
 }
 
-function mailToast(text) {
+function mailToast(text, ms) {
+  var old = document.getElementById('mail-toast');
+  if (old) old.remove();   /* 复用同一顶部深色胶囊，防叠影 */
   var t = document.createElement('div');
   t.id = 'mail-toast';
   t.textContent = text;
   document.body.appendChild(t);
-  setTimeout(function () { t.remove(); }, 1800);
+  setTimeout(function () { t.remove(); }, ms || 1800);
 }
 
+var mailSendLock = false;   /* 防抖：2 秒内防重复提交，避免重复 toast / 重复回信队列 */
 function sendMail() {
+  if (mailSendLock) return;
   var to = document.getElementById('mail-to').value.trim();
+  var body = document.getElementById('mail-body').value.trim();
   if (!to) { mailToast('请填写收件人邮箱地址'); return; }
-  /* 开发者回信联动（copy.md §9 定稿 / spec §4.5·§6）：首次向 oceansee@amail.com 发信 → 写 oceanMailSent → 两封回信间隔 3 秒到达（仅触发一次） */
-  if (!PC_ENV && to.toLowerCase() === 'oceansee@amail.com' && localStorage.getItem('oceanMailSent') !== 'true') {
+  if (!body) { mailToast('请填写邮件内容'); return; }   /* 正文为空：不显示发送成功、不启动回信队列 */
+  mailSendLock = true;
+  setTimeout(function () { mailSendLock = false; }, 2000);
+  /* 开发者求助流程（copy.md §9 定稿 / spec §4.5·§6，2026-12-20 门控收紧）：
+     仅当 adminCoordErrorTriggered='true'（rfmap_admin DR-107 详情【复制坐标】500 报错已触发）
+     且 oceanMailSent !== 'true'（仅一次求助）时，向 oceansee@amail.com 发信才进入回信队列；
+     未触发门控或二次发送 → toast"发送失败"，不写键、不启动队列；
+     收件人错误 → 退信提示（与门控无关）；正文为空 → 提示填写内容，不写键不进队列 */
+  var hit = to.toLowerCase() === 'oceansee@amail.com';
+  var gateOpen = localStorage.getItem('adminCoordErrorTriggered') === 'true';
+  var firstHelp = hit && gateOpen && !PC_ENV && localStorage.getItem('oceanMailSent') !== 'true';
+  if (firstHelp) {
+    /* 持久化回信队列（2026-12-19：不再依赖内存 setTimeout——刷新/关闭后回信依然到达）
+       oceanMailSentAt = 发送时刻；oceanMailReplyStage = pending(待第1封) → first(待第2封) → second(完成) */
     localStorage.setItem('oceanMailSent', 'true');
-    scheduleReplies();
+    localStorage.setItem('oceanMailSentAt', String(Date.now()));
+    localStorage.setItem('oceanMailReplyStage', 'pending');
+    armReplyTimers();
+    mailToast('邮件发送成功，等待回复…', 7000);
+  } else if (!hit) {
+    mailToast('系统退信：收件人地址不存在');
+  } else {
+    mailToast('发送失败');   /* 未触发 500 报错（求助线索未解锁）或已成功发送过（仅一次求助） */
   }
-  mailToast('邮件已发送');
   mailMode = 'inbox';
   renderMail();
 }
 
-/* 两封回信（copy.md §9 原文逐字）：第一封 3 秒后、第二封再隔 3 秒；到达即 toast + 角标刷新 */
-function scheduleReplies() {
-  function fmtNow() { var d = new Date(); function p(n) { return n < 10 ? '0' + n : '' + n; } return p(d.getHours()) + ':' + p(d.getMinutes()); }
-  var replies = [
-    { id: 'mail-reply-1', from: 'oceansee@amail.com', subject: '（无主题）',
-      body: '？这几年前的破站居然还能打开？？而且你咋找到我邮箱的？把那破站底朝天抄了？当年被爬虫搞烦了，我好像把库都删了吧，不应该啊，服务器都没再续费，还没到期吗。。。行吧，我去老硬盘里找找看有没有留底。',
-      time: '', read: false },
-    { id: 'mail-reply-2', from: 'oceansee@amail.com', subject: '（无主题）',
-      body: '翻到了，老电脑里就剩个残缺的 txt ，只有纬度N12°47′，你去地图上慢慢扫吧，，祝你好运。',
-      time: '', read: false }
-  ];
-  replies.forEach(function (r, i) {
-    setTimeout(function () {
-      r.time = fmtNow();
-      mailStore.push(r);
-      persistMail();
-      updateMailBadge();
-      if (mailMode === 'inbox') renderMail();
-      mailToast('收到一封新邮件：' + r.from);
-    }, 3000 * (i + 1));
-  });
+/* 两封回信（copy.md §9 原文逐字）。延迟队列改为 localStorage 时间戳驱动：
+ * 第 1 封 = 发送后 20s、第 2 封 = 再隔 30s；页面加载 / 点击邮箱图标时 checkMailReplies()
+ * 按阶段补发（超 50s 一次性补发两封），窗口开着时由 armReplyTimers 精确排程。
+ * 7 秒"邮件发送成功，等待回复…"toast 仅作发送即时反馈，与回信逻辑解耦。 */
+function buildReply(n) {
+  return n === 1
+    ? { id: 'mail-reply-1', from: 'oceansee@amail.com', subject: '（无主题）',
+        body: '？这几年前的破站居然还能打开？？而且你咋找到我邮箱的？把那破站底朝天抄了？当年被爬虫搞烦了，我好像把库都删了吧，不应该啊，服务器都没再续费，还没到期吗。。。行吧，我去老硬盘里找找看有没有留底。',
+        time: '', read: false }
+    : { id: 'mail-reply-2', from: 'oceansee@amail.com', subject: '（无主题）',
+        body: '翻到了，老电脑里就剩个残缺的 txt ，只有纬度N12°47′，你去地图上慢慢扫吧，，祝你好运。',
+        time: '', read: false };
+}
+function deliverReply(n) {
+  var r = buildReply(n);
+  var exists = mailStore.some(function (m) { return m.id === r.id; });   /* 幂等：已存在不重发 */
+  if (!exists) {
+    /* 2026-12-20 修复批量补发顺序：到达时间戳固定 = 发送时刻 + 延迟（第1封+20s/第2封+50s），
+     * 不用当前时刻（两封同秒补发时 ts 相等导致排序错乱）；order 字段供同 ts 平局裁决 */
+    var sentAt = +localStorage.getItem('oceanMailSentAt') || Date.now();
+    r.ts = sentAt + (n === 1 ? 20000 : 50000);
+    r.order = n;
+    r.time = fmtMailTs(r.ts);
+    mailStore.push(r);
+    persistMail();
+  }
+  localStorage.setItem('oceanMailReplyStage', n === 1 ? 'first' : 'second');
+  updateMailBadge();
+  var inInbox = mailMode === 'inbox' && !mailView.hidden;   /* 正在看收件箱 → 壳端抑制弹窗，仅刷列表 */
+  if (inInbox) renderMail();
+  syncMailUnread();
+  notifyDesktopMail(r, inInbox);   /* 动态回信必上报（含补发）；预置邮件不走此函数，绝不弹窗 */
+  if (!exists) mailToast('收到一封新邮件：' + r.from);
+}
+function checkMailReplies() {
+  var stage = localStorage.getItem('oceanMailReplyStage');
+  if (!stage || stage === 'second') return;
+  var sentAt = +localStorage.getItem('oceanMailSentAt');
+  if (!sentAt) return;
+  var elapsed = Date.now() - sentAt;
+  if (stage === 'pending' && elapsed >= 20000) { deliverReply(1); stage = 'first'; }
+  if (stage === 'first' && Date.now() - sentAt >= 50000) { deliverReply(2); }   /* 超 50s 一次性补发两封 */
+  armReplyTimers();
+}
+function armReplyTimers() {
+  var stage = localStorage.getItem('oceanMailReplyStage');
+  if (!stage || stage === 'second') return;
+  var sentAt = +localStorage.getItem('oceanMailSentAt');
+  if (!sentAt) return;
+  var elapsed = Date.now() - sentAt;
+  if (stage === 'pending' && elapsed < 20000) setTimeout(checkMailReplies, 20000 - elapsed + 50);
+  if (elapsed < 50000) setTimeout(checkMailReplies, 50000 - elapsed + 50);
 }
 
 mfInbox.addEventListener('click', function () { mailMode = 'inbox'; renderMail(); });
 mfCompose.addEventListener('click', function () { mailMode = 'compose'; renderMail(); });
 updateMailBadge();
+checkMailReplies();   /* 页面加载即补发检查：刷新/关闭期间到点的回信立即入箱（一次性补发） */
+armReplyTimers();
+syncMailUnread();     /* 初始化邮件未读数 → 桌面壳托盘角标（聊天未读 + 邮件未读合计） */
 
 /* ---------- 朋友电脑模式（?env=friend 或 ?pc=1）：Iruri 的电脑未登录社交软件 → 全屏遮罩 + 白色登录卡片（纯演出，登录按钮无实际逻辑） ----------
  * 环境隔离（2026-12-04 用户需求）：彻底隐藏主角聊天主界面（.nav-rail/#sidebar/.main），防止半透明遮罩透出任何主角数据；
