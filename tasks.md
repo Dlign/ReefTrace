@@ -114,3 +114,21 @@
 - [x] 实现 500 报错与延迟邮件通知的防呆联动（spec §4.5：DR-107 详情【复制坐标】→ 500 报错框原文 → 关闭弹窗后延迟 7 秒 → 桌面右下角弹 CChat 邮件通知（PixelStore 史低）→ 点击跳转邮箱收件箱；ADMIN_COORD_ERROR 经 browser.html 白名单中继；键 adminCoordErrorTriggered / cchatMailNotified 双重防重复；2026-12-13 实现并跨 iframe 自测通过）
 - [x] 打通"发邮件-收回信-获取残缺坐标"的剧情闭环（spec §3.4/§4.5：玩家向 oceansee@amail.com 发邮件（oceanMailSent）→ 两封回信间隔 3 秒进收件箱（copy.md §9 定稿原文，仅首次触发防重复）→ 第二封给出纬度 N12°47′ 残缺坐标线索 → weiweimap 搜索带；2026-12-13 实现并浏览器自测 6/6 PASS）
 - 验收：spec §1.1 / §3.4 / §4.4 / §4.5 全条目 + §6 新增三键写入时机；文案以 copy.md §9 定稿为准
+
+## 11. 搜索流程 v3（2026-12-20 用户需求新增：线索.txt 第 6 条 + 假搜索引擎与百科词条；文案源=搜索流程设计.md/copy.md §14）
+
+- [x] 线索.txt 补第 6 条「海把一圈礁石留在原处……这是种什么地形？」（notepad INITIAL_NOTE + copy.md §1 + spec 同步；桌面截图资产以真实记事本页面重截为 6 条完整版 1077x900，photoview 窗口口径同步 1077x976）
+- [x] 新增通用搜索结果页 web/search_results.html（老式百度风格 SERP，数据驱动 GROUPS 按关键词组渲染多条结果：combo/bleach/warm/glow/coast/atoll/coral 七组，关键项可点进百科/论坛、干扰项并列呈现，顶部可再次搜索）
+- [x] 新建/修订 12 张百科词条页（珊瑚白化/暖水海域/发光藻/环礁 关键 4 + 珊瑚/珊瑚虫/珊瑚礁 备援 3〔正文必含"珊瑚环礁"四字〕+ 白化病/植物白化/暖流/海岸线 干扰 4 + 潟湖/生物发光 相关 2；逐字取自搜索流程设计.md §二~§六，同款老式百科风格 + 相关词条互链）
+- [x] browser.html 路由改造（SEARCH_GROUPS 关键词组子串匹配 + 优先级：combo>bleach>warm>glow>coast>atoll>coral；干扰词无人机/信号/不开机/失联 → result_generic；rfmap/南海纬度精确词保留；新百科页 PAGE_ADDR 仿真地址回显）
+- [x] 论坛帖命中层：SERP combo 组摘要含"珊瑚环礁/白化记录/南海/发光的藻"（copy.md §14），cat_thread.html 正文 copy.md §2 不改
+- 验收：搜索流程设计.md §十 关键约束逐条核对（百科卡片≥9 张、珊瑚礁正文含"珊瑚环礁"、模糊匹配表全覆盖、干扰项不出"找不到"）；浏览器实测七组搜索词 + 干扰词 + 论坛跳转链路
+
+### 11.1 补充卷扩展（2026-12-21：搜索结果池_补充卷.md 意图 9-16 + 架空化对照表全局应用）
+
+- [x] SERP 卡片升级七类（baike/news/tieba/zhihu/video/ad/cloud，词云不直接给答案词、可点击跳对应意图）+ 新增 8 组卡片数据（equator/noct/southmere/atollform/crisis/island/haiguo/comms）
+- [x] 新建 11 个词条页（赤道/低纬度/夜光藻/蓝眼泪/南溟诸岛/西溟群岛/永屿环礁/环礁的形成/达尔文沉降理论/珊瑚白化危机/海火）
+- [x] browser.html 路由扩展（SEARCH_GROUPS 15 组优先级链 + 11 新页 PAGE_ADDR 回显；GENERIC_PAT 干扰兜底不变）
+- [x] 架空化修订搜索页面层（搜索引擎名"百科"；南溟海/南溟诸岛/西溟群岛/永屿环礁/平洲岛/马屿/大堡环礁等；媒体架空名；2024 时间背景；地图/rfmap/论坛帖正文/主线冻结不动）
+- [x] 主线七组卡片流丰富化（2026-12-21：combo/bleach/warm/glow/coast/atoll/coral 由列表升级 cards——原置顶转 baike 卡逐字保留 + 氛围卡（news/tieba/zhihu/video/ad，文案与补充卷同源复用）+ 可点击词云（coast 例外：中性内容、无词云）；词云不含答案词；baike 渲染分支 tags 条件输出）
+- 验收：补充卷 8 组触发词 + 词云跳转 + 架空化残留 grep 为零 + 主线七组回归

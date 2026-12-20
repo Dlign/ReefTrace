@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>CAT论坛 - 猫与海的聚集地</title>
+<style>
+  body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#eef0f3; color:#333; font-size:13px; }
+  a { color:#1a4fa0; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  /* 老式 BBS 页头 */
+  .hdr { background:#2b4a75; color:#fff; padding:14px 20px; }
+  .hdr .logo { font-size:22px; font-weight:bold; letter-spacing:2px; }
+  .hdr .slogan { font-size:12px; color:#c6d3e6; margin-top:4px; }
+  .nav { background:#3a5a8c; padding:6px 20px; font-size:12px; color:#c6d3e6; }
+  .nav span { margin-right:14px; cursor:pointer; }
+  .nav span:hover { color:#fff; }
+  .wrap { max-width:760px; margin:16px auto; padding:0 12px; }
+  .panel { background:#fff; border:1px solid #d5dae2; border-radius:4px; margin-bottom:14px; }
+  .panel-hd { padding:9px 14px; background:#f4f6f9; border-bottom:1px solid #e2e6ec; font-size:13px; font-weight:bold; color:#2b4a75; }
+  /* 板块表 */
+  table.sect { width:100%; border-collapse:collapse; font-size:13px; }
+  table.sect td { padding:9px 14px; border-bottom:1px solid #eef0f4; }
+  table.sect td.name b { font-size:13px; }
+  table.sect td.name small { color:#98a1ad; margin-left:8px; font-weight:normal; }
+  table.sect td.stat { width:220px; color:#98a1ad; font-size:12px; text-align:right; }
+  /* 帖子列表 */
+  .thread-row { display:flex; align-items:center; padding:10px 14px; border-bottom:1px solid #eef0f4; }
+  .thread-row:last-child { border-bottom:none; }
+  .tag { flex:0 0 auto; font-size:11px; color:#5a7ca8; border:1px solid #c3d3e8; border-radius:3px; padding:1px 6px; margin-right:10px; background:#f0f5fb; }
+  .t-title { flex:1; min-width:0; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .t-title a { font-size:13px; }
+  .t-meta { flex:0 0 auto; color:#98a1ad; font-size:12px; margin-left:14px; white-space:nowrap; }
+  /* 发帖表单 */
+  #composer { padding:14px; }
+  #composer input, #composer textarea { width:100%; box-sizing:border-box; border:1px solid #c9cfda; border-radius:4px; padding:7px 10px; font-size:13px; font-family:inherit; outline:none; margin-bottom:10px; }
+  #composer input:focus, #composer textarea:focus { border-color:#4a7ec0; }
+  #composer textarea { min-height:90px; resize:vertical; }
+  #composer .btns { text-align:right; }
+  #composer button { padding:6px 20px; font-size:13px; border:1px solid #2b4a75; background:#2b4a75; color:#fff; border-radius:4px; cursor:pointer; }
+  #composer button:hover { background:#3a5a8c; }
+  #post-toggle { margin:10px 14px; }
+  #post-toggle button { padding:5px 14px; font-size:12px; border:1px solid #c9cfda; background:#f6f7f9; border-radius:4px; cursor:pointer; color:#444; }
+  #post-toggle button:hover { background:#e9edf2; }
+  /* 新帖预览（发帖后的楼层展示） */
+  #newpost-view { padding:14px; display:none; }
+  .np-title { font-size:15px; font-weight:bold; margin-bottom:8px; color:#2b4a75; }
+  .np-floor { border-top:1px dashed #e2e6ec; padding:8px 0; font-size:13px; line-height:1.7; }
+  .np-floor .who { font-weight:bold; color:#2b4a75; margin-right:8px; }
+  .np-floor .when { color:#98a1ad; font-size:11px; margin-left:8px; }
+  .np-floor.mine .who { color:#c2571f; }
+  .foot { text-align:center; color:#a5adb8; font-size:11px; padding:14px 0 20px; }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="logo">CAT论坛</div>
+    <div class="slogan">猫与海的聚集地</div>
+  </div>
+  <div class="nav"><span>首页</span><span>板块</span><span>搜索</span><span>帮助</span></div>
+
+  <div class="wrap">
+    <div class="panel">
+      <div class="panel-hd">板块列表</div>
+      <table class="sect">
+        <tr><td class="name"><b>闲聊灌水</b><small>天南海北，想到啥聊啥</small></td><td class="stat">主题 12034 · 帖数 98271 ｜ 最后发表：道可道 · 3天前</td></tr>
+        <tr><td class="name"><b>海洋观察</b><small>海况、岛礁、出海记录</small></td><td class="stat">主题 892 · 帖数 7614 ｜ 最后发表：十月初 · 3周前</td></tr>
+        <tr><td class="name"><b>摄影交流</b><small>风光、水下、器材讨论</small></td><td class="stat">主题 2201 · 帖数 15330 ｜ 最后发表：sparkle4382 · 1小时前</td></tr>
+        <tr><td class="name"><b>站务公告</b><small>版规与通知</small></td><td class="stat">主题 45 · 帖数 310 ｜ 最后发表：版务组 · 2个月前</td></tr>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hd">海洋观察 · 帖子列表</div>
+      <div id="post-toggle"><button id="btn-new">发表新帖</button></div>
+      <div id="composer" hidden>
+        <input id="np-title" placeholder="帖子标题" spellcheck="false">
+        <textarea id="np-text" placeholder="正文内容" spellcheck="false"></textarea>
+        <div class="btns"><button id="np-submit">发布</button></div>
+      </div>
+      <div id="newpost-view"></div>
+      <div id="thread-list"></div>
+    </div>
+
+    <div class="foot">CAT论坛 · 猫与海的聚集地 · 本站长期招募版主</div>
+  </div>
+
+<script>
+/* ============ 数据层（文案逐字见 copy.md §12.5） ============ */
+var THREADS = [
+  { tag: '讨论', title: '有没有那种专门看岛和环礁的网站？', who: '追浪的猫', when: '5年前', replies: 13, link: 'cat_thread.html' },
+  { tag: '求助', title: '求推荐适合新手的浮潜装备', who: '贝壳一夏', when: '2个月前', replies: 4 },
+  { tag: '分享', title: '周末出海看海豚，风浪有点大但值得', who: '十月初', when: '3周前', replies: 7 },
+  { tag: '闲聊', title: '吐槽：海边的风能把人吹成照片', who: '道可道', when: '3天前', replies: 2 }
+];
+/* 玩家新帖的 NPC 接话（依次推送，无正确答案，不阻塞主线） */
+var NPC_REPLIES = [
+  { who: '十月初', when: '刚刚', text: '前排围观。' },
+  { who: '咸味奥利奥', when: '1分钟后', text: '蹲一个后续。' },
+  { who: '潜水员的氧气瓶', when: '2分钟后', text: '顶一下，别沉了。' }
+];
+function loadJSON(key, fb) { try { var v = JSON.parse(localStorage.getItem(key)); if (v) return v; } catch (e) {} return fb; }
+var myPosts = loadJSON('cat_forum_posts', []);   /* UI 状态键：玩家新帖 + NPC 接话存档 */
+
+var listEl = document.getElementById('thread-list');
+var newpostView = document.getElementById('newpost-view');
+var composer = document.getElementById('composer');
+var btnNew = document.getElementById('btn-new');
+
+function buildThreadRow(t, clickable) {
+  var row = document.createElement('div');
+  row.className = 'thread-row';
+  var tag = document.createElement('div');
+  tag.className = 'tag';
+  tag.textContent = '[' + t.tag + ']';
+  row.appendChild(tag);
+  var tt = document.createElement('div');
+  tt.className = 't-title';
+  if (clickable) {
+    var a = document.createElement('a');
+    a.href = t.link;
+    a.textContent = t.title;
+    tt.appendChild(a);
+  } else {
+    tt.textContent = t.title;
+  }
+  row.appendChild(tt);
+  var meta = document.createElement('div');
+  meta.className = 't-meta';
+  meta.textContent = t.who + ' · ' + t.when + ' · 回复' + t.replies;
+  row.appendChild(meta);
+  return row;
+}
+
+function renderList() {
+  listEl.innerHTML = '';
+  /* 玩家新帖置顶（新 → 旧），然后预设帖子；仅老帖为链接，其余纯展示 */
+  myPosts.forEach(function (p) { listEl.appendChild(buildThreadRow({ tag: '新帖', title: p.title, who: '我', when: '刚刚', replies: (p.npc || []).length + 1 }, false)); });
+  THREADS.forEach(function (t) { listEl.appendChild(buildThreadRow(t, !!t.link)); });
+}
+
+function buildFloor(who, when, text, mine) {
+  var fl = document.createElement('div');
+  fl.className = 'np-floor' + (mine ? ' mine' : '');
+  var w = document.createElement('span');
+  w.className = 'who';
+  w.textContent = who;
+  fl.appendChild(w);
+  var t = document.createElement('span');
+  t.textContent = text;
+  fl.appendChild(t);
+  var tm = document.createElement('span');
+  tm.className = 'when';
+  tm.textContent = when;
+  fl.appendChild(tm);
+  return fl;
+}
+
+/* 发帖交互：发布 → 新帖预览（玩家楼层 + NPC 接话依次推送，持久化） */
+document.getElementById('np-submit').addEventListener('click', function () {
+  var title = document.getElementById('np-title').value.trim();
+  var text = document.getElementById('np-text').value.trim();
+  if (!title || !text) return;
+  var post = { title: title, text: text, ts: Date.now(), npc: [], npcDone: false };
+  myPosts.unshift(post);
+  persist();
+  composer.hidden = true;
+  document.getElementById('np-title').value = '';
+  document.getElementById('np-text').value = '';
+  renderList();
+  showNewPost(post);
+  scheduleNpc(post);
+});
+function persist() { localStorage.setItem('cat_forum_posts', JSON.stringify(myPosts)); }
+function showNewPost(post) {
+  newpostView.style.display = 'block';
+  newpostView.innerHTML = '';
+  var t = document.createElement('div');
+  t.className = 'np-title';
+  t.textContent = '[新帖] ' + post.title;
+  newpostView.appendChild(t);
+  newpostView.appendChild(buildFloor('我', '刚刚', post.text, true));
+  (post.npc || []).forEach(function (r) { newpostView.appendChild(buildFloor(r.who, r.when, r.text, false)); });
+  newpostView.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function scheduleNpc(post) {
+  if (post.npcDone) return;
+  post.npcDone = true;
+  NPC_REPLIES.forEach(function (r, i) {
+    setTimeout(function () {
+      post.npc.push({ who: r.who, when: r.when, text: r.text });
+      persist();
+      /* 仅当当前预览的正是这条帖子时实时追加 */
+      if (newpostView.style.display === 'block' && newpostView.querySelector('.np-title').textContent === '[新帖] ' + post.title) {
+        newpostView.appendChild(buildFloor(r.who, r.when, r.text, false));
+      }
+      renderList();
+    }, (i + 1) * 1500);
+  });
+}
+btnNew.addEventListener('click', function () { composer.hidden = !composer.hidden; });
+
+/* 启动：渲染列表；存档中有未展示完接话的新帖只补渲染，不再重复触发 NPC */
+renderList();
+var lastPost = myPosts[0];
+if (lastPost && lastPost.npc && lastPost.npc.length) showNewPost(lastPost);
+</script>
+</body>
+</html>

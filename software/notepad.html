@@ -142,9 +142,9 @@
  * 多标签页编辑器（2026-12-01 用户需求）：
  *   标签页仅存内存（含未保存的"无标题"），文件内容持久化 localStorage.notepad_files
  *   保存新文件 → 写入 localStorage.desktop_files → 桌面壳渲染 txt 图标（notepad-saved-desktop 消息）
- *   桌面 txt 上限 3 个（含固定"海岛.txt"）；朋友电脑模式(?file=passwordbook)不联动主角桌面
+ *   桌面 txt 上限 3 个（含固定"线索.txt"）；朋友电脑模式(?file=passwordbook)不联动主角桌面
  * 文件来源（spec §9 数据驱动）：
- *   默认（主角桌面打开）→ 海岛.txt（copy.md §1 初始笔记本全文）
+ *   默认（主角桌面打开）→ 线索.txt（copy.md §1 线索全文，2026-12-20 由《海岛.txt》更名换内容）
  *   ?file=passwordbook（朋友电脑打开）→ 密码本.txt（copy.md §5 扩充弱密码字典）
  * 允许玩家修改/清空/新建文件（spec §9 防软锁说明）；密码本首行 123456 为剧情关键。
  * ========================================================= */
@@ -159,13 +159,36 @@ var tabbarEl = document.getElementById('tabbar');
 
 /* ---------- 文案源（原样引用，不改写） ---------- */
 
-/* copy.md §1 初始笔记本全文（2026-11-30 用户确认：只保留 5 条，无结尾行） */
+/* copy.md §1 线索.txt 全文（2026-12-20 用户定稿：原《海岛.txt》更名《线索.txt》并换为线索全文） */
 var INITIAL_NOTE =
-  '1. 环礁，礁盘围一圈，中间抱着一汪潟湖，围一圈，不是实心的。\n' +
-  '2. 星象跟家里对不上。织女星的高度角差了不少，量过一次，这里纬度应该很低，是往南、低纬度的海。\n' +
-  '3. 水是暖的，温水一样，摸着得有26℃往上。\n' +
-  '4. 夜里会发光，退潮之后岸边一层微光，一片一片的，八成是发光藻。\n' +
-  '5. 礁盘大面发白，珊瑚成片死掉留下的白，白化？看着不是一天两天了。';
+  '1. "那边信号估计不咋地，失联了别太想我。"\n' +
+  '他或许早就知道自己要去哪，而且是他下定决心的。\n' +
+  '但为什么手机都不开机？\n' +
+  '\n' +
+  '2. "白化比之前严重，轮廓好像也缩了一点。"\n' +
+  '"白化"指什么？白化病？植物白化？还是别的？\n' +
+  '他说的是地质学相关的，会"白化"又会"轮廓缩一点"的东西……\n' +
+  '得查一下"白化"到底有哪些意思，再自己判断哪条对得上。\n' +
+  '\n' +
+  '3. "白色在蓝色环绕中喧嚣。"\n' +
+  '"白色"会不会和"白化"有关？\n' +
+  '那"蓝色"是什么？海？水？\n' +
+  '"海把一圈礁石留在原处，中间抱着一汪暖洋"——\n' +
+  '可他从来没说过他去了海边。\n' +
+  '那这条朋友圈写的就是海。\n' +
+  '海水里的、白色的、会"喧嚣"的东西，会是什么？\n' +
+  '\n' +
+  '4. "光落下去的时候，白色在蓝色环绕中喧嚣、闪烁。"\n' +
+  '入夜吗？\n' +
+  '"闪烁"——是什么东西在海里会发光？\n' +
+  '\n' +
+  '5. "中间抱着一汪暖洋。"\n' +
+  '水是"暖"的？\n' +
+  '哪里的海水是暖的？\n' +
+  '\n' +
+  '6. "海把一圈礁石留在原处，中间抱着一汪暖洋。"\n' +
+  '礁石围成一圈，把海抱在中间...？\n' +
+  '这是种什么地形？';
 
 /* copy.md §5 朋友电脑·密码本：50 条常见弱密码；首行 123456（剧情关键）、次行 12345678 */
 var PASSWORD_BOOK = [
@@ -184,7 +207,7 @@ var PASSWORD_BOOK = [
 
 /* ---------- 存储层 ---------- */
 var STORE_KEY = 'notepad_files';   /* UI 状态键：不属于 spec §4 主线冻结键 */
-var FILE_NOTE = '海岛.txt';
+var FILE_NOTE = '线索.txt';
 var FILE_PWD  = '密码本.txt';
 
 function loadStore() {
@@ -196,11 +219,15 @@ function loadStore() {
 }
 /* 两份初始文件缺失时补默认内容（玩家删空保存后视为"存在且为空"，不回填） */
 function ensureDefaults(store) {
-  /* 旧档迁移：主角笔记.txt → 海岛.txt（2026-11-30 文件名变更，保留玩家编辑内容） */
+  /* 旧档迁移：主角笔记.txt → 海岛.txt（2026-11-30）→ 线索.txt（2026-12-20 更名并换为线索全文，内容以新线索为准） */
   if ('主角笔记.txt' in store.files) {
-    store.files['海岛.txt'] = store.files['主角笔记.txt'];
     delete store.files['主角笔记.txt'];
-    if (store.current === '主角笔记.txt') store.current = '海岛.txt';
+    if (store.current === '主角笔记.txt') store.current = FILE_NOTE;
+  }
+  if ('海岛.txt' in store.files) {
+    store.files[FILE_NOTE] = INITIAL_NOTE;
+    delete store.files['海岛.txt'];
+    if (store.current === '海岛.txt') store.current = FILE_NOTE;
   }
   if (!(FILE_NOTE in store.files) && localStorage.getItem('desktop_fixed_removed') !== '1') {
     /* 玩家已主动删除默认笔记（desktop_fixed_removed=1）→ 不回填，防止内容/桌面图标复活 */
@@ -233,7 +260,7 @@ var tabSeq = 0;
 function newSavedTab(name) { return { id: ++tabSeq, name: name, unsaved: false, content: null }; }
 function newBlankTab() { return { id: ++tabSeq, name: '无标题', unsaved: true, content: '' }; }
 
-/* 文件来源（qa_rules 路由边界；2026-12-03 修订：?file=xxx 只开该文件一个标签，绝不附加默认海岛.txt）：
+/* 文件来源（qa_rules 路由边界；2026-12-03 修订：?file=xxx 只开该文件一个标签，绝不附加默认线索.txt）：
  * ?file=passwordbook → 朋友电脑模式（仅密码本，不联动主角桌面）
  * ?file=xxx          → 双击桌面 txt 打开：仅一个 xxx 标签页并读取内容
  * ?source=app / 无参数 → 开始菜单或直接访问：仅一个空白"无标题"标签页 */
@@ -382,7 +409,7 @@ function confirmSave() {
   var t = activeTab;
   if (!t || !t.unsaved) { hideModal(); return; }
   var isNew = !(name in store.files);
-  /* 数量限制：桌面 txt（固定海岛.txt 1 个 + 已保存列表）≥ 3 → 拒绝保存（朋友电脑模式不联动桌面，不受限） */
+  /* 数量限制：桌面 txt（固定线索.txt 1 个 + 已保存列表）≥ 3 → 拒绝保存（朋友电脑模式不联动桌面，不受限） */
   if (isNew && !friendMode) {
     var list = loadDesktopFiles();
     if (list.length + 1 >= 3) { hideModal(); toast('桌面空间不足，请清理多余文件'); return; }

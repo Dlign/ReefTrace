@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>有没有那种专门看岛和环礁的网站？ - CAT论坛</title>
+<style>
+  body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#eef0f3; color:#333; font-size:13px; }
+  a { color:#1a4fa0; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .hdr { background:#2b4a75; color:#fff; padding:14px 20px; }
+  .hdr .logo { font-size:22px; font-weight:bold; letter-spacing:2px; cursor:pointer; }
+  .hdr .slogan { font-size:12px; color:#c6d3e6; margin-top:4px; }
+  .wrap { max-width:760px; margin:16px auto; padding:0 12px; }
+  .panel { background:#fff; border:1px solid #d5dae2; border-radius:4px; margin-bottom:14px; }
+  .thread-hd { padding:12px 16px; border-bottom:1px solid #e2e6ec; background:#f4f6f9; }
+  .thread-hd .tt { font-size:16px; font-weight:bold; color:#222; }
+  .thread-hd .tm { font-size:12px; color:#98a1ad; margin-top:5px; }
+  .floor { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid #eef0f4; }
+  .floor:last-child { border-bottom:none; }
+  .fl-av { flex:0 0 auto; width:40px; height:40px; border-radius:4px; background:#5a7ca8; color:#fff; font-size:16px; font-weight:bold; display:flex; align-items:center; justify-content:center; }
+  .fl-main { flex:1; min-width:0; }
+  .fl-meta { font-size:12px; color:#98a1ad; margin-bottom:6px; }
+  .fl-meta .who { color:#2b4a75; font-weight:bold; font-size:13px; }
+  .fl-meta .lz { color:#c2571f; border:1px solid #e2c3ac; background:#faf3ec; border-radius:3px; padding:0 5px; font-size:11px; margin-left:6px; }
+  .fl-text { font-size:13px; line-height:1.8; word-break:break-all; white-space:pre-wrap; }
+  .fl-floor-no { flex:0 0 auto; color:#b6bdc6; font-size:12px; }
+  /* 回帖区 */
+  .reply-box { padding:14px 16px; }
+  .reply-box textarea { width:100%; box-sizing:border-box; min-height:70px; border:1px solid #c9cfda; border-radius:4px; padding:8px 10px; font-size:13px; font-family:inherit; outline:none; resize:vertical; }
+  .reply-box textarea:focus { border-color:#4a7ec0; }
+  .reply-box .btns { margin-top:10px; text-align:right; }
+  .reply-box button { padding:6px 22px; font-size:13px; border:1px solid #2b4a75; background:#2b4a75; color:#fff; border-radius:4px; cursor:pointer; }
+  .reply-box button:hover { background:#3a5a8c; }
+  .foot { text-align:center; color:#a5adb8; font-size:11px; padding:14px 0 20px; }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="logo" onclick="location.href='cat_forum.html'">CAT论坛</div>
+    <div class="slogan">猫与海的聚集地</div>
+  </div>
+
+  <div class="wrap">
+    <div class="panel">
+      <div class="thread-hd">
+        <div class="tt">有没有那种专门看岛和环礁的网站？</div>
+        <div class="tm">海洋观察 · 回复 13 · 浏览 4217</div>
+      </div>
+      <div id="floors"></div>
+    </div>
+
+    <div class="panel">
+      <div class="reply-box">
+        <textarea id="reply-text" placeholder="写下你的回复…" spellcheck="false"></textarea>
+        <div class="btns"><button id="reply-submit">回帖</button></div>
+      </div>
+    </div>
+
+    <div class="foot">CAT论坛 · 猫与海的聚集地 · 本站长期招募版主</div>
+  </div>
+
+<script>
+/* ============ 老帖全文（逐字见 copy.md §2；演出约束：全帖不提旧名/旧域名/旧页面，唯一硬线索 10L） ============ */
+var POSTS = [
+  { no: 0,  who: '追浪的猫',       when: '5年前', text: '最近迷上看卫星地图，对各种岛、环礁特别好奇。有没有专门的网页能看这些礁盘的图和数据？百科太干了，想看点活的。', op: true },
+  { no: 2,  who: '十月初',         when: '5年前', text: '卫星地图你值得拥有。' },
+  { no: 3,  who: '道可道',         when: '5年前', text: '地球在现？' },
+  { no: 4,  who: '追浪的猫',       when: '5年前', text: '没数据啊。', op: true },
+  { no: 5,  who: 'Salt_25',       when: '5年前', text: '有啊，以前有个做珊瑚礁地图的网站，志愿者拍照上传那种。网址忘了，好几年了。' },
+  { no: 6,  who: '贝壳一夏',       when: '5年前', text: '啥网站？求个链接' },
+  { no: 7,  who: '潜水员的氧气瓶', when: '5年前', text: '这站不是早关停了吗，我记得。' },
+  { no: 8,  who: 'Salt_25',       when: '5年前', text: '……好像有新的网站了？不确定。' },
+  { no: 9,  who: 'sparkle4382',   when: '5年前', text: '开发者早都跑完了吧，网站早死了，别想了。' },
+  { no: 10, who: 'Agu_阿古',       when: '3年前', text: '我搜了一下还可以打开啊，rfmap.org，你们自己试试。', hardLink: true },
+  { no: 11, who: '咸味奥利奥',     when: '3年前', text: '没用，我试了。数据库被清了吧？注册不了，登录也进不去。' },
+  { no: 12, who: '潜水员的氧气瓶', when: '3年前', text: '能打开不等于活着，就剩个壳子服务器没到期而已。' },
+  { no: 13, who: '白色的天',       when: '1年前', text: '路过，这帖子怎么还有人看（笑），那些数据是真可惜，当年好多志愿者白拍了。' }
+];
+/* 玩家回帖后 NPC 接话（依次推送，无正确答案，不阻塞主线；原文逐字 copy.md §12.6） */
+var NPC_REPLIES = [
+  { who: '咸味奥利奥', when: '刚刚', text: '这帖子居然还有人翻出来回。' },
+  { who: '贝壳一夏', when: '1分钟后', text: '+1，我也想找到那个网站来着。' },
+  { who: '潜水员的氧气瓶', when: '2分钟后', text: '都看这么多年了，早习惯啦（笑）。' }
+];
+function loadJSON(key, fb) { try { var v = JSON.parse(JSON.stringify(JSON.parse(localStorage.getItem(key)) || fb)); return v; } catch (e) {} return fb; }
+var extraReplies = loadJSON('cat_thread_replies', []);   /* UI 状态键：玩家回帖 + NPC 接话存档 */
+
+var floorsEl = document.getElementById('floors');
+
+function buildFloor(p) {
+  var fl = document.createElement('div');
+  fl.className = 'floor';
+  var av = document.createElement('div');
+  av.className = 'fl-av';
+  av.textContent = p.who.charAt(0);
+  fl.appendChild(av);
+  var main = document.createElement('div');
+  main.className = 'fl-main';
+  var meta = document.createElement('div');
+  meta.className = 'fl-meta';
+  var who = document.createElement('span');
+  who.className = 'who';
+  who.textContent = p.who;
+  meta.appendChild(who);
+  if (p.op) {
+    var lz = document.createElement('span');
+    lz.className = 'lz';
+    lz.textContent = '楼主';
+    meta.appendChild(lz);
+  }
+  var when = document.createElement('span');
+  when.textContent = ' · ' + p.when;
+  meta.appendChild(when);
+  main.appendChild(meta);
+  var text = document.createElement('div');
+  text.className = 'fl-text';
+  if (p.hardLink) {
+    /* 10L：唯一硬线索 rfmap.org 可点（spec §2.2） */
+    text.appendChild(document.createTextNode('我搜了一下还可以打开啊，'));
+    var a = document.createElement('a');
+    a.href = 'rfmap_index.html';
+    a.textContent = 'rfmap.org';
+    text.appendChild(a);
+    text.appendChild(document.createTextNode('，你们自己试试。'));
+  } else {
+    text.textContent = p.text;
+  }
+  main.appendChild(text);
+  fl.appendChild(main);
+  var no = document.createElement('div');
+  no.className = 'fl-floor-no';
+  no.textContent = p.no + 'L';
+  fl.appendChild(no);
+  return buildFloorEl(fl, p);
+}
+function buildFloorEl(fl, p) { return fl; }
+
+function render() {
+  floorsEl.innerHTML = '';
+  POSTS.forEach(function (p) { floorsEl.appendChild(buildFloor(p)); });
+  extraReplies.forEach(function (p, i) {
+    floorsEl.appendChild(buildFloor({ no: 14 + i, who: p.who, when: p.when, text: p.text, op: false }));
+  });
+  floorsEl.scrollTop = floorsEl.scrollHeight;
+}
+/* 楼层序号对齐：额外回复追加在容器底部（14L 起） */
+render();
+
+/* 回帖交互：玩家回帖落底 → NPC 接话依次推送（只触发一次，持久化） */
+document.getElementById('reply-submit').addEventListener('click', function () {
+  var box = document.getElementById('reply-text');
+  var text = box.value.trim();
+  if (!text) { box.focus(); return; }
+  extraReplies.push({ who: '我', when: '刚刚', text: text });
+  persist();
+  box.value = '';
+  render();
+  if (localStorage.getItem('cat_thread_npc_done') !== 'true') {
+    localStorage.setItem('cat_thread_npc_done', 'true');
+    NPC_REPLIES.forEach(function (r, i) {
+      setTimeout(function () {
+        extraReplies.push({ who: r.who, when: r.when, text: r.text });
+        persist();
+        render();
+      }, (i + 1) * 1500);
+    });
+  }
+});
+function persist() { localStorage.setItem('cat_thread_replies', JSON.stringify(extraReplies)); }
+</script>
+</body>
+</html>

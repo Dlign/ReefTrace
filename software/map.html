@@ -11,11 +11,16 @@
      - 热区：百分比定位透明 div，随容器等比缩放
        · 答案 5 锚点独立热区（r≈7px，禁止聚类）；非答案小岛邻近合并为"群岛"热区
        · 大块白色区域（大陆/未登记区域）点击提示未收录档案
-     - 缩放分级门控：zoom<5 点击仅提示"请放大地图至岛礁级查看"；zoom≥5 激活热区；
-       zoom≥8 点击核心锚点打开局部环礁详图（比例 1km=28px，测距可量出主线长轴 6.2/5.1/7.8/3.4/9.1 km）
-     - 判定：zoom<8 确认 → 提示"请放大地图至岛礁级别后再确认目的地。"；
+     - 大块白色区域（陆地/城市）架空化命名，点击显示"地名 + 陆地/非环礁监测区"（2026-12-21）
+     - 缩放分级门控：zoom<5 点击仅提示"请继续放大地图后再查看"；zoom≥5 激活热区；
+       zoom≥8 点击核心锚点打开局部环礁详图（比例 1km=28px，测距可量出主线长轴 6.2/5.1/7.8/3.4/9.1 km），
+       且 5 个核心锚点叠加清晰 SVG 形态详图（屏幕空间矢量，不随底图像素糊化）
+     - 缩放等级文案中性化（全球海图/城市与海域/卫星视图/高精度局部），不暴露判定口径（2026-12-21）
+     - 判定：zoom<8 确认 → 提示"请继续放大地图后再确认目的地。"；
        zoom≥8 点错 → [ERROR] 锁定失败弹窗；zoom≥8 且图钉落于 DR-107 → mapSolved=true + 收幕
-     - 搜索带默认隐藏（搜索后显示）；左下角实时坐标 + [+/−] 缩放按钮
+     - 确认按钮显隐（2026-12-21）：仅图钉落于岛屿/群岛类目标时显示；陆地/城市/海面不显示
+     - 主角定位"你所在的位置：南安"高对比标签；未登记小岛显示"未收录监测档案/数据缺失"
+     - 搜索带默认隐藏（搜索后显示）；左下角实时坐标 + [+/−] 缩放按钮（单行排列，触摸兜底）
      - islands.json 派生热区数据内嵌（file:// 下不可 fetch，见 scripts/gen_mapdata.js） */
   html, body { height:100%; }
   body { margin:0; overflow:hidden; background:#0A111E;
@@ -62,8 +67,8 @@
   #scalebar .sb-label { font-size:11px; color:#9fc4bc; font-family:Consolas,monospace; text-shadow:0 1px 3px rgba(0,0,0,.6); }
   #scalebar .sb-line { height:3px; border:1px solid #9fc4bc; border-top:none; width:125px; opacity:.85; }
 
-  /* 右下角常驻按钮（copy.md §7：确认目标位置） */
-  #confirm-btn { right:24px; bottom:24px; height:44px; padding:0 26px; border:none; border-radius:9px;
+  /* 右下角确认按钮（copy.md §7：确认目标位置；2026-12-21 显隐规则——仅选中岛屿/群岛类目标时显示） */
+  #confirm-btn { display:none; right:24px; bottom:24px; height:44px; padding:0 26px; border:none; border-radius:9px;
                  background:linear-gradient(135deg,#1d6a5a,#154b41); color:#eafff6; font-size:15px; cursor:pointer;
                  box-shadow:0 6px 18px rgba(0,0,0,.45); font-family:inherit; letter-spacing:1px; }
   #confirm-btn:hover { filter:brightness(1.15); }
@@ -101,16 +106,17 @@
   .flyline { stroke-dasharray:7 7; animation:dashmove 1s linear infinite; }
   @keyframes dashmove { to { stroke-dashoffset:-28; } }
 
-  /* 左下角实时坐标 + 缩放按钮 */
-  #coord-hud { left:24px; bottom:24px; display:flex; flex-direction:column; gap:6px; align-items:flex-start;
+  /* 左下角实时坐标 + 缩放按钮（2026-12-21 整理：单行排列，坐标框在左、[+][−] 在右，触摸兜底不变） */
+  #coord-hud { left:24px; bottom:24px; display:flex; flex-direction:row; gap:8px; align-items:center;
                pointer-events:none; }
-  #live-coord { font-family:Consolas,monospace; font-size:12px; color:#9fc4bc; min-width:64px; text-align:center;
+  #live-coord { font-family:Consolas,monospace; font-size:12px; color:#9fc4bc; min-width:96px; text-align:center;
                 background:rgba(9,18,28,.55); backdrop-filter:blur(10px); border:1px solid rgba(140,200,190,.14);
-                border-radius:7px; padding:4px 10px; }
+                border-radius:7px; padding:6px 12px; }
   .zoom-btns { display:flex; gap:6px; pointer-events:auto; }
   .zoom-btns button { width:34px; height:34px; border:none; border-radius:7px; background:rgba(255,255,255,.08);
                       color:#bfd8d1; font-size:18px; cursor:pointer; font-family:inherit; line-height:1; }
   .zoom-btns button:hover { background:rgba(255,255,255,.16); }
+  .zoom-btns button:active { background:rgba(255,255,255,.24); }
 
   /* 局部环礁详图面板（zoom≥8 点击核心锚点打开） */
   #detail-panel { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:380px; z-index:22;
@@ -319,7 +325,7 @@ function addRectZone(x, y, w, h, handler) {
   d.style.top = (y / WORLD_H * 100) + '%';
   d.style.width = w + 'px';
   d.style.height = h + 'px';
-  d.addEventListener('click', function (e) { e.stopPropagation(); handler(); });
+  d.addEventListener('click', function (e) { e.stopPropagation(); handler(e); });
   world.appendChild(d);
   return d;
 }
@@ -332,35 +338,67 @@ function showInfo(title, shape, axisText) {
   infoPanel.classList.add('show');
 }
 
-/* 答案 5 锚点：独立热区（r≈7px，禁止聚类）；zoom≥8 点击打开局部环礁详图 */
+/* 答案 5 锚点：独立热区（r≈7px，禁止聚类）；zoom≥8 点击打开局部环礁详图 + 地图上显示清晰 SVG 形态叠加层 */
+var pinIsland = false;   /* 图钉是否落在岛屿/群岛类目标（2026-12-21 确认按钮显隐依据） */
 ANSWER_ISLANDS.forEach(function (isl) {
   addCircleZone('z-answer', isl.x, isl.y, isl.r, function () {
     if (measureOn) return;
-    if (zoom < HOTZONE_MIN_ZOOM) { toast('请放大地图至岛礁级查看'); return; }
-    pin = { x: isl.x, y: isl.y }; pinSolved = false;
+    if (zoom < HOTZONE_MIN_ZOOM) { toast('请继续放大地图后再查看。'); return; }
+    pin = { x: isl.x, y: isl.y }; pinSolved = false; pinIsland = true;
     draw();
     infoPanel.classList.remove('show');
     if (zoom >= MAP_SOLVE_MIN_ZOOM) openDetail(isl);
     else showInfo('未知岛礁 · 卫星测绘', isl.shape, isl.axis.toFixed(1) + ' km');
   });
 });
-/* 非答案小岛聚类：群岛热区 */
+/* 非答案小岛聚类：群岛热区（未收录档案：显示"数据缺失"，不以像素乱推公里数） */
 ISLET_CLUSTERS.forEach(function (c) {
   addCircleZone('z-cluster', c.x, c.y, c.r, function () {
     if (measureOn) return;
-    if (zoom < HOTZONE_MIN_ZOOM) { toast('请放大地图至岛礁级查看'); return; }
-    pin = { x: c.x, y: c.y }; pinSolved = false;
+    if (zoom < HOTZONE_MIN_ZOOM) { toast('请继续放大地图后再查看。'); return; }
+    pin = { x: c.x, y: c.y }; pinSolved = false; pinIsland = true;
     draw();
-    if (c.count === 1) showInfo('未知岛礁 · 卫星测绘', '孤礁', c.axis.toFixed(1) + ' km');
-    else showInfo('未知群岛 · 卫星测绘', '群岛（' + c.count + ' 座小岛聚合）', c.axis.toFixed(1) + ' km（群域）');
+    if (c.count === 1) showInfo('未收录监测档案', '数据缺失', '—');
+    else showInfo('未收录监测档案', '群岛（' + c.count + ' 座小岛聚合）· 数据缺失', '—');
   });
 });
-/* 大块白色区域：未登记大陆/区域 */
+/* 大块白色区域：陆地/城市（2026-12-21 重构）——底图黑色虚线围合区域 = 市区，
+ * 按底图 80px 网格格位命名（架空对照表：南安=HOME_CITY 所在格；其余从架空地名池按格位稳定分配，不随机） */
+var GRID_SIZE = 80;
+var CITY_NAME_POOL = ['澜川市', '雾港市', '临溟市', '青屿市', '望潮市', '北陵市', '石屿市', '东澜市', '汀洲市', '云泽市',
+  '朔方市', '南湾市', '横屿市', '赤霞市', '寒泉市', '碧湾市', '鹿鸣市', '枫溪市', '铁锚市', '归帆市',
+  '环山市', '双屿市', '半屏市', '白澪市', '青枫市', '汐屿市', '澜屿市', '暖沙市', '沄洲市', '栖凰市'];
+var GRID_CITY_NAMES = { '4,2': '南安市' };   /* HOME_CITY(395,165) 所在虚线格 = 南安市区 */
+var gridNameCache = {};
+function cityNameFor(wx, wy) {
+  var col = Math.floor(wx / GRID_SIZE), row = Math.floor(wy / GRID_SIZE);
+  var key = col + ',' + row;
+  if (GRID_CITY_NAMES[key]) return GRID_CITY_NAMES[key];
+  if (gridNameCache[key]) return gridNameCache[key];
+  var used = {};
+  for (var k in GRID_CITY_NAMES) used[GRID_CITY_NAMES[k]] = 1;
+  for (k in gridNameCache) used[gridNameCache[k]] = 1;
+  var n = CITY_NAME_POOL.length, start = (col * 7 + row * 13) % n, i = 0;
+  while (i < n) {
+    var nm = CITY_NAME_POOL[(start + i) % n];
+    if (!used[nm]) { gridNameCache[key] = nm; return nm; }
+    i++;
+  }
+  return '未命名市区';
+}
 CONTINENT_ZONES.forEach(function (z) {
-  addRectZone(z.x, z.y, z.w, z.h, function () {
+  addRectZone(z.x, z.y, z.w, z.h, function (e) {
     if (measureOn) return;
-    if (zoom < HOTZONE_MIN_ZOOM) { toast('请放大地图至岛礁级查看'); return; }
-    toast('该区域未收录档案');
+    /* 陆地/城市热区不受 zoom≥5 门控（默认视图即可点选）；取实际点击位置定位虚线市区格 */
+    var wx = z.x + z.w / 2, wy = z.y + z.h / 2;
+    if (e && isFinite(e.clientX) && isFinite(e.clientY)) {
+      wx = Math.max(0, Math.min(WORLD_W, s2wX(e.clientX)));
+      wy = Math.max(0, Math.min(WORLD_H, s2wY(e.clientY)));
+    }
+    var name = cityNameFor(wx, wy);
+    pin = { x: wx, y: wy }; pinSolved = false; pinIsland = false;
+    draw();
+    showInfo(name, name === '南安市' ? '市区 / 非环礁监测区 · 主角所在地' : '市区 / 非环礁监测区', '—');
   });
 });
 
@@ -402,9 +440,14 @@ function renderHome() {
   homeG.innerHTML = '';
   var px = w2sX(DEFAULT_VIEW.x), py = w2sY(DEFAULT_VIEW.y);
   el('circle', { cx: px, cy: py, r: 6, fill: '#57d9a3', stroke: '#eafff6', 'stroke-width': 2 }, homeG);
-  var t = el('text', { x: px, y: py - 14, 'text-anchor': 'middle', fill: '#c6ded6', 'font-size': 12,
+  /* 定位标签：深色标签底 + 深色描边，保证在白色陆地上清晰可读（2026-12-21 架空化：南安） */
+  var label = '你所在的位置：南安';
+  var bg = el('rect', { x: px - 68, y: py - 32, width: 136, height: 20, rx: 9,
+                        fill: 'rgba(9,18,28,.82)', stroke: 'rgba(234,255,246,.35)', 'stroke-width': 1 }, homeG);
+  var t = el('text', { x: px, y: py - 18, 'text-anchor': 'middle', fill: '#eafff6', 'font-size': 12,
+                       stroke: '#0a1620', 'stroke-width': 2.5, 'paint-order': 'stroke',
                        'font-family': '"Segoe UI","Microsoft YaHei",sans-serif' }, homeG);
-  t.textContent = '你所在的位置';
+  t.textContent = label;
 }
 
 function clampView() {
@@ -424,11 +467,40 @@ function draw() {
   while ((km / KM_PER_WORLD_PX) * zoom < 60 && km < 20) km = km * 2;
   sbLine.style.width = ((km / KM_PER_WORLD_PX) * zoom).toFixed(0) + 'px';
   sbLabel.textContent = km + ' km';
-  zoomLabel.textContent = '缩放 x' + zoom + (zoom < MAP_SOLVE_MIN_ZOOM ? '（未达岛礁级）' : '（岛礁级）');
+  /* 缩放等级：中性分级名 + 短数字（最多 1 位小数，禁止长小数；2026-12-21 去判定化） */
+  var zv = Math.round(zoom * 10) / 10;
+  zoomLabel.textContent = '缩放 x' + zv + ' · ' + (zoom < 2.5 ? '全球海图' : zoom < 4.5 ? '城市与海域' : zoom < 7.5 ? '卫星视图' : '高精度局部');
   renderHome();
   renderBand();
   renderMeasure();
   renderPin();
+  renderAnchorShapes();
+  updateConfirmBtn();
+}
+
+/* 确认按钮显隐（2026-12-21）：仅图钉落于岛屿/群岛类目标时显示（基样式 display:none，需显式置 block） */
+function updateConfirmBtn() {
+  confirmBtn.style.display = (pin && pinIsland) ? 'block' : 'none';
+}
+
+/* zoom≥8 时在 5 个核心锚点处叠加清晰 SVG 形态详图（屏幕空间矢量，不随底图像素放大糊化；
+ * 形状文字仅显示形态名，长轴经测距/详图面板量取；pointer-events:none 不遮挡热区点击） */
+var anchorOvG = el('g', { id: 'anchor-shapes', 'pointer-events': 'none' });
+function renderAnchorShapes() {
+  anchorOvG.innerHTML = '';
+  if (zoom < MAP_SOLVE_MIN_ZOOM) return;
+  ANSWER_ISLANDS.forEach(function (isl) {
+    var cx = w2sX(isl.x), cy = w2sY(isl.y);
+    var half = isl.axis * DETAIL_PX_PER_KM / 2;
+    if (cx + half < 0 || cx - half > W || cy + half < 0 || cy - half > H) return;
+    /* 海色底垫：遮住底图放大后的糊化白斑，让矢量形态独立清晰 */
+    el('circle', { cx: cx, cy: cy, r: half + 18, fill: '#2b6a8f', stroke: 'rgba(220,240,230,.35)', 'stroke-width': 1.5 }, anchorOvG);
+    drawAtollShape(anchorOvG, isl.id, cx, cy, half, true);
+    var lb = el('text', { x: cx, y: cy + half + 20, 'text-anchor': 'middle', fill: '#eafff6', 'font-size': 12,
+                          stroke: '#0a1620', 'stroke-width': 3, 'paint-order': 'stroke',
+                          'font-family': '"Segoe UI","Microsoft YaHei",sans-serif' }, anchorOvG);
+    lb.textContent = isl.shape + '（局部详图）';
+  });
 }
 
 function renderBand() {
@@ -540,7 +612,7 @@ function onSeaClick(wx, wy) {
     }
     draw(); return;
   }
-  pin = { x: wx, y: wy }; pinSolved = false;
+  pin = { x: wx, y: wy }; pinSolved = false; pinIsland = false;   /* 海面图钉：非岛屿目标 */
   draw();
 }
 document.getElementById('ip-close').addEventListener('click', function () { infoPanel.classList.remove('show'); });
@@ -562,8 +634,18 @@ function renderDetailBase() {
   var g = document.createElementNS(NS, 'g');
   detailSvg.appendChild(g);
   var cx = 160, cy = 130, half = currentDetail.axis * DETAIL_PX_PER_KM / 2;
+  drawAtollShape(g, currentDetail.id, cx, cy, half, false);
+}
+/* 环礁形态矢量绘制（详图面板与地图叠加层共用；2026-12-21 抽取）：
+ * kind=形态 id；screenLabel=true 时按屏幕空间加深描边 */
+function drawAtollShape(g, kind, cx, cy, half, screenMode) {
+  var NS = 'http://www.w3.org/2000/svg';
   var fill = 'url(#dpG)', stroke = 'rgba(220,240,230,.45)';
-  var kind = currentDetail.id;
+  var sw = screenMode ? 2.5 : 2;
+  if (screenMode) {
+    /* 叠加层使用纯色填充（面板渐变 defs 在 detailSvg 内，跨 SVG 不可引用） */
+    fill = '#6f8f6a';
+  }
   if (kind === 'DR-107') {            /* 新月形环礁：外弧 + 内沙洲连接带 + 东南口门 */
     var p1 = document.createElementNS(NS, 'path');
     p1.setAttribute('d', 'M ' + (cx - half) + ' ' + (cy - 18) +
@@ -682,7 +764,7 @@ detailSvg.addEventListener('click', function (e) {
     renderDetailOverlay(); return;
   }
   pin = { x: currentDetail.x, y: currentDetail.y };   /* 详图内点击 → 图钉落于岛心 */
-  pinSolved = false;
+  pinSolved = false; pinIsland = true;
   draw();
   renderDetailOverlay();
 });
@@ -736,7 +818,7 @@ function toast(text, ms) {
 confirmBtn.addEventListener('click', function () {
   if (confirmBtn.disabled) return;
   if (!pin) { toast('请先在地图上点击放置图钉'); return; }
-  if (zoom < MAP_SOLVE_MIN_ZOOM) { toast('请放大地图至岛礁级别后再确认目的地。'); return; }
+  if (zoom < MAP_SOLVE_MIN_ZOOM) { toast('请继续放大地图后再确认目的地。'); return; }
   var d = Math.hypot(pin.x - TARGET.x, pin.y - TARGET.y);
   if (d <= JUDGE_R) {
     pinSolved = true;
@@ -817,12 +899,13 @@ endingMask.addEventListener('click', function () {
   else closeEnding();
 });
 
-/* ---------- 刷新恢复（已确认态；搜索带不自动重现） ---------- */
+/* ---------- 刷新恢复（已确认态；搜索带不自动重现） ----------
+ * 2026-12-21 修订：恢复已确认态不再自动放置图钉——默认打开无任何图钉/红圈，
+ * 仅恢复确认按钮的禁用态与文案（图钉须玩家主动选点后才出现） */
 if (solved) {
-  pin = { x: TARGET.x, y: TARGET.y };
-  pinSolved = true;
   confirmBtn.disabled = true;
   confirmBtn.textContent = '目的地已确认';
+  confirmBtn.style.display = 'none';
   toast('已确认目标坐标：DR-107', 2600);
 }
 
@@ -832,6 +915,10 @@ window.addEventListener('resize', function () {
   if (zoom < minZoom()) zoom = minZoom();
   draw();
 });
+/* 默认视图保证（2026-12-21 用户定稿）：居中南安市区（HOME_CITY），缩放钳制 x2~x3，
+ * 不以全球海图尺度打开；minZoom 动态 cover 优先 */
+zoom = Math.max(minZoom(), Math.max(2, Math.min(3, DEFAULT_VIEW.zoom)));
+viewX = DEFAULT_VIEW.x; viewY = DEFAULT_VIEW.y;
 draw();
 </script>
 </body>

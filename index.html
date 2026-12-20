@@ -207,6 +207,29 @@
   }
   #mail-popup-close:hover, #mail-dyn-close:hover { color:#333; background:#eee; }
   #mail-popup .popup-avatar, #mail-dyn-popup .popup-avatar { background:#e8a020; }
+
+  /* ===== 开场前情提要遮罩（spec §7，文案 copy.md §11；层级高于全部窗口与弹窗） ===== */
+  #intro-overlay {
+    position:absolute; inset:0; z-index:200000;
+    background:rgba(8,12,18,.92);
+    display:flex; align-items:center; justify-content:center;
+  }
+  #intro-overlay[hidden] { display:none; }
+  .intro-card {
+    width:min(620px, 88%); max-height:82%; overflow-y:auto;
+    background:#101820; border:1px solid rgba(255,255,255,.14); border-radius:12px;
+    padding:34px 40px 30px; box-shadow:0 18px 60px rgba(0,0,0,.6);
+  }
+  .intro-title { font-size:15px; color:#8fb6dd; letter-spacing:6px; margin-bottom:20px; text-align:center; }
+  .intro-text p { font-size:14px; line-height:2; color:#d5dde6; margin-bottom:12px; }
+  .intro-text p.quote { color:#e8ecf1; padding-left:14px; border-left:2px solid rgba(143,182,221,.5); white-space:pre-wrap; }
+  .intro-actions { text-align:center; margin-top:24px; }
+  #intro-enter {
+    padding:10px 42px; font-size:14px; letter-spacing:2px;
+    border:1px solid rgba(143,182,221,.6); border-radius:6px;
+    background:rgba(143,182,221,.12); color:#cfe2f4; cursor:pointer;
+  }
+  #intro-enter:hover { background:rgba(143,182,221,.24); }
 </style>
 </head>
 <body>
@@ -260,6 +283,7 @@
     </div>
     <div class="sm-list">
       <div class="sm-item" id="sm-notepad" title="记事本"><svg width="15" height="15" viewBox="0 0 16 16"><rect x="3" y="1.5" width="10" height="13" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.1"/><line x1="5.5" y1="5" x2="10.5" y2="5" stroke="currentColor" stroke-width="1.1"/><line x1="5.5" y1="8" x2="10.5" y2="8" stroke="currentColor" stroke-width="1.1"/><line x1="5.5" y1="11" x2="8.5" y2="11" stroke="currentColor" stroke-width="1.1"/></svg>记事本</div>
+      <div class="sm-item" id="sm-intro" title="重看前情提要"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1.5 a6.5 6.5 0 1 1 -4.6 1.9" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M3.4 1.2 v2.4 h2.4" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M8 4.5 V8 l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>重看前情提要</div>
       <div class="sm-item"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M1.5 3.5 h4 l1.5 2 h7.5 v8 h-13 Z" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>文件</div>
       <div class="sm-item"><svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M8 1.5 v2.2 M8 12.3 v2.2 M1.5 8 h2.2 M12.3 8 h2.2 M3.4 3.4 l1.6 1.6 M11 11 l1.6 1.6 M12.6 3.4 L11 5 M5 11 l-1.6 1.6" stroke="currentColor" stroke-width="1.1"/></svg>设置</div>
       <div class="sm-item"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1.5 v6" stroke="currentColor" stroke-width="1.2"/><path d="M4.2 3.6 a5.6 5.6 0 1 0 7.6 0" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>电源</div>
@@ -294,6 +318,25 @@
     </div>
   </div>
 
+  <!-- 开场前情提要遮罩（首次进入显示；spec §7，文案 copy.md §11，逐字引用不出现"白色的天"） -->
+  <div id="intro-overlay" hidden>
+    <div class="intro-card">
+      <div class="intro-title">前 情 提 要</div>
+      <div class="intro-text">
+        <p>白昼失联第四天。</p>
+        <p>四天前他毫无征兆地消失，手机关机，家人已经报警。警方查到现在，没有发现什么异常去向，也没有找到危险事件的痕迹。</p>
+        <p>你作为他的朋友被叫去问过话。你说不出他去了哪，只说他是地质学专业的，平时就爱往外面跑，看地形、拍风景，自己还买过无人机。</p>
+        <p>警方觉得可能只是普通失联，但你总觉得不对。</p>
+        <p>白昼不会这样一声不吭地消失。</p>
+        <p>你翻到他最后那条朋友圈。</p>
+        <p class="quote">"海把一圈礁石留在原处，中间抱着一汪暖洋。
+光落下去的时候，白色在蓝色环绕中喧嚣、闪烁。"</p>
+        <p>你把这些碎片记进桌面的《线索.txt》，决定先查清楚——白昼到底去了哪里。</p>
+      </div>
+      <div class="intro-actions"><button id="intro-enter">进入桌面</button></div>
+    </div>
+  </div>
+
 <script>
 /* =========================================================
  * 桌面壳 index.html — 第三幕主线框架（spec.md §1 / §3.2 / §7 / §9）
@@ -304,16 +347,33 @@ var TB_H = 48;  /* 任务栏高度，与 CSS --taskbar-h 保持一致 */
 
 /* 应用注册表（数据驱动，spec §9：增量=加数据） */
 var APPS = [
-  /* minW/minH：窗口最小尺寸（2026-12-01 用户确认，CChat 650x500；其余默认 360x240） */
-  { id:'cchat',    name:'CChat',     src:'software/cchat.html',    icon:'assets/icons/cchat.png',    tile:'C',  color:'#4a9de0', minW:650, minH:500 },
-  /* notepad 不上桌面（2026-12-01 用户确认）：入口=开始菜单/双击桌面 txt 文件；桌面保留固定「海岛.txt」 */
-  { id:'notepad',  name:'记事本',    src:'software/notepad.html',  icon:'assets/icons/notepad.png',  tile:'记', color:'#c98a2d', desktop:false },
-  { id:'browser',  name:'浏览器',    src:'browser/browser.html',   icon:'assets/icons/browser.png',  tile:'e',  color:'#5ca653' },
-  { id:'yyremote', name:'YY远程',    src:'software/yyremote.html', icon:'assets/icons/yyremote.png', tile:'YY', color:'#8e6cd9' },
-  { id:'map',      name:'weiweimap', src:'software/map.html',      icon:'assets/icons/map.png',      tile:'图', color:'#3f9d8f' },
+  /* minW/minH：窗口最小尺寸（2026-12-01 用户确认，CChat 650x500；其余默认 360x240）
+   * icon：2026-12-20 用户定稿，统一指向 assets/ 各应用图标（已归一化为 512x512 PNG） */
+  { id:'cchat',    name:'CChat',     src:'software/cchat.html',    icon:'assets/cchat/cchat.png',        tile:'C',  color:'#4a9de0', minW:650, minH:500 },
+  /* notepad 不上桌面（2026-12-01 用户确认）：入口=开始菜单/双击桌面 txt 文件；桌面保留固定「线索.txt」 */
+  { id:'notepad',  name:'记事本',    src:'software/notepad.html',  icon:'assets/记事本/记事本.png',      tile:'记', color:'#c98a2d', desktop:false },
+  { id:'browser',  name:'浏览器',    src:'browser/browser.html',   icon:'assets/浏览器/浏览器.png',      tile:'e',  color:'#5ca653' },
+  { id:'yyremote', name:'YY远程',    src:'software/yyremote.html', icon:'assets/YY远程/YY远程.png',      tile:'YY', color:'#8e6cd9' },
+  { id:'map',      name:'weiweimap', src:'software/map.html',      icon:'assets/卫星地图/weiweimap.png', tile:'图', color:'#3f9d8f' },
   /* friendpc 不在桌面：由远程会话流程打开（spec §7），任务栏按钮文案按 spec 固定 */
-  { id:'friendpc', name:'远程会话 - Iruri 的电脑', src:'software/friendpc.html', icon:'', tile:'友', color:'#d95f4a', desktop:false, taskLabel:'远程会话 - Iruri 的电脑', minW:800, minH:600 }
+  { id:'friendpc', name:'远程会话 - Iruri 的电脑', src:'software/friendpc.html', icon:'', tile:'友', color:'#d95f4a', desktop:false, taskLabel:'远程会话 - Iruri 的电脑', minW:800, minH:600 },
+  /* 照片查看器不在桌面：由桌面固定截图文件（动态命名，见下）双击打开（spec §7，线索.txt 截图备份）
+   * minW/minH=截图尺寸（1077x900）+ 标题栏32 + 工具条44 → 窗口默认=最小=截图整幅（2026-12-20 用户定稿） */
+  { id:'photoview', name:'屏幕截图', src:'software/photo_view.html', icon:'', tile:'照', color:'#2a5298', desktop:false, minW:1077, minH:976 }
 ];
+
+/* 桌面固定截图文件名（2026-12-20 用户定稿）：「屏幕截图 XXXX-XX-XX.png」，
+ * XXXX-XX-XX = 玩家首次打开 index 的日期（first_open_date 首次加载落盘，此后固定不随刷新变化） */
+var FIRST_OPEN_KEY = 'first_open_date';
+var firstOpenDate = localStorage.getItem(FIRST_OPEN_KEY);
+if (!firstOpenDate) {
+  var d0 = new Date();
+  function p0(n) { return n < 10 ? '0' + n : '' + n; }
+  firstOpenDate = d0.getFullYear() + '-' + p0(d0.getMonth() + 1) + '-' + p0(d0.getDate());
+  try { localStorage.setItem(FIRST_OPEN_KEY, firstOpenDate); } catch (e) {}
+}
+var FIXED_IMG_FILE = '屏幕截图 ' + firstOpenDate + '.png';
+APPS.forEach(function (a) { if (a.id === 'photoview') a.name = FIXED_IMG_FILE; });   /* 桌面图标标签与窗口标题同步动态命名 */
 
 var desktop   = document.getElementById('desktop');
 var iconsEl   = document.getElementById('icons');
@@ -344,6 +404,14 @@ var GRID_OX = 10, GRID_OY = 10;
  * 拖动/互换后写入 localStorage.desktop_icon_pos；新增/删除 txt 只做单点 DOM 追加/移除，
  * 绝不全量重绘（防止原有图标漂移） */
 var ICON_POS_KEY = 'desktop_icon_pos';
+/* 一次性坐标重置（2026-12-20 图标换新 + 顺序紧凑化，用户指令）：版本号变更时清空坐标存档，
+ * 全部图标按新默认顺序落位；此后仍遵循"拖动后绝对固定、增删不漂移"规则 */
+var ICON_POS_VER_KEY = 'desktop_icon_pos_ver';
+var ICON_POS_VER = '2';
+if (localStorage.getItem(ICON_POS_VER_KEY) !== ICON_POS_VER) {
+  localStorage.removeItem(ICON_POS_KEY);
+  try { localStorage.setItem(ICON_POS_VER_KEY, ICON_POS_VER); } catch (e) {}
+}
 function loadIconPos() {
   try { var v = JSON.parse(localStorage.getItem(ICON_POS_KEY)); if (v && typeof v === 'object' && !(v instanceof Array)) return v; } catch (e) {}
   return {};
@@ -361,13 +429,14 @@ function placeIcon(el, key, defCol, defRow) {
   el.style.top = (GRID_OY + p[1] * GRID_Y) + 'px';
 }
 
-APPS.forEach(function (app, i) {
+var deskIdx = 0;   /* 桌面应用紧凑排布（2026-12-20 用户定稿顺序图：CChat→浏览器→YY远程→weiweimap），desktop:false 应用不占格 */
+APPS.forEach(function (app) {
   if (app.desktop === false) return;
   var el = document.createElement('div');
   el.className = 'app-icon';
-  placeIcon(el, app.id, 0, i);   /* 默认按网格纵向排布（col0），有存档则恢复上次坐标 */
+  placeIcon(el, app.id, 0, deskIdx++);   /* 默认按网格纵向连续排布（col0），有存档则恢复上次坐标 */
   el.innerHTML =
-    '<div class="tile" style="background-color:' + app.color + ';background-image:url(\'' + app.icon + '\')">' + app.tile + '</div>' +
+    '<div class="tile" style="background-color:' + app.color + ';background-image:url(\'' + app.icon + '\')">' + (app.icon ? '' : app.tile) + '</div>' +
     '<div class="label">' + app.name + '</div>';
   el.addEventListener('dblclick', function () { openApp(app.id); });
   makeIconDraggable(el);
@@ -376,9 +445,9 @@ APPS.forEach(function (app, i) {
 
 /* ---------- 桌面文件（2026-12-01 用户需求：记事本保存的 txt 渲染为桌面图标） ----------
  * localStorage.desktop_files：玩家在记事本另存的新 txt 文件名列表（UI 状态键，与 notepad.html 共读写）
- * 海岛.txt 为固定桌面文件；动态图标渲染时自动避开已占用网格；参与统一的拖拽网格/互换逻辑 */
+ * 线索.txt 为固定桌面文件；动态图标渲染时自动避开已占用网格；参与统一的拖拽网格/互换逻辑 */
 var DESKTOP_FILES_KEY = 'desktop_files';
-var FIXED_TXT_FILE = '海岛.txt';
+var FIXED_TXT_FILE = '线索.txt';
 var FIXED_REMOVED_KEY = 'desktop_fixed_removed';   /* 玩家删除默认笔记后置 1：固定图标不再渲染、notepad 不回填 */
 function loadDesktopFiles() {
   try {
@@ -434,6 +503,28 @@ function createTxtIcon(name) {
 loadDesktopFiles().forEach(createTxtIcon);
 if (fixedTxtVisible()) createTxtIcon(FIXED_TXT_FILE);
 
+/* 桌面固定截图文件（2026-12-20 新增，spec §7；同日更名动态化）：「屏幕截图 XXXX-XX-XX.png」系统截图命名风格，
+ * 不属于 desktop_files/notepad 体系，不可删除；双击打开照片查看器（photo_view.html，线索.txt 截图备份） */
+function createImageIcon(name) {
+  if (iconsEl.querySelector('.img-icon[data-file="' + name + '"]')) return;
+  var el = document.createElement('div');
+  el.className = 'app-icon img-icon';
+  el.dataset.file = name;
+  var key = 'img:' + name;
+  var saved = iconPosMap[key];
+  var cell = (Array.isArray(saved) && !cellOccupied(saved[0], saved[1])) ? saved : nextFreeCell();
+  setIconPos(key, cell[0], cell[1]);
+  el.style.left = (GRID_OX + cell[0] * GRID_X) + 'px';
+  el.style.top = (GRID_OY + cell[1] * GRID_Y) + 'px';
+  el.innerHTML =
+    '<div class="tile" style="background:linear-gradient(135deg,#3f7fbf,#2a5298);color:#fff;font-size:12px;">PNG</div>' +
+    '<div class="label">' + name + '</div>';
+  el.addEventListener('dblclick', function () { openApp('photoview'); });
+  makeIconDraggable(el);
+  iconsEl.appendChild(el);
+}
+createImageIcon(FIXED_IMG_FILE);
+
 /* 新文件：在第一个空网格单独追加图标（不触碰任何已有图标 DOM） */
 function addTxtIcon(name) { createTxtIcon(name); }
 /* 删除文件：仅移除对应图标 DOM 并清理其坐标存档，其余图标位置保持不动（不回位、不补位） */
@@ -470,7 +561,7 @@ function openTxtFile(name) {
     openApp('notepad', 'file=' + encodeURIComponent(name));
   }
 }
-/* 开始菜单入口：打开记事本并新建空白"无标题"标签页（不加载海岛.txt） */
+/* 开始菜单入口：打开记事本并新建空白"无标题"标签页（不加载线索.txt） */
 function openNotepadNew() {
   if (windows.has('notepad')) {
     openApp('notepad');
@@ -1156,6 +1247,23 @@ tickClock();
 setInterval(tickClock, 1000);
 updateTray();   /* 启动时恢复持久化的 CChat 未读角标（刷新后未读保留，spec §3.2） */
 
+/* ---------- 开场前情提要遮罩（spec §7 / copy.md §11；UI 键 intro_seen，见 spec §6 注记） ---------- */
+var INTRO_KEY = 'intro_seen';
+var introEl = document.getElementById('intro-overlay');
+function showIntro() { introEl.hidden = false; }
+if (!localStorage.getItem(INTRO_KEY)) showIntro();   /* 首次进入显示 */
+document.getElementById('intro-enter').addEventListener('click', function () {
+  localStorage.setItem(INTRO_KEY, 'true');
+  introEl.hidden = true;
+});
+/* 开始菜单「重看前情提要」：清键重放（重置后重看） */
+document.getElementById('sm-intro').addEventListener('click', function () {
+  startMenu.hidden = true;
+  startBtn.classList.remove('on');
+  localStorage.removeItem(INTRO_KEY);
+  showIntro();
+});
+
 /* ---------- 供后续模块/调试调用的框架接口 ---------- */
 window.desktopAPI = {
   openApp: openApp,
@@ -1164,7 +1272,8 @@ window.desktopAPI = {
   /* 自测：desktopAPI.cchatIncoming('文本') 或 desktopAPI.cchatIncoming({ from:'朋友', text:'文本' }) */
   cchatIncoming: cchatIncoming,
   startRemoteSession: startRemoteSession,  /* 自测：console 输入 desktopAPI.startRemoteSession() */
-  endRemoteSession: endRemoteSession
+  endRemoteSession: endRemoteSession,
+  showIntro: showIntro   /* 自测：desktopAPI.showIntro() 重看前情遮罩（不写 intro_seen） */
 };
 </script>
 </body>

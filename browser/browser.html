@@ -207,13 +207,31 @@ var hist = [], hi = -1, internalNav = false;
 var ROOT = location.href.replace(/browser\/browser\.html.*$/, '');
 function pageUrl(p) { return ROOT + p + (FRIEND_ENV ? (p.indexOf('?') > -1 ? '&' : '?') + 'env=friend' : ''); }
 
-/* ---------- 附表1：搜索关键词映射（数据驱动） ---------- */
+/* ---------- 附表1：搜索关键词路由（2026-12-20 搜索流程 v3；2026-12-21 补充卷意图 9-16，数据驱动） ----------
+ * 组优先级从上到下；命中 → web/search_results.html?q=<原文>&g=<组id>（SERP 多条结果/卡片，玩家自行筛选）；
+ * GENERIC_PAT：真实但无关的干扰词 → 通用结果页（不返回"找不到"，破坏沉浸感）；
+ * 架空化按《架空化对照表》：南溟海/南溟诸岛/西溟群岛/永屿环礁 等，仅作用于搜索结果页面层，地图/主线冻结不动 */
+var SEARCH_GROUPS = [
+  { id: 'combo',     re: /珊瑚环礁|环礁[^\u4e00-\u9fa5]{0,4}(白化|发光|南海|网站|地图|珊瑚)|(珊瑚|南海|白化|发光)[^\u4e00-\u9fa5]{0,4}环礁/ },
+  { id: 'crisis',    re: /白化(?=[\s\S]*(南溟|原因|恢复|后果|监测|危机|事件|2024|礁))/ },
+  { id: 'bleach',    re: /白化/ },
+  { id: 'noct',      re: /夜光藻|蓝眼泪/ },
+  { id: 'warm',      re: /暖水|暖洋|暖流|水暖|水温|温水/ },
+  { id: 'equator',   re: /赤道|低纬度|南北纬30|热带海(?!岛)/ },
+  { id: 'haiguo',    re: /海火/ },
+  { id: 'glow',      re: /发光|夜光|荧光|闪烁|海亮|亮海/ },
+  { id: 'coast',     re: /海岸/ },
+  { id: 'comms',     re: /(海岛|海上|出海|远海|远洋|南溟)[^\u4e00-\u9fa5]{0,4}(信号|通信|手机|失联|求救)|卫星电话|海上手机/ },
+  { id: 'southmere', re: /南溟|西溟|南洲群岛|永屿环礁|宣屿环礁|东屿环礁|南屿暗礁/ },
+  { id: 'island',    re: /海岛|无人岛|珊瑚岛/ },
+  { id: 'atollform', re: /形成|成因|达尔文|沉降|火山岛|岸礁|堡礁/ },
+  { id: 'atoll',     re: /潟湖|礁石|环礁|地形|围成/ },
+  { id: 'coral',     re: /珊瑚/ }
+];
+var GENERIC_PAT = /无人机|信号|开机|失联|山上/;
 var SEARCH_MAP = [
-  { keys: ['发光藻'],                                        page: 'web/result_algae.html',   note: '26℃+暖水+珊瑚礁海域' },
-  { keys: ['环礁', '珊瑚环礁分布', '看环礁的网站', '珊瑚礁地图'], page: 'web/baike_atoll.html',    note: '百科条目+CAT论坛老帖（页待建）' },
-  { keys: ['rfmap'],                                         page: 'web/result_rfmap.html',   note: '仍导向老帖（页待建）' },
-  { keys: ['珊瑚白化'],                                       page: 'web/science_bleach.html', note: '白化=死亡倒计时（页待建）' },
-  { keys: ['南海 纬度'],                                      page: 'web/geo_southsea.html',   note: '低纬度带（页待建）' }
+  { keys: ['rfmap'],             page: 'web/result_rfmap.html',   note: '仍导向老帖' },
+  { keys: ['南海纬度', '纬度'],   page: 'web/geo_southsea.html',   note: '低纬度带（旧线索兼容）' }
 ];
 
 /* ---------- 附表2：域名路由（数据驱动；rfmap.org 未知路径兜底 404） ---------- */
@@ -233,7 +251,8 @@ var SITES = {
   },
   'cat-bbs.com': {
     paths: [
-      { re: /^\/?$/,   page: 'web/cat_forum.html', disp: 'cat-bbs.com' },          /* 页待建 */
+      { re: /^\/?$/,   page: 'web/cat_forum.html', disp: 'cat-bbs.com' },
+      { re: /^\/thread-[^\/]*\/?$/, page: 'web/cat_thread.html', disp: '' },   /* 老帖详情（论坛内/结果页点击后回显 host+path） */
       { re: /[\s\S]*/, page: 'web/rfmap_404.html', t: '404', disp: '' }           /* 推导：论坛未知路径按 404 处理 */
     ]
   }
@@ -244,6 +263,19 @@ var PAGE_ADDR = {};
 SEARCH_MAP.forEach(function (m) { PAGE_ADDR[m.page] = m.keys[0]; });
 Object.keys(SITES).forEach(function (host) {
   SITES[host].paths.forEach(function (r) { if (r.disp) PAGE_ADDR[r.page] = r.disp; });
+});
+/* 站内跳转页的仿真地址回显（cosmetic；未列出的页显示相对路径） */
+PAGE_ADDR['web/baike_atoll.html'] = 'naturepedia.example/baike_atoll';
+PAGE_ADDR['web/science_algae.html'] = 'naturepedia.example/science_algae';
+PAGE_ADDR['web/science_bleach.html'] = 'naturepedia.example/science_bleach';
+PAGE_ADDR['web/geo_southsea.html'] = 'geoatlas.example/southsea';
+PAGE_ADDR['web/cat_thread.html'] = 'cat-bbs.com/thread-381205.html';
+/* 2026-12-20 搜索流程 v3 新增百科词条页（同 naturepedia 仿真域回显） */
+['baike_warmsea', 'baike_biolight', 'baike_lagoon', 'baike_coral', 'baike_coralpolyp', 'baike_coralreef',
+ 'baike_albinism', 'baike_plantbleach', 'baike_warmcurrent', 'baike_coastline',
+ 'baike_equator', 'baike_lowlat', 'baike_noctiluca', 'baike_bluetear', 'baike_southmere', 'baike_ximi',
+ 'baike_yongyu', 'baike_atollform', 'baike_darwin', 'baike_bleachcrisis', 'baike_haiguo'].forEach(function (n) {
+  PAGE_ADDR['web/' + n + '.html'] = 'naturepedia.example/' + n.replace('baike_', 'baike_');
 });
 
 /* 站点页触发 CChat（N1 主线，spec §3.3）：站点 iframe → browser.html 中继 → 桌面壳 index.html
@@ -281,10 +313,17 @@ function resolve(raw) {
     }
     return { kind: 'unreachable', address: input, host: u.host };
   }
-  /* 非网址 → 关键词搜索；命中词表 → 结果页，未命中 → 通用结果页（附表1 兜底） */
+  /* 非网址 → 关键词搜索：先查精确词表（rfmap 等）→ 再按关键词组转 SERP（多条结果玩家自行筛选）→ 通用结果页兜底 */
   var key = normKey(input);
   for (var j = 0; j < SEARCH_MAP.length; j++) {
     if (SEARCH_MAP[j].nkeys.indexOf(key) > -1) return { kind: 'page', address: input, page: SEARCH_MAP[j].page };
+  }
+  if (!GENERIC_PAT.test(key)) {
+    for (var k = 0; k < SEARCH_GROUPS.length; k++) {
+      if (SEARCH_GROUPS[k].re.test(key)) {
+        return { kind: 'page', address: input, page: 'web/search_results.html?q=' + encodeURIComponent(input) + '&g=' + SEARCH_GROUPS[k].id };
+      }
+    }
   }
   return { kind: 'page', address: input, page: 'web/result_generic.html' };
 }

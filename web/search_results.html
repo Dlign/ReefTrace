@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>百科搜索</title>
+<style>
+  body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#fff; color:#333; }
+  /* 老式搜索引擎结果页：顶部搜索框 + 蓝色链接结果列表（多条结果，玩家自行筛选）
+   * 全部组用 cards 卡片流（百科卡/新闻/贴吧/知乎/视频/广告/词云）。
+   * 主线组（combo/bleach/warm/glow/coast/atoll/coral）原 entries 置顶结果转为 baike 卡（不加词条标签行），追加氛围卡片与词云；
+   * 卡片文案逐字取自 搜索流程设计.md（主线组置顶结果）与 搜索结果池_补充卷.md（意图9-16），copy.md §14 引用。 */
+  .top { padding:16px 24px 12px; border-bottom:1px solid #f0f0f0; }
+  .logo { font-size:20px; font-weight:bold; color:#4e6ef2; margin-right:14px; }
+  .sbox { display:inline-block; }
+  .sbox input { width:420px; height:32px; border:1px solid #c4c7ce; border-radius:4px 0 0 4px; padding:0 10px; font-size:14px; vertical-align:middle; outline:none; }
+  .sbox button { height:34px; border:1px solid #4e6ef2; background:#4e6ef2; color:#fff; font-size:14px; padding:0 18px; border-radius:0 4px 4px 0; cursor:pointer; vertical-align:middle; }
+  .stat { max-width:700px; margin:14px auto 0; padding:0 24px; font-size:12px; color:#999; }
+  .res { max-width:700px; margin:0 auto; padding:4px 24px 30px; }
+  .r { margin-bottom:24px; }
+  .r h3 { margin:0 0 3px; font-size:16px; font-weight:normal; }
+  .r h3 a { color:#2440b3; text-decoration:none; }
+  .r h3 a:hover { text-decoration:underline; }
+  .r .src { font-size:12px; color:#00794c; }
+  .r .src span { color:#999; margin-left:8px; }
+  .r .sn { font-size:13px; color:#555; line-height:1.7; margin-top:4px; }
+  .none { font-size:13px; color:#666; padding:20px 0; }
+  /* 卡片样式（补充卷意图9-16） */
+  .nt { font-size:15px; color:#222; line-height:1.5; margin-bottom:3px; }
+  .r.baike { background:#f5f9ff; border:1px solid #d9e7fb; border-radius:4px; padding:10px 14px 8px; }
+  .r.baike h3 { font-weight:bold; }
+  .r .tags { font-size:12px; color:#999; margin-top:5px; }
+  .r.ad .nt { color:#555; font-size:14px; }
+  .r.ad .src { color:#888; }
+  .cloud { font-size:13px; color:#666; margin-top:28px; padding-top:14px; border-top:1px dashed #e5e5e5; }
+  .cloud a { color:#2440b3; text-decoration:none; margin-right:14px; }
+  .cloud a:hover { text-decoration:underline; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <span class="logo">百科</span>
+    <span class="sbox"><input id="q" type="text"><button onclick="dosearch()">搜索一下</button></span>
+  </div>
+  <div class="stat" id="stat"></div>
+  <div class="res" id="res"></div>
+<script>
+/* 假搜索引擎结果页（spec §9 数据驱动；主线组（combo/bleach/warm/glow/coast/atoll/coral）置顶结果文案逐字取自 搜索流程设计.md，copy.md §14 引用；
+ * 意图9-16 组（equator/noct/southmere/atollform/crisis/island/haiguo/comms）卡片文案逐字取自 搜索结果池_补充卷.md；主线组追加的氛围卡片与词云沿用同一卡片结构。
+ * 浏览器路由（browser.html）按关键词组转发 ?q=<原文>&g=<组id>；本页按组渲染多条结果/卡片，
+ * 关键命中项可点击进入对应百科/论坛页；干扰项与关键项并列呈现，玩家自行筛选（半隐半现）。
+ * 词云（相关搜索）不直接给答案，点击跳到对应搜索意图，起"换角度搜"引导作用。 */
+var GROUPS = {
+  combo: [
+    { type: 'baike', t: '环礁', src: '百科', link: 'baike_atoll.html',
+      sn: '海洋中呈环状分布的珊瑚礁，礁体呈环状或马蹄状包围着一片浅水潟湖……' },
+    { type: 'baike', t: '珊瑚礁', src: '百科', link: 'baike_coralreef.html',
+      sn: '由造礁珊瑚骨骼长期堆积形成的海底礁体……根据形态可分为岸礁、堡礁、环礁……' },
+    { type: 'baike', t: '有没有那种专门看岛和环礁的网站？', src: '海岛爱好者论坛', link: 'cat_thread.html',
+      sn: '……最近在研究珊瑚环礁，特别是有白化记录的那些，想找个能查全球环礁卫星图和现状的网站，有没有大佬推荐……\n楼主回帖："……主要想看南溟海那一带，听说有些环礁潟湖里夜里还能看到发光的藻，挺想去实地看一下现状……"' },
+    { type: 'news', t: '南溟海环礁白化覆盖率创新高', src: '国家科学院', date: '2024-09-15',
+      sn: '国家科学院南溟所监测显示，永屿环礁潟湖珊瑚白化覆盖率已达 47%……' },
+    { type: 'zhihu', t: '环礁潟湖和外海的温差为什么这么大？', src: '知乎 · 回答 201 · 赞同 4.1k',
+      sn: '答：礁体环绕挡住了海水交换，潟湖水温往往比外海高 1-3℃……' },
+    { type: 'video', t: '从卫星图看南溟诸岛：每个环礁都是大自然的艺术品', up: '地图看世界', stat: '播放 58万 · 弹幕 2.4k',
+      sn: '简介：用卫星图俯瞰南溟海各环礁' },
+    { type: 'ad', t: '环礁科考装备租赁 | 无人机+采样设备', src: 'www.xxx-survey.com', cat: '设备' },
+    { type: 'cloud', words: [['潟湖生态','atoll'],['暖水海洋地形','warm'],['南溟海环礁分布','southmere'],['珊瑚礁监测','coral'],['海洋升温监测','crisis']] }
+  ],
+  bleach: [
+    { type: 'baike', t: '白化病（albinism）', src: '医学百科', link: 'baike_albinism.html',
+      sn: '一种先天性皮肤病，患者皮肤、毛发、眼睛缺乏黑色素……遗传性疾病，与环境污染无关……' },
+    { type: 'baike', t: '植物白化', src: '农业百科', link: 'baike_plantbleach.html',
+      sn: '植物叶绿素缺失现象，常见于玉米、水稻幼苗……与基因突变有关……' },
+    { type: 'baike', t: '珊瑚白化（coral bleaching）', src: '海洋生物学百科', link: 'science_bleach.html',
+      sn: '珊瑚受环境压力（水温升高、盐度变化、光照过强、污染等）影响，排出体内共生虫黄藻，失去色彩而显露白色骨骼的现象。……白化初期珊瑚仍存活，但失去能量来源，礁体轮廓随之萎缩、缩小——南溟诸岛、东南亚海域、大堡环礁均是高发区。' },
+    { type: 'news', t: '2024年第四次全球珊瑚白化事件：南溟海重灾区', src: '环球视野', date: '2024-09-20',
+      sn: '全球珊瑚礁监测网络宣布第四次全球性白化事件，南溟海珊瑚礁白化覆盖率……' },
+    { type: 'news', t: '南溟海珊瑚白化监测报告：部分环礁潟湖白化超 60%', src: '国家科学院', date: '2024-09-12',
+      sn: '国家科学院南溟所发布最新监测报告，南溟海多个环礁潟湖出现严重白化……' },
+    { type: 'tieba', bar: '海洋生物吧', t: '珊瑚白化到底是病还是自然现象？', reply: '487 回复',
+      sn: '和同学争论，求科普……' },
+    { type: 'zhihu', t: '珊瑚白化后能恢复吗？', src: '知乎 · 回答 267 · 赞同 6.2k',
+      sn: '答：白化珊瑚在水温回落后的恢复率仅 30-50%……' },
+    { type: 'video', t: '南溟海珊瑚白化实拍：白色斑块在蓝色海水中格外显眼', up: '国家地理', stat: '播放 56万 · 弹幕 2.8k',
+      sn: '简介：2024年南溟海某环礁白化实拍' },
+    { type: 'ad', t: '海洋保护志愿者招募 | 珊瑚礁修复', src: 'www.xxx-reef.com', cat: '公益' },
+    { type: 'cloud', words: [['海洋升温监测','crisis'],['暖水海域生态','warm'],['海洋热浪','crisis'],['珊瑚礁修复技术','crisis'],['海洋保护区','southmere']] }
+  ],
+  warm: [
+    { type: 'baike', t: '暖流', src: '地理百科', link: 'baike_warmcurrent.html',
+      sn: '自低纬流向高纬的海流，如黑潮、墨西哥湾流……' },
+    { type: 'baike', t: '暖水海域', src: '海洋学百科', link: 'baike_warmsea.html',
+      sn: '海洋表层水温常年高于 20℃（部分定义以 26℃ 为界）的海域，主要分布在赤道附近、南北纬 30° 之间的低纬度区域。……我国南溟诸岛（约 N15°–N20°，最南至 N3° 附近）是典型暖水珊瑚礁海域。' },
+    { type: 'news', t: '赤道太平洋海温异常升高，厄尔尼诺预警升级', src: '气象局', date: '2024-07-15',
+      sn: '赤道中东太平洋海表温度较常年偏高 1.8℃，已达强厄尔尼诺标准……' },
+    { type: 'news', t: '我国低纬度海域盘点：南溟诸岛的纬度范围', src: '国家地理', date: '2024-05-22',
+      sn: '我国低纬度海域主要集中在南溟海，南溟诸岛纬度范围大致在 N3°-N20° 之间……' },
+    { type: 'tieba', bar: '地理吧', t: '为什么越靠近赤道，海水越暖？', reply: '562 回复',
+      sn: '地理课要交作业，求大佬讲讲……' },
+    { type: 'zhihu', t: '纬度和海水温度到底是什么关系？赤道一定最暖吗？', src: '知乎 · 回答 156 · 赞同 3.8k',
+      sn: '答：总体纬度越低水温越高，但洋流、季节、厄尔尼诺都会扰动。赤道附近表层水温常年 26-30℃……' },
+    { type: 'video', t: '赤道附近的海为什么最暖？3分钟搞懂纬度与海温', up: '地理小课堂', stat: '播放 28万 · 弹幕 1.1k',
+      sn: '简介：纬度不是唯一因素，但确实是最基础的' },
+    { type: 'ad', t: '南洋群岛国海岛游 | 赤道暖水航线', src: 'www.xxx-tropical.com', cat: '旅游' },
+    { type: 'cloud', words: [['赤道海域','equator'],['低纬度','equator'],['厄尔尼诺','equator'],['夜光藻','noct'],['珊瑚礁分布','coral']] }
+  ],
+  glow: [
+    { type: 'baike', t: '生物发光', src: '生物学百科', link: 'baike_biolight.html',
+      sn: '生物体通过化学反应产生光的现象，见于萤火虫、深海鱼类、部分浮游生物……' },
+    { type: 'baike', t: '发光藻', src: '海洋生物学百科', link: 'science_algae.html',
+      sn: '发光藻是一类能发出微光的海洋浮游生物，退潮之后，岸边偶尔能看到一片一片的微光。……水温 26℃ 以上的暖水、珊瑚礁海域——满足这些条件的地方，夜里才容易见到"海火"。……夜间观之如白色光点在蓝色海水中喧嚣。' },
+    { type: 'news', t: '南溟海某潟湖夜光藻赤潮记录：夜间整片海面如梦似幻', src: '国家地理', date: '2024-08-10',
+      sn: '科考队在南溟海某环礁潟湖夜间记录到夜光藻赤潮，采样显示水温 28.5℃……' },
+    { type: 'news', t: '平洲岛蓝眼泪大爆发！4月至今已出现 20 余次', src: '南安日报', date: '2024-05-25',
+      sn: '今年平洲岛蓝眼泪季提前到来，爆发频率为近五年最高……' },
+    { type: 'tieba', bar: '平洲岛吧', t: '2024蓝眼泪预测贴！每天更新', reply: '3.2k 回复',
+      sn: '今年蓝眼泪季来了，每天更新预报和实况……' },
+    { type: 'zhihu', t: '蓝眼泪真的是眼泪吗？为什么只在夜里发光？', src: '知乎 · 回答 234 · 赞同 5.6k',
+      sn: '答：夜光藻白天也存在，但阳光太强看不出。夜里受水流扰动才会触发荧光素反应……' },
+    { type: 'video', t: '蓝眼泪大爆发！实拍南溟海潟湖夜光藻', up: '海洋纪录片', stat: '播放 67万 · 弹幕 3.2k',
+      sn: '简介：南溟海某环礁潟湖夜间实拍，整片海在发光' },
+    { type: 'ad', t: '平洲岛蓝眼泪追泪团 | 4-8月限定', src: 'www.xxx-lan.com', cat: '旅游' },
+    { type: 'cloud', words: [['蓝眼泪','noct'],['海火','haiguo'],['暖水海域','warm'],['南溟诸岛','southmere'],['观测季节与潮汐','noct']] }
+  ],
+  coast: [
+    { type: 'baike', t: '海岸线', src: '地理百科', link: 'baike_coastline.html',
+      sn: '陆地与海洋的交界线，受海蚀、潮汐、沉积作用影响……' },
+    { type: 'news', t: '我国海岸线修测成果发布：全长约 3.2 万公里', src: '国讯社', date: '2024-04-10',
+      sn: '新一轮海岸线修测完成，基岩海岸、砂质海岸与淤泥质海岸长度占比公布……' },
+    { type: 'tieba', bar: '地理吧', t: '海岸线是怎么划分和测绘的？', reply: '143 回复',
+      sn: '如题，课本上说得不清楚……' },
+    { type: 'video', t: '我国海岸线有多长？一路向北看海', up: '影像志', stat: '播放 21万 · 弹幕 680',
+      sn: '简介：沿海公路随拍' }
+  ],
+  atoll: [
+    { type: 'baike', t: '海岸线', src: '地理百科', link: 'baike_coastline.html',
+      sn: '陆地与海洋的交界线，受海蚀、潮汐、沉积作用影响……' },
+    { type: 'baike', t: '潟湖', src: '海洋学百科', link: 'baike_lagoon.html',
+      sn: '被沙嘴、珊瑚礁或环礁部分或完全围封的浅水海域……' },
+    { type: 'baike', t: '环礁（atoll）', src: '海洋地质学百科', link: 'baike_atoll.html',
+      sn: '环礁是海洋中呈环状分布的珊瑚礁，礁体呈环状或马蹄状包围着一片浅水潟湖，外围迎海，内圈抱水。……中部潟湖相对平静，水温受礁体环绕影响往往高于外海，故有"暖洋"之称。' },
+    { type: 'news', t: '南溟海环礁潟湖生态调查：暖水"池塘"效应明显', src: '海洋报', date: '2024-07-25',
+      sn: '环礁潟湖因被礁体环绕，水温往往比外海高 1-3℃……' },
+    { type: 'tieba', bar: '地质吧', t: '岸礁、堡礁、环礁怎么区分？', reply: '348 回复',
+      sn: '如题，地质课要分清楚，求大佬科普……' },
+    { type: 'zhihu', t: '潟湖和环礁是什么关系？', src: '知乎 · 回答 189 · 赞同 3.9k',
+      sn: '答：环礁中央的那片浅水就是潟湖，礁盘缺口是它与外海连通的口门……' },
+    { type: 'video', t: '从太空看南溟诸岛：环礁卫星图合集', up: '地图看世界', stat: '播放 58万 · 弹幕 2.4k',
+      sn: '简介：用卫星图俯瞰南溟海各环礁' },
+    { type: 'ad', t: '西溟邮轮旅行 | 4天3晚看环礁', src: 'www.xxx-xisha.com', cat: '邮轮' },
+    { type: 'cloud', words: [['环礁形成','atollform'],['达尔文沉降理论','atollform'],['南溟诸岛','southmere'],['珊瑚礁分布规律','coral'],['海洋保护区','southmere']] }
+  ],
+  coral: [
+    { type: 'baike', t: '珊瑚', src: '海洋生物学百科', link: 'baike_coral.html',
+      sn: '刺胞动物门珊瑚虫纲生物的统称……' },
+    { type: 'baike', t: '珊瑚虫', src: '海洋生物学百科', link: 'baike_coralpolyp.html',
+      sn: '珊瑚的基本构成生物，分泌石灰质骨骼……' },
+    { type: 'baike', t: '珊瑚礁（coral reef）', src: '海洋地质学百科', link: 'baike_coralreef.html',
+      sn: '由造礁珊瑚骨骼长期堆积形成的海底礁体，是海洋中生物多样性最高的生态系统之一。……环礁：呈环状包围潟湖，多见于开阔海域，又称珊瑚环礁。……近年来受海水升温影响，南溟海珊瑚礁白化现象加剧。' },
+    { type: 'news', t: '南溟诸岛珊瑚礁修复工程启动，预计 5 年恢复', src: '民声日报', date: '2024-08-20',
+      sn: '资源主管部门启动南溟诸岛珊瑚礁修复专项……' },
+    { type: 'news', t: '我国在南溟诸岛设立海洋保护区，覆盖主要环礁', src: '国讯社', date: '2024-07-08',
+      sn: '新设保护区涵盖永屿环礁、宣屿环礁等核心区域……' },
+    { type: 'tieba', bar: '海洋生物吧', t: '家里鱼缸能养珊瑚吗？', reply: '926 回复',
+      sn: '新手入坑求指导……' },
+    { type: 'zhihu', t: '珊瑚是动物还是植物？', src: '知乎 · 回答 342 · 赞同 5.1k',
+      sn: '答：是动物，刺胞动物门珊瑚虫纲，靠虫黄藻共生获得能量……' },
+    { type: 'video', t: '珊瑚产卵实拍：海底下的星海', up: '国家地理', stat: '播放 39万 · 弹幕 1.7k',
+      sn: '简介：一年一度的珊瑚产卵奇观' },
+    { type: 'ad', t: '海洋地质科普书《环礁与珊瑚礁》', src: 'www.xxx-book.com', cat: '图书' },
+    { type: 'cloud', words: [['白化现象','bleach'],['环礁','atoll'],['潟湖','atoll'],['暖水海域','warm'],['海洋保护区','southmere']] }
+  ],
+  equator: [
+    { type: 'baike', t: '赤道', src: '地理百科', link: 'baike_equator.html',
+      sn: '地球表面南北纬 0° 的纬线，将地球分为南北两半球。赤道地区常年阳光直射，地表温度最高，海水表层温度常年 26℃ 以上。',
+      tags: '地理 / 纬度 / 热带' },
+    { type: 'baike', t: '低纬度', src: '地理百科', link: 'baike_lowlat.html',
+      sn: '通常指南北纬 30° 之间的区域，阳光直射或近直射，全年高温，是珊瑚礁、红树林等热带海洋生物的主要分布区。',
+      tags: '地理 / 热带 / 纬度带' },
+    { type: 'news', t: '赤道太平洋海温异常升高，厄尔尼诺预警升级', src: '气象局', date: '2024-07-15',
+      sn: '赤道中东太平洋海表温度较常年偏高 1.8℃，已达强厄尔尼诺标准……' },
+    { type: 'news', t: '低纬度珊瑚礁生态系统面临升温压力', src: '国家科学院', date: '2024-09-08',
+      sn: '低纬度海域虽然一直是珊瑚礁的"避难所"，但今年海水温度异常……' },
+    { type: 'tieba', bar: '地理吧', t: '赤道附近的国家有哪些？为什么都很热？', reply: '562 回复',
+      sn: '地理课要交作业，求大佬列一下……' },
+    { type: 'zhihu', t: '纬度和海水温度到底是什么关系？赤道一定最暖吗？', src: '知乎 · 回答 156 · 赞同 3.8k',
+      sn: '答：总体纬度越低水温越高，但洋流、季节、厄尔尼诺都会扰动。赤道附近表层水温常年 26-30℃，是珊瑚礁发育的核心区……' },
+    { type: 'video', t: '赤道附近的海为什么最暖？3分钟搞懂纬度与海温', up: '地理小课堂', stat: '播放 28万 · 弹幕 1.1k',
+      sn: '简介：纬度不是唯一因素，但确实是最基础的' },
+    { type: 'news', t: '我国低纬度海域有哪些？南溟诸岛的纬度范围盘点', src: '国家地理', date: '2024-05-22',
+      sn: '我国低纬度海域主要集中在南溟海，最南至南屿暗礁（约 N3°），南溟诸岛纬度范围大致在 N3°-N20° 之间……' },
+    { type: 'news', t: '热带海域生物多样性报告：低纬度是海洋物种"诺亚方舟"', src: '自然期刊 中文', date: '2024-08-30',
+      sn: '研究显示，低纬度热带海域承载了全球 70% 以上的海洋物种……' },
+    { type: 'ad', t: '赤道国家旅行攻略 | 南洋群岛国/马尔达群岛/塞尔群岛', src: 'www.xxx-tropical.com', cat: '旅游' },
+    { type: 'cloud', words: [['海水温度分布','warm'],['纬度带划分','equator'],['热带海洋生态','equator'],['洋流影响','warm'],['厄尔尼诺','equator'],['季节性海温变化','warm'],['海洋生物分布','coral']] }
+  ],
+  noct: [
+    { type: 'baike', t: '夜光藻', src: '海洋生物学百科', link: 'baike_noctiluca.html',
+      sn: '一种大型单细胞甲藻，广泛分布于温带和热带海域。细胞内含有荧光素，受水流扰动时会发出蓝色荧光，民间俗称"蓝眼泪"。\n夜光藻最适水温 22-28℃，在 26℃ 以上暖水中易形成赤潮。常见于近岸、潟湖、珊瑚礁海域。',
+      tags: '海洋生物 / 甲藻 / 生物发光', see: '发光藻 / 蓝眼泪 / 赤潮 / 珊瑚礁' },
+    { type: 'baike', t: '蓝眼泪', src: '民俗文化百科', link: 'baike_bluetear.html',
+      sn: '民间对夜光藻发光现象的浪漫化称呼，因夜间海面泛起蓝色荧光如泪滴而得名。我国主要观测点：平洲岛、马屿、南溟海部分潟湖。最佳观测季节为 4-8 月暖水期。',
+      tags: '海洋现象 / 民俗 / 观光' },
+    { type: 'news', t: '平洲岛蓝眼泪大爆发！4月至今已出现 20 余次', src: '南安日报', date: '2024-05-25',
+      sn: '今年平洲岛蓝眼泪季提前到来，爆发频率为近五年最高……' },
+    { type: 'news', t: '南溟海某潟湖夜光藻赤潮记录：夜间整片海面如梦似幻', src: '国家地理', date: '2024-08-10',
+      sn: '科考队在南溟海某环礁潟湖夜间记录到夜光藻赤潮，采样显示水温 28.5℃……' },
+    { type: 'tieba', bar: '平洲岛吧', t: '2024蓝眼泪预测贴！每天更新', reply: '3.2k 回复',
+      sn: '今年蓝眼泪季来了，每天更新预报和实况……' },
+    { type: 'zhihu', t: '蓝眼泪真的是眼泪吗？为什么只在夜里发光？', src: '知乎 · 回答 234 · 赞同 5.6k',
+      sn: '答：夜光藻白天也存在，但阳光太强看不出。夜里受水流扰动才会触发荧光素反应……' },
+    { type: 'video', t: '蓝眼泪大爆发！实拍南溟海潟湖夜光藻', up: '海洋纪录片', stat: '播放 67万 · 弹幕 3.2k',
+      sn: '简介：南溟海某环礁潟湖夜间实拍，整片海在发光' },
+    { type: 'video', t: '夜光藻为什么会发光？显微镜下看清楚', up: '博物杂志', stat: '播放 45万 · 弹幕 1.8k',
+      sn: '简介：放大 400 倍看夜光藻的发光机制' },
+    { type: 'news', t: '夜光藻赤潮或预示海水升温，专家提醒', src: '健康报', date: '2024-06-20',
+      sn: '夜光藻大量繁殖虽美，但通常是暖水+富营养化的信号……' },
+    { type: 'news', t: '马屿蓝眼泪入选全球最美生物奇观', src: '国家地理', date: '2024-03-30',
+      sn: '某国国家地理评选全球十大生物发光奇观……' },
+    { type: 'ad', t: '平洲岛蓝眼泪追泪团 | 4-8月限定', src: 'www.xxx-lan.com', cat: '旅游' },
+    { type: 'cloud', words: [['生物发光机制','glow'],['赤潮现象','noct'],['海洋浮游生物','glow'],['暖水海洋生物','warm'],['海洋生态指示','glow'],['观测季节与潮汐','noct']] }
+  ],
+  southmere: [
+    { type: 'baike', t: '南溟诸岛', src: '地理百科', link: 'baike_southmere.html',
+      sn: '南溟海中岛、礁、沙、滩的总称，分东沙、西溟、中沙、南洲四大群岛。南溟诸岛以珊瑚环礁为主要礁体类型，是我国珊瑚礁分布最密集的区域。\n南溟诸岛纬度范围约 N3°-N20°，表层水温常年 25-30℃，是典型的暖水珊瑚礁海域。',
+      tags: '地理 / 群岛 / 珊瑚礁', see: '西溟群岛 / 南洲群岛 / 环礁 / 珊瑚礁' },
+    { type: 'baike', t: '西溟群岛', src: '地理百科', link: 'baike_ximi.html',
+      sn: '南溟诸岛四大群岛之一，由宣德群岛、永乐群岛等组成，主要礁体为环礁。代表性环礁：永屿环礁、宣屿环礁、东屿环礁。',
+      tags: '地理 / 南溟海 / 环礁' },
+    { type: 'baike', t: '永屿环礁', src: '地理百科', link: 'baike_yongyu.html',
+      sn: '西溟群岛西部的大型环礁，由多个岛礁环绕一个潟湖组成。潟湖水温高于外海，是珊瑚和夜光藻的典型生境。',
+      tags: '地理 / 环礁 / 西溟' },
+    { type: 'news', t: '西溟永屿环礁科考：潟湖白化覆盖率创新高', src: '国家科学院', date: '2024-09-15',
+      sn: '国家科学院南溟所监测显示，永屿环礁潟湖珊瑚白化覆盖率已达 47%……' },
+    { type: 'news', t: '南溟诸岛珊瑚礁修复工程启动，预计 5 年恢复', src: '民声日报', date: '2024-08-20',
+      sn: '资源主管部门启动南溟诸岛珊瑚礁修复专项……' },
+    { type: 'tieba', bar: '海岛吧', t: '想去西溟旅游怎么去？需要什么手续？', reply: '1.4k 回复',
+      sn: '听说西溟可以坐邮轮去，求攻略……' },
+    { type: 'zhihu', t: '南溟诸岛为什么都是环礁？怎么形成的？', src: '知乎 · 回答 312 · 赞同 7.8k',
+      sn: '答：南溟诸岛地处热带暖水区，造礁珊瑚长期在火山岛周围生长，火山岛下沉后珊瑚持续向上生长，形成环礁……' },
+    { type: 'video', t: '从太空看南溟诸岛：环礁卫星图合集', up: '地图看世界', stat: '播放 58万 · 弹幕 2.4k',
+      sn: '简介：用卫星图俯瞰南溟海各环礁，每个都是大自然的艺术品' },
+    { type: 'video', t: '西溟永屿环礁水下实拍：色彩斑斓的珊瑚世界', up: '国家地理', stat: '播放 42万 · 弹幕 1.9k',
+      sn: '简介：永屿环礁潟湖水下实拍' },
+    { type: 'news', t: '南洲群岛珊瑚礁白化告急，多环礁出现重度白化', src: '涌潮新闻', date: '2024-09-25',
+      sn: '南洲多个环礁潟湖珊瑚白化严重，部分区域已无活珊瑚……' },
+    { type: 'news', t: '我国在南溟诸岛设立海洋保护区，覆盖主要环礁', src: '国讯社', date: '2024-07-08',
+      sn: '新设保护区涵盖永屿环礁、宣屿环礁等核心区域……' },
+    { type: 'ad', t: '西溟邮轮旅行 | 4天3晚看环礁', src: 'www.xxx-xisha.com', cat: '邮轮' },
+    { type: 'cloud', words: [['热带群岛地理','southmere'],['珊瑚礁分布规律','coral'],['海洋保护区','southmere'],['火山岛沉降','atollform'],['潟湖生态','atoll'],['暖水海洋地形','warm']] }
+  ],
+  atollform: [
+    { type: 'baike', t: '环礁的形成', src: '海洋地质学百科', link: 'baike_atollform.html',
+      sn: '环礁的形成一般经历三个阶段（达尔文沉降理论，1842）：\n1. 火山岛周围生长岸礁\n2. 岛屿缓慢沉降，珊瑚持续向上生长，岸礁演化为堡礁\n3. 岛屿完全沉入水下，珊瑚继续向上生长形成环礁，中间残留潟湖\n这一理论直到 1950 年代在北礁环礁钻探证实（钻穿 1400m 珊瑚礁岩层后才遇到火山基岩）。',
+      tags: '地质学 / 珊瑚礁 / 达尔文' },
+    { type: 'baike', t: '达尔文沉降理论', src: '地质学百科', link: 'baike_darwin.html',
+      sn: '达尔文 1842 年提出的环礁成因假说，认为环礁是火山岛缓慢沉降、造礁珊瑚持续向上生长的结果。',
+      tags: '地质学 / 假说 / 达尔文' },
+    { type: 'news', t: '北礁环礁钻探 70 周年：达尔文理论终获证实', src: '科学月刊', date: '2024-04-18',
+      sn: '1954 年北礁环礁钻探证实达尔文 1842 年的预测……' },
+    { type: 'news', t: '南溟海环礁形成年龄测定：最古老者超 2000 万年', src: '国家科学院', date: '2024-06-12',
+      sn: '国家科学院对南溟海多个环礁进行珊瑚礁岩心测年……' },
+    { type: 'tieba', bar: '地质吧', t: '岸礁、堡礁、环礁怎么区分？', reply: '348 回复',
+      sn: '如题，地质课要分清楚，求大佬科普……' },
+    { type: 'zhihu', t: '为什么马尔达群岛全是环礁？它以前也是火山岛吗？', src: '知乎 · 回答 198 · 赞同 4.5k',
+      sn: '答：马尔达群岛 26 个环礁都是火山岛沉降后形成的，和南溟诸岛、北礁环礁是同一机制……' },
+    { type: 'video', t: '环礁是怎么形成的？达尔文当年就猜对了', up: '地质小课堂', stat: '播放 38万 · 弹幕 1.6k',
+      sn: '简介：从火山岛到环礁，需要千万年' },
+    { type: 'video', t: '从卫星看南溟海环礁演化：3D 动画演示', up: '地图看世界', stat: '播放 25万 · 弹幕 1.2k',
+      sn: '简介：用卫星图+3D演示南溟海环礁的形成过程' },
+    { type: 'news', t: '全球变暖加速环礁沉降？珊瑚生长追不上海平面上升', src: '环球视野', date: '2024-08-05',
+      sn: '研究显示，部分太平洋环礁正面临"沉降快于生长"的危机……' },
+    { type: 'news', t: '南溟海环礁潟湖生态调查：暖水"池塘"效应明显', src: '海洋报', date: '2024-07-25',
+      sn: '环礁潟湖因被礁体环绕，水温往往比外海高 1-3℃……' },
+    { type: 'ad', t: '海洋地质科普书 | 环礁与珊瑚礁', src: 'www.xxx-book.com', cat: '图书' },
+    { type: 'cloud', words: [['火山岛沉降','atollform'],['珊瑚生长速度','coral'],['海平面变化','atollform'],['地质年代学','atollform'],['潟湖生态','atoll'],['暖水池塘效应','atollform']] }
+  ],
+  crisis: [
+    { type: 'baike', t: '珊瑚白化危机', src: '海洋生态百科', link: 'baike_bleachcrisis.html',
+      sn: '自 1998 年全球首次大规模珊瑚白化以来，白化事件频率和规模持续升级。2024 年第四次全球性白化事件正在进行，南溟海、大堡环礁、加勒海均受影响。\n珊瑚白化的直接原因是海水持续升温（>28℃ 数周）导致虫黄藻逃离。白化后珊瑚仍存活，但若水温不降，2-3 个月内死亡。',
+      tags: '海洋生态 / 环境危机 / 珊瑚礁' },
+    { type: 'news', t: '2024年第四次全球珊瑚白化事件：南溟海重灾区', src: '环球视野', date: '2024-09-20',
+      sn: '全球珊瑚礁监测网络宣布第四次全球性白化事件，南溟海珊瑚礁白化覆盖率……' },
+    { type: 'news', t: '南溟海珊瑚白化监测报告：部分环礁潟湖白化超 60%', src: '国家科学院', date: '2024-09-12',
+      sn: '国家科学院南溟所发布最新监测报告，南溟海多个环礁潟湖出现严重白化……' },
+    { type: 'news', t: '珊瑚白化后能恢复吗？科学家：取决于水温是否回落', src: '自然期刊 中文', date: '2024-08-15',
+      sn: '研究显示，白化珊瑚在水温回落后的恢复率仅 30-50%……' },
+    { type: 'tieba', bar: '海洋生物吧', t: '珊瑚白化到底是病还是自然现象？', reply: '487 回复',
+      sn: '和同学争论，求科普……' },
+    { type: 'zhihu', t: '珊瑚白化对我们普通人有什么影响？', src: '知乎 · 回答 267 · 赞同 6.2k',
+      sn: '答：珊瑚礁养育了全球 25% 的海洋物种，白化意味着整个生态系统的崩溃……' },
+    { type: 'video', t: '珊瑚白化前后对比，看完心都碎了', up: '海洋纪录片', stat: '播放 89万 · 弹幕 4.5k',
+      sn: '简介：同一片珊瑚礁白化前后的震撼对比' },
+    { type: 'video', t: '南溟海珊瑚白化实拍：白色礁体在蓝色海水中格外显眼', up: '国家地理', stat: '播放 56万 · 弹幕 2.8k',
+      sn: '简介：2024年南溟海某环礁白化实拍，白色斑块触目惊心' },
+    { type: 'news', t: '我国启动南溟海珊瑚礁修复工程，移植珊瑚存活率 75%', src: '民声日报', date: '2024-09-18',
+      sn: '国家科学院南溟所在西溟永屿环礁开展珊瑚修复……' },
+    { type: 'ad', t: '海洋保护志愿者招募 | 珊瑚礁修复', src: 'www.xxx-reef.com', cat: '公益' },
+    { type: 'cloud', words: [['海洋升温监测','crisis'],['共生藻机制','bleach'],['生态系统恢复力','crisis'],['暖水海洋生态危机','crisis'],['珊瑚礁修复技术','crisis'],['海洋热浪','crisis']] }
+  ],
+  island: [
+    { type: 'news', t: '我国十大最美无人岛：南溟海占半数', src: '国家地理', date: '2024-04-20',
+      sn: '我国现有无居民海岛超 1 万个，南溟诸岛中无人岛占比超 90%……' },
+    { type: 'news', t: '男子私自登无人岛探险失联 3 天获救', src: '国视新闻', date: '2024-08-12',
+      sn: '一名户外爱好者未经批准登上某无人岛后失联，搜救队……' },
+    { type: 'tieba', bar: '户外吧', t: '想去南溟海无人岛探险，合法吗？怎么申请？', reply: '932 回复',
+      sn: '如题，听说南溟海有很多无人岛，能不能去……' },
+    { type: 'zhihu', t: '我国的无人岛能随便上去吗？', src: '知乎 · 回答 178 · 赞同 4.2k',
+      sn: '答：不能。无居民海岛属于国家所有，登岛需经海洋主管部门批准，部分军事管控区域严禁靠近……' },
+    { type: 'video', t: '我国十大无人岛，南溟海占了几个', up: '地图看世界', stat: '播放 45万 · 弹幕 2.1k',
+      sn: '简介：盘点我国最美无人岛' },
+    { type: 'news', t: '南溟海某无人岛礁被发现有珍稀海龟产卵', src: '国讯社', date: '2024-07-30',
+      sn: '科考队在南溟海某无人岛礁发现绿海龟产卵场……' },
+    { type: 'news', t: '海岛旅行新趋势：从网红岛到原始无人岛', src: '涌潮新闻', date: '2024-06-15',
+      sn: '近年来，越来越多户外爱好者将目光投向原始无人岛……' },
+    { type: 'ad', t: '海岛探险装备 | 卫星电话+净水器', src: 'www.xxx-outdoor.com', cat: '户外' },
+    { type: 'cloud', words: [['海岛地理','island'],['岛屿生态','island'],['户外安全','island'],['海洋保护区','southmere'],['热带岛屿分布','equator'],['无人岛管理','island']] }
+  ],
+  haiguo: [
+    { type: 'baike', t: '海火', src: '古籍/民俗百科', link: 'baike_haiguo.html',
+      sn: '古人对海面夜间发光现象的称呼，最早见于《本草纲目》《岭表录异》等古籍。现代科学证实，"海火"多为夜光藻（发光藻）受水流扰动发出的蓝色荧光。\n古籍记载多见于南溟海、东海夏季暖水期，与今日"蓝眼泪"现象一致。',
+      tags: '民俗 / 古籍 / 海洋现象' },
+    { type: 'news', t: '古籍中的"海火"原来是夜光藻，学者考证', src: '读书报', date: '2024-05-15',
+      sn: '海洋生物学家与历史学家合作考证，确认古籍中的"海火"即夜光藻发光……' },
+    { type: 'news', t: '《岭表录异》记载的南溟海海火：千年前的蓝眼泪', src: '涌潮新闻·历史', date: '2024-06-08',
+      sn: '唐代刘恂《岭表录异》中多次记载南溟海夜见"海火"……' },
+    { type: 'tieba', bar: '古籍吧', t: '古人是怎么记录海火现象的？', reply: '234 回复',
+      sn: '求科普，古人见到海火会不会觉得是鬼神……' },
+    { type: 'zhihu', t: '古人看到的"海火"是什么？是真的吗？', src: '知乎 · 回答 145 · 赞同 3.2k',
+      sn: '答：是真的，就是夜光藻。古人不知道机制，但记录准确。南溟海、东海夏季暖水期常见……' },
+    { type: 'video', t: '古籍里的"海火"到底是什么？千年之谜解开', up: '历史冷知识', stat: '播放 32万 · 弹幕 1.5k',
+      sn: '简介：从《本草纲目》到现代海洋生物学' },
+    { type: 'news', t: '南溟海科考复现"海火"奇观，与古籍记载吻合', src: '海洋报', date: '2024-08-22',
+      sn: '科考队在南溟海某环礁潟湖夜间记录到密集"海火"现象……' },
+    { type: 'news', t: '蓝眼泪的前世今生：从"海火"到网红奇观', src: '国家地理', date: '2024-04-25',
+      sn: '一千年前叫"海火"，今天叫"蓝眼泪"，其实是同一种现象……' },
+    { type: 'ad', t: '《我国古代海洋志》| 海火记载合集', src: 'www.xxx-book.com', cat: '图书' },
+    { type: 'cloud', words: [['古代海洋记载','haiguo'],['民俗现象科学考证','haiguo'],['海洋生物发光','glow'],['暖水季节现象','warm'],['南溟海历史地理','southmere']] }
+  ],
+  comms: [
+    { type: 'news', t: '我国远海移动通信覆盖扩展，但部分南溟海偏远岛礁仍无信号', src: '通信主管部门', date: '2024-08-30',
+      sn: '截至目前，我国近海 4G 信号覆盖率超 90%，但南溟海部分偏远岛礁……' },
+    { type: 'news', t: '渔民出海失联事件频发，专家呼吁配备卫星电话', src: '国视新闻', date: '2024-09-05',
+      sn: '今年已发生 7 起渔民出海失联事件，多数因手机无信号……' },
+    { type: 'tieba', bar: '航海吧', t: '去南溟海远海作业，手机信号能到哪？', reply: '678 回复',
+      sn: '如题，准备去南洲作业，手机还能用吗……' },
+    { type: 'zhihu', t: '海上手机信号能覆盖多远？远海怎么办？', src: '知乎 · 回答 312 · 赞同 7.8k',
+      sn: '答：近海 30-50 海里有岸基信号，远海基本无服务，需卫星电话。南溟海部分偏远环礁潟湖内完全无信号……' },
+    { type: 'video', t: '海上手机没信号怎么办？卫星电话实测', up: '航海老司机', stat: '播放 38万 · 弹幕 1.8k',
+      sn: '简介：卫星通信系统横评' },
+    { type: 'news', t: '科考队南溟海远海作业：每天只有 2 小时有信号', src: '海洋报', date: '2024-07-12',
+      sn: '科考船在南溟海某偏远海域作业期间，每天仅有 2 小时窗口能与陆地联系……' },
+    { type: 'news', t: '海岛旅行安全指南：无信号区域如何求救', src: '健康报', date: '2024-06-25',
+      sn: '出海前必备：卫星电话、应急信标、求生筏……' },
+    { type: 'ad', t: '卫星电话套餐 | 远海作业专用', src: 'www.xxx-sat.com', cat: '通信' },
+    { type: 'cloud', words: [['远洋通信技术','comms'],['海岛探险安全','island'],['卫星通信对比','comms'],['海上求救流程','comms'],['偏远海域覆盖','comms']] }
+  ]
+};
+var FALLBACK_SN = {
+  combo: '没有找到更多相关结果。', none: '抱歉，没有找到与“' + '”相关的结果。'
+};
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function renderEntry(r) {
+  return '<div class="r"><h3><a href="' + r.link + '">' + esc(r.t) + '</a></h3>' +
+    '<div class="src">' + esc(r.src) + '<span>www.' + r.link.replace('.html', '') + '</span></div>' +
+    '<div class="sn">' + esc(r.sn).replace(/\n/g, '<br>') + '</div></div>';
+}
+function renderCard(c) {
+  switch (c.type) {
+    case 'baike':
+      return '<div class="r baike"><h3><a href="' + c.link + '">' + esc(c.t) + '</a></h3>' +
+        '<div class="src">' + esc(c.src) + '<span>baike.' + c.link.replace('.html', '').replace('baike_', '') + '</span></div>' +
+        '<div class="sn">' + esc(c.sn).replace(/\n/g, '<br>') + '</div>' +
+        (c.tags ? '<div class="tags">词条标签：' + esc(c.tags) + '</div>' : '') +
+        (c.see ? '<div class="tags">相关词条：' + esc(c.see) + '</div>' : '') +
+        '</div>';
+    case 'news':
+      return '<div class="r"><div class="nt">' + esc(c.t) + '</div>' +
+        '<div class="src">' + esc(c.src) + '<span>' + esc(c.date) + '</span></div>' +
+        '<div class="sn">' + esc(c.sn) + '</div></div>';
+    case 'tieba':
+      return '<div class="r"><div class="nt">【' + esc(c.bar) + '】' + esc(c.t) + '</div>' +
+        '<div class="src">' + esc(c.bar) + '<span>' + esc(c.reply) + '</span></div>' +
+        '<div class="sn">' + esc(c.sn) + '</div></div>';
+    case 'zhihu':
+      return '<div class="r"><div class="nt">' + esc(c.t) + '</div>' +
+        '<div class="src">' + esc(c.src) + '</div>' +
+        '<div class="sn">' + esc(c.sn) + '</div></div>';
+    case 'video':
+      return '<div class="r"><div class="nt">📺 ' + esc(c.t) + '</div>' +
+        '<div class="src">UP主：' + esc(c.up) + '<span>' + esc(c.stat) + '</span></div>' +
+        '<div class="sn">' + esc(c.sn) + '</div></div>';
+    case 'ad':
+      return '<div class="r ad"><div class="nt">【广告】' + esc(c.t) + '</div>' +
+        '<div class="src">' + esc(c.src) + '<span>' + esc(c.cat) + '</span></div></div>';
+    case 'cloud':
+      var links = c.words.map(function (w) {
+        return '<a href="search_results.html?q=' + encodeURIComponent(w[0]) + '&g=' + w[1] + '">' + esc(w[0]) + '</a>';
+      }).join('');
+      return '<div class="cloud">相关搜索：' + links + '</div>';
+  }
+  return '';
+}
+function render(q, list) {
+  var stat = document.getElementById('stat');
+  var res = document.getElementById('res');
+  var count = 0;
+  if (list) list.forEach(function (r) { if (r.type !== 'cloud') count++; });
+  stat.textContent = '为您找到相关结果约 ' + count + ' 条';
+  if (!list || !list.length) {
+    res.innerHTML = '<div class="none">抱歉，没有找到与 "' + esc(q) + '" 相关的结果。</div>';
+    return;
+  }
+  var html = '';
+  list.forEach(function (r) {
+    html += r.type ? renderCard(r) : renderEntry(r);
+  });
+  res.innerHTML = html;
+}
+/* 页内搜索路由表（与 browser.html SEARCH_GROUPS 同源同序，维护时两处同步； GENERIC_PAT 干扰词走通用结果页） */
+var MATCH = [
+  [ /珊瑚环礁|环礁[^\u4e00-\u9fa5]{0,4}(白化|发光|南海|网站|地图|珊瑚)|(珊瑚|南海|白化|发光)[^\u4e00-\u9fa5]{0,4}环礁/, 'combo' ],
+  [ /白化(?=[\s\S]*(南溟|原因|恢复|后果|监测|危机|事件|2024|礁))/, 'crisis' ],
+  [ /白化/, 'bleach' ],
+  [ /夜光藻|蓝眼泪/, 'noct' ],
+  [ /暖水|暖洋|暖流|水暖|水温|温水/, 'warm' ],
+  [ /赤道|低纬度|南北纬30|热带海(?!岛)/, 'equator' ],
+  [ /海火/, 'haiguo' ],
+  [ /发光|夜光|荧光|闪烁|海亮|亮海/, 'glow' ],
+  [ /海岸/, 'coast' ],
+  [ /(海岛|海上|出海|远海|远洋|南溟)[^\u4e00-\u9fa5]{0,4}(信号|通信|手机|失联|求救)|卫星电话|海上手机/, 'comms' ],
+  [ /南溟|西溟|南洲群岛|永屿环礁|宣屿环礁|东屿环礁|南屿暗礁/, 'southmere' ],
+  [ /海岛|无人岛|珊瑚岛/, 'island' ],
+  [ /形成|成因|达尔文|沉降|火山岛|岸礁|堡礁/, 'atollform' ],
+  [ /潟湖|礁石|环礁|地形|围成/, 'atoll' ],
+  [ /珊瑚/, 'coral' ]
+];
+var GENERIC_PAT = /无人机|信号|开机|失联|山上/;   /* 与 browser.html 保持一致 */
+function localGroup(key) {
+  if (GENERIC_PAT.test(key)) return null;   /* 干扰词 → 通用结果页 */
+  for (var i = 0; i < MATCH.length; i++) if (MATCH[i][0].test(key)) return MATCH[i][1];
+  return null;
+}
+function dosearch() {
+  var v = document.getElementById('q').value.trim();
+  if (!v) return;
+  var g = localGroup(v.replace(/\s+/g, ''));
+  location.href = g ? 'search_results.html?q=' + encodeURIComponent(v) + '&g=' + g : 'result_generic.html';
+}
+document.getElementById('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') dosearch(); });
+var qp = new URLSearchParams(location.search);
+var q = qp.get('q') || '';
+document.getElementById('q').value = q;
+document.title = q ? q + ' - 百科搜索' : '百科搜索';
+var g = qp.get('g');
+if (!GROUPS[g] && q) {
+  /* 无 g 或 g 未知：按页内路由表重定向（与地址栏搜索行为一致），仍未命中 → 通用结果页 */
+  var g2 = localGroup(q.replace(/\s+/g, ''));
+  if (g2) { location.replace('search_results.html?q=' + encodeURIComponent(q) + '&g=' + g2); }
+  else    { location.replace('result_generic.html'); }
+}
+render(q, GROUPS[g]);
+</script>
+</body>
+</html>

@@ -42,6 +42,7 @@
   .chat-header { flex:0 0 auto; padding:12px 16px; background:#fff; border-bottom:1px solid #e3e7ec; font-size:14px; font-weight:bold; color:#333; }
   .msg-list { flex:1; overflow-y:auto; padding:14px 20px; }
   .msg-row { display:flex; align-items:flex-start; margin-bottom:16px; }
+  .time-divider { text-align:center; font-size:11px; color:#9aa2ab; margin:18px 0 14px; user-select:none; }
   /* 微信规范：主角消息 = 气泡(左) + 头像(右)；朋友消息 = 头像(左) + 气泡(右) */
   .msg-row.me { flex-direction:row-reverse; justify-content:flex-start; }
   .msg-avatar { width:34px; height:34px; aspect-ratio:1/1; flex-shrink:0; border-radius:4px; color:#fff; font-size:13px; font-weight:bold; display:flex; align-items:center; justify-content:center; flex:0 0 auto; }
@@ -50,6 +51,12 @@
   .msg-row.me .bubble { background:#4a9de0; color:#fff; margin-right:10px; border-top-right-radius:2px; }
 
   .input-bar { flex:0 0 auto; display:flex; gap:8px; padding:10px 14px; background:#fff; border-top:1px solid #e3e7ec; }
+  /* N1 主线自动填充建议条（样式沿用浏览器记忆自动补全风格：白底小条 + 标签 + 芯片） */
+  #n1-suggest { flex:0 0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 14px; background:#f7f9fc; border-top:1px solid #e3e7ec; }
+  #n1-suggest[hidden] { display:none; }
+  .n1-tag { font-size:11px; color:#4a9de0; border:1px solid #b9d7f2; border-radius:3px; padding:2px 8px; background:#fff; flex:0 0 auto; }
+  .n1-chip { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; height:26px; padding:0 10px; border:1px solid #d9dee6; border-radius:13px; background:#fff; color:#333; font-size:12px; cursor:pointer; font-family:inherit; }
+  .n1-chip:hover { border-color:#4a9de0; color:#4a9de0; }
   #msg-input { flex:1; height:34px; border:1px solid #c9cfda; border-radius:6px; padding:0 12px; font-size:13px; outline:none; }
   #msg-input:focus { border-color:#4a9de0; }
   #send-btn { width:76px; height:34px; border:none; border-radius:6px; background:#4a9de0; color:#fff; font-size:13px; cursor:pointer; }
@@ -73,6 +80,7 @@
   .m-cover.friend-0 { background:linear-gradient(135deg,#123a52 0%,#2a6f9e 60%,#4a9de0 100%); }
   .m-cover.friend-1 { background:linear-gradient(135deg,#4a3208 0%,#b57b14 60%,#e8a020 100%); }
   .m-cover.friend-2 { background:linear-gradient(135deg,#143a1e 0%,#2e7a44 60%,#5cb85c 100%); }
+  .m-cover.friend-3 { background:linear-gradient(135deg,#26323c 0%,#3e5a66 55%,#6f95a3 100%); }   /* 白昼（friend-N 按列表序号） */
   .m-back { position:absolute; top:12px; left:12px; z-index:6; height:30px; padding:0 14px; border:none; border-radius:15px; background:rgba(0,0,0,.35); color:#fff; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:4px; }
   .m-back:hover { background:rgba(0,0,0,.55); }
   /* 个人信息容器：绝对定位钉死 banner 右下角，窗口缩放不漂移；内部横向 flex、垂直居中对齐 */
@@ -82,6 +90,7 @@
   .m-me-sign { font-size:11px; color:rgba(255,255,255,.9); margin-top:3px; text-shadow:0 1px 3px rgba(0,0,0,.4); }
   .m-me-avatar { width:60px; height:60px; aspect-ratio:1/1; flex-shrink:0; border-radius:8px; border:2px solid rgba(255,255,255,.9); color:#fff; font-size:20px; font-weight:bold; display:flex; align-items:center; justify-content:center; }
   .m-feed { padding:16px 0 20px; }
+  .m-limit-line { text-align:center; font-size:12px; color:#a0a7b0; padding:6px 0 10px; }
   .m-card { background:#fff; border-radius:8px; padding:14px 16px; margin-bottom:10px; display:flex; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
   .m-avatar { width:40px; height:40px; aspect-ratio:1/1; flex-shrink:0; border-radius:50%; color:#fff; font-size:14px; font-weight:bold; display:flex; align-items:center; justify-content:center; cursor:pointer; }
   .m-body { flex:1; min-width:0; }
@@ -121,6 +130,7 @@
   .m-c-title { font-size:15px; font-weight:bold; color:#222; }
   .m-composer textarea { width:100%; height:96px; margin-top:12px; border:1px solid #d9dee6; border-radius:6px; padding:8px 10px; font-size:13px; line-height:1.6; resize:none; outline:none; font-family:inherit; }
   .m-composer textarea:focus { border-color:#4a9de0; }
+  .m-empty { text-align:center; color:#9aa3ad; font-size:13px; padding:36px 0; background:#fff; border-radius:8px; }
   .m-c-btns { margin-top:12px; display:flex; justify-content:flex-end; gap:8px; }
   .m-c-btns button { height:32px; padding:0 18px; border:1px solid #d9dee6; border-radius:6px; background:#fff; color:#333; font-size:13px; cursor:pointer; }
   .m-c-btns button.primary { background:#4a9de0; border-color:#4a9de0; color:#fff; }
@@ -182,6 +192,7 @@
     <div id="chat-view">
       <div class="chat-header" id="chat-header"></div>
       <div class="msg-list" id="msg-list"></div>
+      <div id="n1-suggest" hidden></div>
       <div class="input-bar">
         <input id="msg-input" placeholder="输入消息，回车或点击发送" spellcheck="false">
         <button id="send-btn">发送</button>
@@ -250,12 +261,16 @@
  *   cchat_moments 朋友圈互动 { likes:{mid:true}, comments:{mid:[{w,text,t}]}, posts:[{mid,text,ts,mine}] }
  * ========================================================= */
 
-/* 好友数据表：朋友 + 饭搭子 + 家人（第一幕呼应，spec §3.1）
- * remark/sex/region 为详情页占位（昵称待确认#2）；remark "Iruri" 为好友网名（2026-12-03 用户定名，原示例"追浪的猫"弃用） */
+/* 好友数据表：朋友 + 饭搭子 + 家人 + 白昼（spec §3.1 / §3.5 / §13）
+ * 备注/昵称（2026-12-20 用户定稿，copy.md §13）：备注沈亦然（聊天列表显示）、昵称 Iruri（资料页/朋友圈显示名）、签名 sudo rm -rf /*；
+ * 白昼（copy.md §10）：备注白昼、昵称"白色的天"，不参与 N1/N2/N3 主线消息
+ * limitLine：个人空间底部"仅展示最近 N 朋友圈"固定行 */
 var FRIENDS = [
-  { id: 'friend',  name: '朋友',   avatar: '友', color: '#4a9de0', remark: 'Iruri', sex: '男', region: '南海' },
-  { id: 'meal',    name: '饭搭子', avatar: '饭', color: '#e8a020', remark: '',         sex: '男', region: '南安' },
-  { id: 'family',  name: '家人',   avatar: '家', color: '#5cb85c', remark: '',         sex: '女', region: '南安' }
+  { id: 'friend',  name: '朋友',   nick: 'Iruri',    sign: 'sudo rm -rf /*', limitLine: '朋友仅展示最近一个月的朋友圈', avatar: '沈', color: '#4a9de0', remark: '沈亦然', sex: '男', region: '南海' },
+  { id: 'meal',    name: '饭搭子', nick: '不想早八', sign: '能坐着绝不站着', avatar: '饭', color: '#e8a020', remark: '许帆', sex: '男', region: '南安' },
+  { id: 'family',  name: '家人',   nick: '平安是福', sign: '知足常乐', avatar: '家', color: '#5cb85c', remark: '妈', sex: '女', region: '南安' },
+  { id: 'baizhou', name: '白昼',   nick: '白色的天', sign: '我独自远行，不但没有你，并且再没有别的影在黑暗里。', limitLine: '朋友仅展示最近三个月的朋友圈', avatar: '昼', color: '#2e7a6b', remark: '白昼', sex: '男', region: '' },
+  { id: 'baiyi',   name: '白阿姨', nick: '静待花开', sign: '', avatar: '姨', color: '#9b7fc7', remark: '白阿姨', sex: '女', region: '' }
 ];
 var DEFAULT_FID = 'friend';
 
@@ -298,9 +313,10 @@ var profileFid = null;   /* 联系人 Tab 当前查看的联系人 */
 var remarkMap = loadJSON('cchat_remarks', {});
 function persistRemarks() { localStorage.setItem('cchat_remarks', JSON.stringify(remarkMap)); }
 (function applyRemarks() {
+  /* 旧存档备注迁移：追浪的猫 → Iruri → 沈亦然（2026-12-20 用户定名，copy.md §13；玩家手动改过的备注除外）
+   * 注意：迁移必须先于回填执行，否则旧值会先覆盖默认备注导致列表显示旧名 */
+  if (remarkMap.friend === '追浪的猫' || remarkMap.friend === 'Iruri') { remarkMap.friend = '沈亦然'; persistRemarks(); }
   FRIENDS.forEach(function (f) { if (remarkMap[f.id]) f.remark = remarkMap[f.id]; });
-  /* 旧存档备注迁移：追浪的猫 → Iruri（2026-12-03 用户定名） */
-  if (remarkMap.friend === '追浪的猫') { remarkMap.friend = 'Iruri'; persistRemarks(); }
 })();
 /* 显示名：备注名优先，未设置则用昵称（微信惯例；聊天标题/列表/资料卡共用） */
 function displayName(f) { return f.remark || f.name; }
@@ -332,6 +348,157 @@ function fmtTime(t) {
   function p(n) { return n < 10 ? '0' + n : '' + n; }
   return p(d.getHours()) + ':' + p(d.getMinutes());
 }
+
+/* ---------- 白昼历史聊天记录种子（copy.md §10，2026-12-20 用户定稿，原文逐字） ----------
+ * g = 时间分组标签，仅作分隔显示，不换算实时时间（无 t 字段 → 不参与会话列表时间排序，
+ * 排序自然沉底，不产生虚假"最后在线"）；白昼不参与主线，玩家新消息仅显示已发送。
+ * 注入为自愈式：每次加载剥离旧种子重注（文案修订后旧存档自动更新），玩家手发消息保留在后 */
+var BAIZHOU_SEED = [
+  { g: '1个半月前', who: 'friend', text: '你上次说的那个无人机，我真买了四号' },
+  { g: '1个半月前', who: 'me',      text: '？前三号不是全阵亡了吗' },
+  { g: '1个半月前', who: 'friend', text: '所以这次买了保险' },
+  { g: '1个半月前', who: 'me',      text: 'v我50看看实力' },
+  { g: '1个半月前', who: 'friend', text: '滚' },
+  { g: '20天前', who: 'me',      text: '上号不' },
+  { g: '20天前', who: 'friend', text: '晚点，翻到一组老图' },
+  { g: '20天前', who: 'me',      text: '咋了' },
+  { g: '20天前', who: 'friend', text: '看着有点怪' },
+  { g: '20天前', who: 'friend', text: '白化比之前严重' },
+  { g: '20天前', who: 'friend', text: '轮廓好像也缩了一点' },
+  { g: '20天前', who: 'friend', text: '可能当时角度不对' },
+  { g: '20天前', who: 'me',      text: '得，又念叨了，我先开一局' },
+  { g: '20天前', who: 'friend', text: '行' },
+  { g: '11天前', who: 'friend', text: '我服了，山上信号特别差' },
+  { g: '11天前', who: 'friend', text: '本来想给你发个图，半天转不出来' },
+  { g: '11天前', who: 'me',      text: '你跑哪座山里去了' },
+  { g: '11天前', who: 'friend', text: '回头再说，先下了，手机快没电了' },
+  { g: '10天前', who: 'me',      text: '你周末回不回家' },
+  { g: '10天前', who: 'friend', text: '不回，最近忙' },
+  { g: '10天前', who: 'me',      text: '大忙人' },
+  { g: '8天前', who: 'me',      text: '今晚打不打' },
+  { g: '8天前', who: 'friend', text: '1' },
+  { g: '8天前', who: 'friend', text: '我可能晚点，先收东西' },
+  { g: '8天前', who: 'me',      text: '你又出野外？' },
+  { g: '8天前', who: 'friend', text: '嗯' },
+  { g: '8天前', who: 'me',      text: '又背上了行囊' },
+  { g: '8天前', who: 'me',      text: '这次又去哪' },
+  { g: '8天前', who: 'friend', text: '看天气再说，那边信号估计不咋地，失联了别太想我' },
+  { g: '8天前', who: 'me',      text: '谁管你' },
+  { g: '8天前', who: 'friend', text: '哈哈，上号了' },
+  { g: '3天前', who: 'me',      text: 'wdf你哪去了' },
+  { g: '3天前', who: 'me',      text: '都说联系不上你真的假的' }
+];
+(function seedBaizhouHistory() {
+  /* 自愈式注入：每次加载剥离旧种子（带 g 的前缀记录，文案修订后旧存档自动更新），
+   * 保留玩家手发消息（无 g 字段，永不误删），再前置当前种子 */
+  var arr = (chatStore.baizhou || []).filter(function (m) { return !m.g; });
+  chatStore.baizhou = BAIZHOU_SEED.concat(arr);
+  persist();
+})();
+
+/* ---------- 沈亦然（Iruri）日常历史聊天记录种子（copy.md §15，2026-12-21 用户定稿，原文逐字） ----------
+ * 仿真日常彩蛋：仅历史日常，不自动触发 N1/N2/N3、不弹主线消息；
+ * N1 仍由 rfmap 登录失败/注册关闭触发（桌面壳推送），主线消息经 receiveMessage 追加在日常历史之后（无 g → 自然接续）；
+ * 注入为自愈式：每次加载剥离旧种子重注（带 g 前缀记录），主线消息与玩家手发消息（无 g）永不误删 */
+var IRURI_SEED = [
+  { g: '1个月前', who: 'me',     text: '睡了没' },
+  { g: '1个月前', who: 'friend', text: '没，赶实验报告' },
+  { g: '1个月前', who: 'friend', text: '老师让抓包分析，我抓了半天抓到自己后台在下游戏' },
+  { g: '1个月前', who: 'me',     text: '6' },
+  { g: '1个月前', who: 'friend', text: '明天早八帮我占个后排' },
+  { g: '1个月前', who: 'me',     text: '你自己起不来？' },
+  { g: '1个月前', who: 'friend', text: '起不来，靠你了义父' },
+  { g: '1个月前', who: 'me',     text: '我和你一个教室吗就叫' },
+  { g: '1个月前', who: 'friend', text: '哦哦。' },
+  { g: '25天前', who: 'friend', text: '学校这破网又抽了' },
+  { g: '25天前', who: 'friend', text: '连热点交作业，才发现我热点名叫123456，密码也是123456' },
+  { g: '25天前', who: 'me',     text: '你是真不怕别人蹭啊' },
+  { g: '25天前', who: 'friend', text: '蹭就蹭吧' },
+  { g: '25天前', who: 'me',     text: '贫穷但慷慨' },
+  { g: '25天前', who: 'friend', text: '你知道世界上最多人用的密码是什么吗' },
+  { g: '25天前', who: 'me',     text: '啥啊，123456？' },
+  { g: '25天前', who: 'friend', text: '你说的一点都对' },
+  { g: '25天前', who: 'me',     text: '真的假的' },
+  { g: '18天前', who: 'friend', text: '今天实验课差点把靶机打崩' },
+  { g: '18天前', who: 'me',     text: '你干了啥' },
+  { g: '18天前', who: 'friend', text: 'ctrl+c按快了，把自己 shell 关了' },
+  { g: '18天前', who: 'me',     text: '高手' },
+  { g: '18天前', who: 'friend', text: '重连五分钟，老师以为我在沉思' },
+  { g: '18天前', who: 'friend', text: '其实我在找刚才敲哪了' },
+  { g: '18天前', who: 'me',     text: '炸崩了' },
+  { g: '12天前', who: 'friend', text: '我刚才做了个梦' },
+  { g: '12天前', who: 'friend', text: '梦见考高数，卷子发下来全是二进制' },
+  { g: '12天前', who: 'me',     text: '那你写啥了' },
+  { g: '12天前', who: 'friend', text: '我写了三遍 1+1=10' },
+  { g: '12天前', who: 'me',     text: '魔了吧' },
+  { g: '5天前', who: 'me',     text: '111' },
+  { g: '5天前', who: 'friend', text: '1' },
+  { g: '5天前', who: 'me',     text: '别又看到一半骂人' },
+  { g: '5天前', who: 'friend', text: '我情绪很稳定' },
+  { g: '5天前', who: 'friend', text: '只要别打满三局' },
+  { g: '5天前', who: 'me',     text: 'flag立下了' },
+  { g: '5天前', who: 'friend', text: '闭嘴' }
+];
+(function seedIruriHistory() {
+  var arr = (chatStore.friend || []).filter(function (m) { return !m.g; });
+  chatStore.friend = IRURI_SEED.concat(arr);
+  persist();
+})();
+
+/* 非主线阶段（cchatFriendTriggered 未置位）给沈亦然发消息 → 极简预设回复（彩蛋级，不触发主线）；
+ * 主线已触发则按原流程（无自动回复，主线消息由桌面壳推送）；回执投递前二次校验主线状态 */
+var IRURI_PRESET_REPLIES = ['在呢', '等会，忙', '1'];
+
+/* ---------- 其余联系人日常历史聊天种子（copy.md §16，2026-12-21 用户定稿，原文逐字） ----------
+ * 饭搭子（许帆）/ 妈 / 白阿姨：均不参与主线 N1/N2/N3，仅历史日常；
+ * 白阿姨 4 天前聊天为白昼失联背景演出（报警/笔录），纯静态历史，不触发任何主线/邮箱逻辑 */
+var XUFAN_SEED = [
+  { g: '12天前', who: 'friend', text: '中午吃啥' },
+  { g: '12天前', who: 'me',     text: '都行，别去一楼' },
+  { g: '12天前', who: 'friend', text: '二楼新开的？' },
+  { g: '12天前', who: 'me',     text: '走' },
+  { g: '7天前',  who: 'friend', text: '下课帮我带杯奶茶，少冰三分糖' },
+  { g: '7天前',  who: 'me',     text: '行' },
+  { g: '3天前',  who: 'friend', text: '大作业写到哪了' },
+  { g: '3天前',  who: 'me',     text: '别问，问就是新建文件夹' },
+  { g: '3天前',  who: 'friend', text: '巧了，我也是' }
+];
+var MOM_SEED = [
+  { g: '10天前', who: 'friend', text: '到学校了吗' },
+  { g: '10天前', who: 'me',     text: '到了' },
+  { g: '10天前', who: 'friend', text: '钱够不够花？不够跟妈说' },
+  { g: '10天前', who: 'me',     text: '够' },
+  { g: '5天前',  who: 'friend', text: '天冷了记得加衣服，别老吃外卖' },
+  { g: '5天前',  who: 'me',     text: '知道了知道了' },
+  { g: '5天前',  who: 'friend', text: '知道就好' }
+];
+var BAIYI_SEED = [
+  { g: '4天前', who: 'friend', text: '小同学你在不在？阿姨有点事。' },
+  { g: '4天前', who: 'me',     text: '阿姨怎么了' },
+  { g: '4天前', who: 'friend', text: '白昼这几天一直联系不上，手机关机，学校也说他没回宿舍。家里已经报警了，阿姨实在没别的办法。' },
+  { g: '4天前', who: 'me',     text: '报警了？他之前也没跟我说去哪……' },
+  { g: '4天前', who: 'friend', text: '你最近有没有找他？知不知道他有没有提过想去什么地方？' },
+  { g: '4天前', who: 'me',     text: '他也没和我说过确切的地名。' },
+  { g: '4天前', who: 'friend', text: '警察说要做个笔录了解情况，小同学你方便的话能不能去帮忙说一下？阿姨这边实在乱得很。' },
+  { g: '4天前', who: 'me',     text: '好，阿姨您别急，我会配合的。' }
+];
+(function seedExtraFriends() {
+  var conf = { meal: XUFAN_SEED, family: MOM_SEED, baiyi: BAIYI_SEED };
+  Object.keys(conf).forEach(function (fid) {
+    var arr = (chatStore[fid] || []).filter(function (m) { return !m.g; });
+    chatStore[fid] = conf[fid].concat(arr);
+  });
+  persist();
+})();
+
+/* 全联系人预设回复池：非主线彩蛋级极简回复（白昼不在池内 → 仅显示已发送，维持原状）；
+ * friend 受主线状态门控（cchatFriendTriggered 置位后无自动回复），其余联系人恒为彩蛋回复 */
+var PRESET_REPLIES = {
+  friend: IRURI_PRESET_REPLIES,
+  meal:   ['1', '走，吃去', '在赶大作业'],
+  family: ['好', '记得好好吃饭', '妈忙，先这样'],
+  baiyi:  ['在的，阿姨', '好', '有消息了一定告诉您']
+};
 
 /* ---------- 右侧视图 ---------- */
 function showView(name) {
@@ -416,7 +583,15 @@ function renderMessages() {
   var f = friendById(currentFid);
   chatHeaderEl.textContent = displayName(f);   /* 备注名优先，随设置备注联动 */
   msgListEl.innerHTML = '';
+  var lastG = null;   /* 时间分组去重：同组只在首条前插一次分隔 */
   (chatStore[currentFid] || []).forEach(function (m) {
+    if (m.g && m.g !== lastG) {
+      var dv = document.createElement('div');
+      dv.className = 'time-divider';
+      dv.textContent = m.g;
+      msgListEl.appendChild(dv);
+      lastG = m.g;
+    }
     var row = document.createElement('div');
     row.className = 'msg-row ' + (m.who === 'me' ? 'me' : 'friend');
     var av = document.createElement('div');
@@ -454,22 +629,58 @@ function switchTab(tab) {
 }
 
 /* ---------- 朋友圈（发现页 + 个人空间） ----------
- * 占位数据（2026-12-01 用户确认硬编码测试用）；主角昵称/签名待确认#2，主角签名"闲庭信步。"为用户指定
+ * 种子动态（2026-12-20 修订）：移除两条 Iruri 旧测试动态（"车差点没赶上""训练完在水边坐了一会儿"），
+ * 仅保留饭搭子/家人日常各一条 + 白昼 7 条（copy.md §10）+ Iruri 7 条（copy.md §13）
+ * 排序：按 daysAgo 精确数值倒序（新→旧，小值在上），同一显示粒度按精确值定序；玩家动态置顶
  * 互动持久化键 cchat_moments：点赞 / 评论 / 玩家发表的动态（刷新后恢复） */
 var MOMENTS = [
-  { mid: 'm1', fid: 'friend', text: '车差点没赶上，体育生太难了。', imgs: 1, time: '2小时前', ts: 40 },
-  { mid: 'm2', fid: 'meal',   text: '中午吃啥？',                   imgs: 0, time: '3小时前', ts: 30 },
-  { mid: 'm3', fid: 'family', text: '降温了，记得加衣服。',           imgs: 0, time: '昨天 20:15', ts: 20 },
-  { mid: 'm4', fid: 'friend', text: '训练完在水边坐了一会儿，退潮之后岸边一层微光，一片一片的。', imgs: 2, time: '昨天 08:40', ts: 10 }
+  /* 饭搭子（许帆）朋友圈 3 条（copy.md §16 原文逐字） */
+  { mid: 'xf3', fid: 'meal',   text: '大作业进度：新建文件夹。事已至此，先吃饭吧。', imgs: 0, daysAgo: 2 },
+  { mid: 'xf2', fid: 'meal',   text: '《雾海行纪》这集作画真顶，就是男主又掉线了，急死。', imgs: 0, daysAgo: 5 },
+  { mid: 'xf1', fid: 'meal',   text: '二楼新开的窗口居然不手抖，感动，遂连吃三天。', imgs: 0, daysAgo: 8 },
+  /* 妈朋友圈 3 条（copy.md §16 原文逐字） */
+  { mid: 'mm3', fid: 'family', text: '炖了点汤，孩子不在家，两个人吃半天还剩一锅。', imgs: 0, daysAgo: 1 },
+  { mid: 'mm2', fid: 'family', text: '早起去公园走了一圈，桂花开了，香得很。', imgs: 0, daysAgo: 4 },
+  { mid: 'mm1', fid: 'family', text: '转发：秋季养生十个小常识，为了家人一定要看！', imgs: 0, daysAgo: 7 },
+  /* 白昼朋友圈 7 条（copy.md §10 原文逐字） */
+  { mid: 'bz7', fid: 'baizhou', text: '海把一圈礁石留在原处，中间抱着一汪暖洋。\n光落下去的时候，白色在蓝色环绕中喧嚣、闪烁。', imgs: 0, daysAgo: 6 },
+  { mid: 'bz6', fid: 'baizhou', text: '山里的信号差得离谱，发张图要举着手机找半天。不过风景确实值，就是回去鞋里能倒出半斤土。', imgs: 0, daysAgo: 12 },
+  { mid: 'bz5', fid: 'baizhou', text: '今天出野外，老师指着一块岩层说这是几百万年前形成的。我站那想了半天：我的毕业论文要是也能在几百万年内写完就好了。', imgs: 0, daysAgo: 13 },
+  { mid: 'bz4', fid: 'baizhou', text: '北边小城风大得离谱，出租车师傅说冬天能把人吹着走。地貌像被刀刮过，一层一层的。这里的人说话也干脆，问个路三句就能聊到晚饭吃啥。', imgs: 0, daysAgo: 20 },
+  { mid: 'bz3', fid: 'baizhou', text: '人生天地间，忽如远行客。——《古诗十九首》', imgs: 0, daysAgo: 30 },
+  { mid: 'bz2', fid: 'baizhou', text: '斥巨资购入了无人机四号，嘻嘻。前三号分别死于炸机、失踪和我手滑。', imgs: 0, daysAgo: 45 },
+  { mid: 'bz1', fid: 'baizhou', text: '落日把山脊描成一条金线，风从垭口慢慢往下吹。云很低，河很远，路边的草一直在响。', imgs: 0, daysAgo: 60 },
+  /* Iruri（沈亦然）朋友圈 7 条（copy.md §13 原文逐字；6.5 = 与白昼同显"6天前"但排其下） */
+  { mid: 'ir7', fid: 'friend', text: '月神nb，我再也不串你了。', imgs: 0, daysAgo: 1.2 },
+  { mid: 'ir6', fid: 'friend', text: '而我呢，只是一头路人。一座陌生人。一片用户。一只老百姓。一粒普通人。你把手机关掉，我就死了。放下屠刀，好吗？佛在入你。', imgs: 0, daysAgo: 2 },
+  { mid: 'ir5', fid: 'friend', text: '兑勾打团来不来', imgs: 0, daysAgo: 6.5 },
+  { mid: 'ir4', fid: 'friend', text: '《星渊行者》这个新版本服务器是拿土豆发电的吗？延迟比我的意志力还高。', imgs: 0, daysAgo: 10 },
+  { mid: 'ir3', fid: 'friend', text: '某大模型把黎曼猜想给证了，评论区已经开始畅想 P=NP 了。\n虽然完整的证明很难，但不妨令 n＝1。', imgs: 0, daysAgo: 11,
+    selfComments: [{ w: 'Iruri', text: '数学大厦塌得差不多了，密码学直接跟着陪葬。\n以后谁问我网安怎么样：快跑，死路一条。' }] },
+  { mid: 'ir2', fid: 'friend', text: '写了个正则，写的时候只有我和上帝知道它是什么意思。现在只有上帝知道了。', imgs: 0, daysAgo: 14 },
+  { mid: 'ir1', fid: 'friend', text: '真拿你没办法，坐好了，那是九月二十三号晚上九点十分在决赛体育馆，此时的ppzx六比十落后于ksk，酸奶拿出了他的绝活英雄进行操作，连追六分，最后以十二比十翻盘成功，我们是冠军。', imgs: 0, daysAgo: 21 }
 ];
 var momentsState = loadJSON('cchat_moments', { likes: {}, comments: {}, posts: [] });
 if (!momentsState.likes) momentsState.likes = {};
 if (!momentsState.comments) momentsState.comments = {};
 if (!momentsState.posts) momentsState.posts = [];
 function persistMoments() { localStorage.setItem('cchat_moments', JSON.stringify(momentsState)); }
-/* 全部动态 = 玩家发表的 + 种子动态，按 ts 倒序（新动态置顶） */
+/* 排序键：玩家动态置顶（0），种子动态按 daysAgo 精确数值（小=新） */
+function sortKeyOf(m) { return m.mine ? 0 : (m.daysAgo != null ? m.daysAgo : 9999); }
+/* 全部动态 = 玩家发表的 + 种子动态，按数值倒序（新动态置顶） */
 function allMoments() {
-  return momentsState.posts.concat(MOMENTS).sort(function (a, b) { return b.ts - a.ts; });
+  return momentsState.posts.concat(MOMENTS).sort(function (a, b) { return sortKeyOf(a) - sortKeyOf(b); });
+}
+/* 统一时间度量显示（copy.md §13 规则）：0~1天 今天/昨天；2~7 X天前；8~21 X周前；>21 个月/个半月 */
+function fmtDaysAgo(d) {
+  if (d == null) return '';
+  if (d <= 0) return '今天';
+  if (d < 2) return '昨天';
+  if (d <= 7) return Math.floor(d) + '天前';
+  if (d <= 21) return (Math.floor(d / 7) + ((d % 7) >= 5 ? 1 : 0)) + '周前';
+  if (d < 45) return Math.max(1, Math.floor(d / 30)) + '个月前';
+  if (d < 60) return '1个半月前';
+  return Math.floor(d / 30) + '个月前';
 }
 function relTime(t) {
   var diff = Date.now() - t;
@@ -479,7 +690,7 @@ function relTime(t) {
   function p(n) { return n < 10 ? '0' + n : '' + n; }
   return p(d.getHours()) + ':' + p(d.getMinutes());
 }
-function momentTime(m) { return m.mine ? relTime(m.ts) : (m.time || ''); }
+function momentTime(m) { return m.mine ? relTime(m.ts) : fmtDaysAgo(m.daysAgo); }
 var THUMB_GRADS = [
   'linear-gradient(135deg,#7ec8e3,#4a9de0)',
   'linear-gradient(135deg,#f5c97e,#e8a020)',
@@ -586,9 +797,9 @@ function momentCard(m) {
     }
     body.appendChild(imgs);
   }
-  /* 点赞/评论状态（持久化于 cchat_moments） */
+  /* 点赞/评论状态（持久化于 cchat_moments；动态自带补充评论 selfComments 一并展示在该条下方，copy.md §13） */
   var liked = !!momentsState.likes[m.mid];
-  var cmts = momentsState.comments[m.mid] || [];
+  var cmts = (m.selfComments || []).concat(momentsState.comments[m.mid] || []);
   if (liked || cmts.length) body.appendChild(buildInteract(m.mid, liked, cmts));
   var foot = document.createElement('div');
   foot.className = 'm-foot';
@@ -677,12 +888,14 @@ function momentCover(cls, withBack, f) {
   var av = document.createElement('div');
   av.className = 'm-me-avatar';
   me.appendChild(av);
-  if (f) {   /* 个人空间：好友头像 + 备注名 + 个性签名（Iruri：rm -rf /*，2026-12-04 用户定稿） */
+  if (f) {   /* 个人空间：好友头像 + 备注名 + 个性签名（按 FRIENDS.sign 数据驱动：Iruri sudo rm -rf /*，白昼影的告别原句，2026-12-20） */
     nm.textContent = displayName(f);
-    var fsign = document.createElement('div');
-    fsign.className = 'm-me-sign';
-    fsign.textContent = 'rm -rf /*';
-    txt.appendChild(fsign);
+    if (f.sign) {
+      var fsign = document.createElement('div');
+      fsign.className = 'm-me-sign';
+      fsign.textContent = f.sign;
+      txt.appendChild(fsign);
+    }
     av.style.background = f.color;
     av.textContent = f.avatar;
   } else {   /* 发现页：主角（昵称占位，spec 待确认#2）+ 用户指定签名 */
@@ -731,9 +944,29 @@ function renderPersonalSpace(fid) {
   var feed = document.createElement('div');
   feed.className = 'm-wrap m-feed';
   MOMENTS.filter(function (m) { return m.fid === fid; })
-         .sort(function (a, b) { return b.ts - a.ts; })
+         .sort(function (a, b) { return sortKeyOf(a) - sortKeyOf(b); })
          .forEach(function (m) { feed.appendChild(momentCard(m)); });
   momentsPersonal.appendChild(feed);
+  /* 空朋友圈状态（2026-12-21 白阿姨：朋友圈为空，显示占位提示） */
+  if (!feed.childNodes.length) {
+    var empty = document.createElement('div');
+    empty.className = 'm-wrap';
+    var emptyEl = document.createElement('div');
+    emptyEl.className = 'm-empty';
+    emptyEl.textContent = '暂无朋友圈';
+    empty.appendChild(emptyEl);
+    momentsPersonal.appendChild(empty);
+  }
+  /* 个人空间底部固定行（按好友 limitLine 数据驱动：Iruri 一个月 / 白昼三个月，copy.md §10/§13） */
+  if (f.limitLine) {
+    var wrap = document.createElement('div');
+    wrap.className = 'm-wrap';
+    var limit = document.createElement('div');
+    limit.className = 'm-limit-line';
+    limit.textContent = f.limitLine;
+    wrap.appendChild(limit);
+    momentsPersonal.appendChild(wrap);
+  }
 }
 
 function showMoments(which, fid) {
@@ -760,7 +993,8 @@ function openPersonalSpace(fid) {
   showMoments('personal', fid);
 }
 function setNavActive(el) {
-  [navChat, navContacts, navMoments].forEach(function (n) { n.classList.remove('active'); });
+  /* 四个导航项（聊天/联系人/朋友圈/邮箱）选中态互斥：先全清再加当前项，防邮箱高亮残留 */
+  [navChat, navContacts, navMoments, navMail].forEach(function (n) { if (n) n.classList.remove('active'); });
   if (el) el.classList.add('active');
 }
 
@@ -773,6 +1007,7 @@ function switchChat(fid) {
   if (searchInput.value) searchInput.value = '';
   renderList();
   renderMessages();
+  renderN1Suggest();   /* N1 自动填充建议条随会话切换恢复/隐藏（仅 friend 主线阶段显示） */
   showView('chat');
 }
 
@@ -782,7 +1017,7 @@ function openProfile(f) {
   pAvatar.textContent = f.avatar;
   pAvatar.style.background = f.color;
   pDisplay.textContent = displayName(f);            /* 顶部大字：备注名（未设置则显示昵称） */
-  pAlias.textContent = '昵称：Iruri';                /* 小字：好友昵称（2026-12-04 用户定稿，原占位"微信昵称"） */
+  pAlias.textContent = '昵称：' + (f.nick || f.name);   /* 小字：好友昵称（按 FRIENDS.nick 数据驱动：Iruri / 白色的天） */
   pSex.textContent = f.sex || '—';
   pRegion.textContent = f.region || '—';
   pRemarkInput.value = f.remark || '';
@@ -844,7 +1079,79 @@ function receiveMessage(msg) {
   if (fid === currentFid && activeTab === 'chat') renderMessages();
 }
 
-/* 发送消息：玩家输入（后续 NPC 预设回复在消息节点模块挂接，待确认#3） */
+/* ---------- N1 主线推进节点（copy.md §N1 2026-12-21 修订版；spec §3.3） ----------
+ * 触发不变：rfmap 登录失败/注册关闭 → 站点页置 cchatFriendTriggered → 桌面壳投递开场两条；
+ * 开场后等玩家任意消息（预设/自由输入均算）→ 追问白昼失踪 → 主角侧自动填充建议（逐条点击填入，
+ * 手动打字发送同样推进）→ rfmap 三连 → 你知道这个 → 远程指引四连 → 怎么连 → 停在"打开YY远程"。
+ * 状态键（增量，spec §6 冻结键不变）：cchatN1Stage（''/'1'..'4'）+ cchatN1Count（当前阶段已发条数）；
+ * 刷新不重播开场：stage 持久化，建议条按 stage+count 恢复 */
+var n1SuggestEl = document.getElementById('n1-suggest');
+var N1_LINES = {
+  ask:    '你在干嘛，还在琢磨你朋友失踪那件事？怎么样了',
+  rfmap:  ['rfmap？', '这不是之前被恶意爬虫搞瘫，最后站长直接删库跑路的那个站吗。', '居然还能打开？？'],
+  heard:  ['听过。当时圈子里还聊过一阵。', '行吧……你非要好奇的话', '我现在在外面，手头上没有电脑。', '你连我电脑，我带你自己扫一下。'],
+  remote: ['之前用你电脑远程过，远程码应该还存着，你打开YY远程，连就是了。']
+};
+var N1_AUTOPLAY = {   /* 每阶段主角侧自动填充建议（点击仅填入输入框，不自动发送） */
+  '1': ['对了有个事。', '有个网站，rfmap.org，以前做珊瑚礁监测的。', '里面有批数据，我想看看。', '但是注册关了，登录也没有账号。'],
+  '2': ['你知道这个？'],
+  '3': ['怎么连？']
+};
+var N1_NEED = { '1': 4, '2': 1, '3': 1 };   /* 各阶段需玩家发送条数（任意内容均推进） */
+function n1Fired() { try { return localStorage.getItem('cchatFriendTriggered') === 'true'; } catch (e) { return false; } }
+function n1Stage() { try { return localStorage.getItem('cchatN1Stage') || ''; } catch (e) { return ''; } }
+function n1SetStage(s) { try { localStorage.setItem('cchatN1Stage', s); } catch (e) {} }
+function n1Count() { var v = parseInt((function () { try { return localStorage.getItem('cchatN1Count') || '0'; } catch (e) { return '0'; } })(), 10); return isNaN(v) ? 0 : v; }
+function n1SetCount(c) { try { localStorage.setItem('cchatN1Count', String(c)); } catch (e) {} }
+function n1FriendSay(lines, then) {
+  setTimeout(function () {
+    lines.forEach(function (t, i) {
+      setTimeout(function () {
+        receiveMessage({ from: '朋友', text: t });
+        if (i === lines.length - 1 && then) then();
+      }, i * 1500);
+    });
+  }, 1200);
+}
+function n1Advance() {
+  var st = n1Stage();
+  if (!st) {                       /* 阶段0：开场两条已投递，玩家任意回复 → 追问 + 建议1 */
+    n1SetStage('1'); n1SetCount(0);
+    n1FriendSay([N1_LINES.ask], renderN1Suggest);
+    return;
+  }
+  if (!N1_NEED[st]) { renderN1Suggest(); return; }   /* 阶段4：流程已停在 YY 远程 */
+  var c = n1Count() + 1;
+  if (c < N1_NEED[st]) { n1SetCount(c); renderN1Suggest(); return; }   /* 未发满本阶段条数：仅推进计数 */
+  n1SetCount(0);
+  if (st === '1')      { n1SetStage('2'); n1FriendSay(N1_LINES.rfmap, renderN1Suggest); }
+  else if (st === '2') { n1SetStage('3'); n1FriendSay(N1_LINES.heard, renderN1Suggest); }
+  else                 { n1SetStage('4'); n1FriendSay(N1_LINES.remote, renderN1Suggest); }
+}
+function renderN1Suggest() {
+  if (!n1SuggestEl) return;
+  var st = n1Stage();
+  var items = N1_AUTOPLAY[st];
+  if (currentFid !== 'friend' || !n1Fired() || !items) { n1SuggestEl.hidden = true; n1SuggestEl.innerHTML = ''; return; }
+  items = items.slice(n1Count());
+  if (!items.length) { n1SuggestEl.hidden = true; n1SuggestEl.innerHTML = ''; return; }
+  n1SuggestEl.innerHTML = '';
+  var tag = document.createElement('span');
+  tag.className = 'n1-tag';
+  tag.textContent = '自动填充建议';
+  n1SuggestEl.appendChild(tag);
+  items.forEach(function (t) {
+    var chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'n1-chip';
+    chip.textContent = t;
+    chip.addEventListener('click', function () { inputEl.value = t; inputEl.focus(); });   /* 仅填入，不自动发送 */
+    n1SuggestEl.appendChild(chip);
+  });
+  n1SuggestEl.hidden = false;
+}
+
+/* 发送消息：玩家输入（N1 主线推进优先；池内联系人挂极简预设回复；白昼仅显示已发送） */
 function sendMessage(text) {
   text = (text || '').trim();
   if (!text) return;
@@ -853,6 +1160,27 @@ function sendMessage(text) {
   persist();
   renderList();
   renderMessages();
+  /* N1 主线推进优先：friend 且主线已触发 → 任意发送均推进节点（手动打字/建议填入同权），无彩蛋回复 */
+  if (currentFid === 'friend' && n1Fired()) { n1Advance(); renderN1Suggest(); return; }
+  var pool = PRESET_REPLIES[currentFid];
+  if (!pool) return;
+  /* friend 受主线状态门控：cchatFriendTriggered 置位 → 主线阶段按原流程（无自动回复） */
+  var gated = currentFid === 'friend';
+  var fired = false;
+  if (gated) { try { fired = localStorage.getItem('cchatFriendTriggered') === 'true'; } catch (err) { fired = false; } }
+  if (fired) return;
+  var count = (chatStore[currentFid] || []).filter(function (m) { return m.who === 'me' && !m.g; }).length;
+  var reply = pool[count % pool.length];
+  var fromName = friendById(currentFid).name;
+  setTimeout(function () {
+    /* 投递前二次校验：主线已触发则取消彩蛋回复，按原主线流程走 */
+    if (gated) {
+      var nowFired = false;
+      try { nowFired = localStorage.getItem('cchatFriendTriggered') === 'true'; } catch (err2) { nowFired = false; }
+      if (nowFired) return;
+    }
+    receiveMessage({ from: fromName, text: reply });
+  }, 1500);
 }
 
 /* ---------- 事件 ---------- */
@@ -1341,6 +1669,7 @@ if (PC_ENV) {
   currentFid = latest || currentFid || DEFAULT_FID;
   persist();
   switchTab('chat');
+  renderN1Suggest();   /* 刷新恢复：主线已触发且处于建议阶段 → 按持久化 stage/count 恢复建议条（不重播开场） */
 })();
 </script>
 </body>

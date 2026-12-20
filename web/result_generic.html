@@ -7,10 +7,10 @@
   .wrap { max-width:640px; margin:20px auto; padding:0 16px; }
   .note { font-size:14px; color:#888; margin:12px 0 24px; }
   .item { margin-bottom:18px; }
-  .item a { color:#1a4fa0; font-size:16px; text-decoration:none; }
-  .item a:hover { text-decoration:underline; }
+  .item .title { font-size:16px; color:#333; }
   .item .url { font-size:12px; color:#2e7d43; margin-top:2px; }
   .item .desc { font-size:13px; color:#777; margin-top:3px; }
+  .item.dead { opacity:.75; }
   .back { margin-top:28px; }
   .back button { padding:5px 14px; font-size:12px; border:1px solid #c9cfda; background:#f6f7f9; border-radius:4px; cursor:pointer; color:#444; }
   .back button:hover { background:#e9edf2; }
@@ -19,16 +19,16 @@
 <body>
   <div class="bar">搜索结果</div>
   <div class="wrap">
-    <p class="note">相关结果有限。</p>
-    <div class="item">
-      <a>（未命中预设话题，占位结果一）</a>
-      <div class="url">example.com</div>
-      <div class="desc">（占位描述）</div>
+    <p class="note">相关结果有限。您搜索的内容较为冷门，暂无更多相关结果。</p>
+    <div class="item dead">
+      <div class="title">热门资讯</div>
+      <div class="url">news.example</div>
+      <div class="desc">多地气温骤降，专家提醒：换季注意预防流感。</div>
     </div>
-    <div class="item">
-      <a>（占位结果二）</a>
-      <div class="url">example.com</div>
-      <div class="desc">（占位描述）</div>
+    <div class="item dead">
+      <div class="title">热搜榜</div>
+      <div class="url">trending.example</div>
+      <div class="desc">国产3A新游实机演示首曝，玩家直呼"过年了"。</div>
     </div>
     <div class="back"><button onclick="history.back()">← 返回上一页</button></div>
   </div>
