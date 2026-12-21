@@ -51,12 +51,23 @@
   .msg-row.me .bubble { background:#4a9de0; color:#fff; margin-right:10px; border-top-right-radius:2px; }
 
   .input-bar { flex:0 0 auto; display:flex; gap:8px; padding:10px 14px; background:#fff; border-top:1px solid #e3e7ec; }
-  /* N1 主线自动填充建议条（样式沿用浏览器记忆自动补全风格：白底小条 + 标签 + 芯片） */
+  /* N1 主线建议条（样式沿用浏览器记忆自动补全风格：白底小条 + 标签 + 芯片；
+     阶段1为单个简写选项胶囊，点击后主角自动逐条发送；阶段2/3为填入式建议） */
   #n1-suggest { flex:0 0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 14px; background:#f7f9fc; border-top:1px solid #e3e7ec; }
   #n1-suggest[hidden] { display:none; }
   .n1-tag { font-size:11px; color:#4a9de0; border:1px solid #b9d7f2; border-radius:3px; padding:2px 8px; background:#fff; flex:0 0 auto; }
   .n1-chip { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; height:26px; padding:0 10px; border:1px solid #d9dee6; border-radius:13px; background:#fff; color:#333; font-size:12px; cursor:pointer; font-family:inherit; }
   .n1-chip:hover { border-color:#4a9de0; color:#4a9de0; }
+  /* N3 终端截图缩略图卡片（主角侧图片气泡；深色终端风占位图，不依赖外部图片/真实截屏） */
+  .shot-card { min-width:230px; max-width:60%; padding:10px 12px; border-radius:8px; background:#101820; border:1px solid #2a3b4d; color:#c7d5e0; font-family:Consolas,"Courier New",monospace; font-size:11px; line-height:1.8; overflow:hidden; }
+  .msg-row.me .shot-card { margin-right:10px; border-top-right-radius:2px; }
+  .shot-bar { display:flex; align-items:center; gap:5px; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #223140; }
+  .shot-bar i { width:8px; height:8px; border-radius:50%; display:inline-block; flex:0 0 auto; }
+  .shot-title { color:#7f92a3; font-size:10px; margin-left:4px; white-space:nowrap; }
+  .shot-line { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .shot-dim { color:#5f7183; }
+  .shot-cmd { color:#8fd0ff; }
+  .shot-200 { color:#7fe0a0; }
   #msg-input { flex:1; height:34px; border:1px solid #c9cfda; border-radius:6px; padding:0 12px; font-size:13px; outline:none; }
   #msg-input:focus { border-color:#4a9de0; }
   #send-btn { width:76px; height:34px; border:none; border-radius:6px; background:#4a9de0; color:#fff; font-size:13px; cursor:pointer; }
@@ -560,7 +571,7 @@ function renderList() {
       var m = lastMsgOf(f.id);
       var prev = document.createElement('div');
       prev.className = 'f-preview';
-      prev.textContent = m ? m.text : '暂无消息';
+      prev.textContent = m ? (m.img ? '[图片]' : m.text) : '暂无消息';
       mid.appendChild(prev);
     }
     item.appendChild(mid);
@@ -598,9 +609,17 @@ function renderMessages() {
     av.className = 'msg-avatar';
     if (m.who === 'me') { av.style.background = '#8a99a8'; av.textContent = '我'; }
     else { av.style.background = f.color; av.textContent = f.avatar; }
-    var bubble = document.createElement('div');
-    bubble.className = 'bubble';
-    bubble.textContent = m.text;
+    var bubble;
+    if (m.img) {
+      /* 图片消息（N3 终端截图）：深色终端风缩略图卡片，内容固定不依赖外部文件 */
+      bubble = document.createElement('div');
+      bubble.className = 'shot-card';
+      bubble.innerHTML = SCAN_SHOT_HTML;
+    } else {
+      bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.textContent = m.text;
+    }
     row.appendChild(av);
     row.appendChild(bubble);
     msgListEl.appendChild(row);
@@ -1077,65 +1096,124 @@ function receiveMessage(msg) {
   persist();
   renderList();
   if (fid === currentFid && activeTab === 'chat') renderMessages();
+  renderN1Suggest();   /* N1/N3 建议条随消息到达刷新：N3a"截图我看看。"送达后出现"发送终端截图"选项 */
 }
 
-/* ---------- N1 主线推进节点（copy.md §N1 2026-12-21 修订版；spec §3.3） ----------
+/* ---------- N1 主线推进节点（copy.md §N1 2026-12-21 二次修订版；spec §3.3） ----------
  * 触发不变：rfmap 登录失败/注册关闭 → 站点页置 cchatFriendTriggered → 桌面壳投递开场两条；
- * 开场后等玩家任意消息（预设/自由输入均算）→ 追问白昼失踪 → 主角侧自动填充建议（逐条点击填入，
- * 手动打字发送同样推进）→ rfmap 三连 → 你知道这个 → 远程指引四连 → 怎么连 → 停在"打开YY远程"。
- * 状态键（增量，spec §6 冻结键不变）：cchatN1Stage（''/'1'..'4'）+ cchatN1Count（当前阶段已发条数）；
- * 刷新不重播开场：stage 持久化，建议条按 stage+count 恢复 */
+ * 开场后等玩家任意消息（预设/自由输入均算）→ 追问三连分段独立推送（逐条约1.5s）→ 主角侧
+ * 只出现一个简写选项胶囊；点击后主角自动逐条发送 4 句台词（约1s间隔，"我"侧气泡），发完接
+ * rfmap 三连 → 你知道这个 → 远程指引四连 → 怎么连 → 停在"打开YY远程"（不自动打开 YY）。
+ * 玩家不点选项而是手动发消息 → 同样视为推进（直接接 rfmap 三连），不卡死；简写选项只出现一次。
+ * 状态键（增量，spec §6 冻结键不变）：cchatN1Stage（''/'1'..'4'）+ cchatN1Count
+ * （阶段1：0=简写选项待点击、1=选项已消耗；阶段2/3：本阶段玩家已发送条数）；
+ * 刷新不重播：stage/count 持久化；追问三连因刷新中断时按会话历史补发缺失条目（不重播已投递部分） */
 var n1SuggestEl = document.getElementById('n1-suggest');
 var N1_LINES = {
-  ask:    '你在干嘛，还在琢磨你朋友失踪那件事？怎么样了',
+  ask:    ['你在干嘛', '还在琢磨你朋友失踪那件事？', '怎么样了'],   /* 追问三连：分段独立推送 */
   rfmap:  ['rfmap？', '这不是之前被恶意爬虫搞瘫，最后站长直接删库跑路的那个站吗。', '居然还能打开？？'],
   heard:  ['听过。当时圈子里还聊过一阵。', '行吧……你非要好奇的话', '我现在在外面，手头上没有电脑。', '你连我电脑，我带你自己扫一下。'],
   remote: ['之前用你电脑远程过，远程码应该还存着，你打开YY远程，连就是了。']
 };
-var N1_AUTOPLAY = {   /* 每阶段主角侧自动填充建议（点击仅填入输入框，不自动发送） */
-  '1': ['对了有个事。', '有个网站，rfmap.org，以前做珊瑚礁监测的。', '里面有批数据，我想看看。', '但是注册关了，登录也没有账号。'],
+var N1_OPTION = '跟他说说那个网站的事';   /* 阶段1主角侧单个简写选项（点击后主角自动逐条发送下方台词） */
+var N1_MINE = ['对了有个事。', '有个网站，rfmap.org，以前做珊瑚礁监测的。', '里面有批数据，我想看看。', '但是注册关了，登录也没有账号。'];
+var N1_AUTOPLAY = {   /* 阶段2/3建议（点击仅填入输入框，不自动发送） */
   '2': ['你知道这个？'],
   '3': ['怎么连？']
 };
-var N1_NEED = { '1': 4, '2': 1, '3': 1 };   /* 各阶段需玩家发送条数（任意内容均推进） */
+var N1_NEED = { '2': 1, '3': 1 };   /* 各阶段需玩家发送条数（任意内容均推进） */
+var n1Busy = false;   /* 分段投递/主角连发进行中：屏蔽推进，防重复触发（流程自动接续，不卡死） */
 function n1Fired() { try { return localStorage.getItem('cchatFriendTriggered') === 'true'; } catch (e) { return false; } }
 function n1Stage() { try { return localStorage.getItem('cchatN1Stage') || ''; } catch (e) { return ''; } }
 function n1SetStage(s) { try { localStorage.setItem('cchatN1Stage', s); } catch (e) {} }
 function n1Count() { var v = parseInt((function () { try { return localStorage.getItem('cchatN1Count') || '0'; } catch (e) { return '0'; } })(), 10); return isNaN(v) ? 0 : v; }
 function n1SetCount(c) { try { localStorage.setItem('cchatN1Count', String(c)); } catch (e) {} }
 function n1FriendSay(lines, then) {
+  n1Busy = true;   /* 分段投递期间屏蔽推进与建议条，发完再恢复（防止建议提前出现导致乱序） */
   setTimeout(function () {
     lines.forEach(function (t, i) {
       setTimeout(function () {
         receiveMessage({ from: '朋友', text: t });
-        if (i === lines.length - 1 && then) then();
+        if (i === lines.length - 1) { n1Busy = false; if (then) then(); renderN1Suggest(); }
       }, i * 1500);
     });
   }, 1200);
 }
+/* 主角侧连发（"我"侧气泡，逐条约1s）：点击简写选项后自动发送；不经 sendMessage 以免重复推进 */
+function n1MineSay(lines, then) {
+  lines.forEach(function (t, i) {
+    setTimeout(function () {
+      if (!chatStore['friend']) chatStore['friend'] = [];
+      chatStore['friend'].push({ who: 'me', text: t, t: Date.now() });
+      persist();
+      renderList();
+      if (currentFid === 'friend' && activeTab === 'chat') renderMessages();
+      if (i === lines.length - 1 && then) then();
+    }, 600 + i * 1000);
+  });
+}
+/* 追问三连分段投递（逐条约1.5s），发完出现单个简写选项 */
+function n1AskDeliver(lines, then) {
+  n1FriendSay(lines || N1_LINES.ask, then);
+}
+/* 刷新恢复：阶段1追问三连被刷新打断 → 按会话历史补发缺失条目（已投递的不重播） */
+function n1RestoreAsk() {
+  if (n1Busy || n1Count() !== 0) return;
+  var hist = chatStore['friend'] || [];
+  var idx = 0;
+  N1_LINES.ask.forEach(function (t, i) {
+    var hit = hist.some(function (m) { return m.who === 'friend' && m.text === t; });
+    if (hit) idx = i + 1;
+  });
+  if (idx >= N1_LINES.ask.length) return;
+  n1AskDeliver(N1_LINES.ask.slice(idx));
+}
+/* 简写选项点击：只消耗一次 → 主角自动逐条发送4句 → 接 rfmap 三连 */
+function n1OptionClick() {
+  if (n1Busy) return;
+  n1SetCount(1);        /* 选项已消耗：只出现一次，刷新后不复现 */
+  renderN1Suggest();    /* 立即隐藏选项 */
+  n1Busy = true;
+  n1MineSay(N1_MINE, function () {
+    n1SetStage('2'); n1SetCount(0);
+    n1FriendSay(N1_LINES.rfmap, renderN1Suggest);   /* n1FriendSay 内部置 busy，发完自动恢复 */
+  });
+}
 function n1Advance() {
   var st = n1Stage();
-  if (!st) {                       /* 阶段0：开场两条已投递，玩家任意回复 → 追问 + 建议1 */
+  if (!st) {                       /* 阶段0：开场两条已投递，玩家任意回复 → 追问三连（分段）+ 单个简写选项 */
     n1SetStage('1'); n1SetCount(0);
-    n1FriendSay([N1_LINES.ask], renderN1Suggest);
+    n1AskDeliver();
+    return;
+  }
+  if (n1Busy) return;              /* 分段投递/连发进行中：不重复推进（流程会自动接续） */
+  if (st === '1') {                /* 玩家手动发送（未点选项）→ 同样视为推进：直接接 rfmap 三连 */
+    n1SetStage('2'); n1SetCount(0);
+    n1FriendSay(N1_LINES.rfmap, renderN1Suggest);
     return;
   }
   if (!N1_NEED[st]) { renderN1Suggest(); return; }   /* 阶段4：流程已停在 YY 远程 */
   var c = n1Count() + 1;
   if (c < N1_NEED[st]) { n1SetCount(c); renderN1Suggest(); return; }   /* 未发满本阶段条数：仅推进计数 */
   n1SetCount(0);
-  if (st === '1')      { n1SetStage('2'); n1FriendSay(N1_LINES.rfmap, renderN1Suggest); }
-  else if (st === '2') { n1SetStage('3'); n1FriendSay(N1_LINES.heard, renderN1Suggest); }
+  if (st === '2')      { n1SetStage('3'); n1FriendSay(N1_LINES.heard, renderN1Suggest); }
   else                 { n1SetStage('4'); n1FriendSay(N1_LINES.remote, renderN1Suggest); }
 }
 function renderN1Suggest() {
   if (!n1SuggestEl) return;
   var st = n1Stage();
-  var items = N1_AUTOPLAY[st];
-  if (currentFid !== 'friend' || !n1Fired() || !items) { n1SuggestEl.hidden = true; n1SuggestEl.innerHTML = ''; return; }
-  items = items.slice(n1Count());
-  if (!items.length) { n1SuggestEl.hidden = true; n1SuggestEl.innerHTML = ''; return; }
   n1SuggestEl.innerHTML = '';
+  var items = null;
+  var isN3 = false;
+  if (currentFid === 'friend' && n1Fired() && !n1Busy) {
+    if (n3Pending()) { items = [N3_OPTION]; isN3 = true; }   /* N3：单个"发送终端截图"选项（N3a 已分段发完） */
+    else if (st === '1') { items = n1Count() === 0 ? [N1_OPTION] : null; }   /* 简写选项只出现一次（count=1 已消耗） */
+    else if (N1_AUTOPLAY[st]) {
+      items = N1_AUTOPLAY[st].slice(n1Count());
+      if (!items.length) items = null;
+    }
+  }
+  if (!items) { n1SuggestEl.hidden = true; return; }
   var tag = document.createElement('span');
   tag.className = 'n1-tag';
   tag.textContent = '自动填充建议';
@@ -1145,10 +1223,69 @@ function renderN1Suggest() {
     chip.type = 'button';
     chip.className = 'n1-chip';
     chip.textContent = t;
-    chip.addEventListener('click', function () { inputEl.value = t; inputEl.focus(); });   /* 仅填入，不自动发送 */
+    if (isN3) chip.addEventListener('click', n3SendShot);   /* N3：点击主角自动发送终端截图 */
+    else if (st === '1') chip.addEventListener('click', n1OptionClick);   /* 简写选项：点击主角自动逐条发送 */
+    else chip.addEventListener('click', function () { inputEl.value = t; inputEl.focus(); });   /* 仅填入，不自动发送 */
     n1SuggestEl.appendChild(chip);
   });
   n1SuggestEl.hidden = false;
+}
+
+/* ---------- N3 主线节点（copy.md §N3a/N3b 2026-12-21 修订版；spec §3.3） ----------
+ * N3a 不在本页触发：扫描完成时 kali_terminal 置 scanDone/cchatScanMsgTriggered → 桌面壳 1.5s 队列
+ * 分段推送"怎么样？"/"截图我看看。"（已有逻辑，本页只接收）。本页负责：
+ * 阶段判定（scanDone+cchatScanMsgTriggered 且未发过截图）→ 主角侧单个"发送终端截图"胶囊；
+ * 点击后立即隐藏并置 scanResultSent=true（只出现一次，刷新不复现），自动发送终端截图图片气泡
+ * （深色终端风占位卡片，含 dirsearch -u rfmap.org、/u/sign、200 - 3KB - /u/sign 关键文本），
+ * 随后 N3b 五条逐条约 1.5s 推送；玩家不点选项而是手动发消息 → 选项保留可点，不卡死；
+ * 刷新恢复：scanResultSent 已置但 N3b 五条未发完 → 按会话历史补发缺失条目（不重播已投递部分）。
+ * 状态键：scanResultSent（spec §6 已定义）+ 既有 scanDone/cchatScanMsgTriggered，无新增键 */
+var N3B_LINES = [
+  '嚯，有料。',
+  '/u/sign，200。服务器上还挂着一个老版的登录注册页，搬家的时候没删干净。',
+  '孤儿接口，前端没有任何入口指向它，但文件还活着。',
+  '试试有没有用。我桌面上有一些弱密码，你看看用不用得上。',
+  '行了，我这边到站了，剩下的你自己折腾。有问题再喊我。'
+];
+var N3_OPTION = '发送终端截图';
+/* 终端截图缩略图固定内容（取自 copy.md §4 扫描输出关键行；占位演出，非真实截屏） */
+var SCAN_SHOT_HTML =
+  '<div class="shot-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="shot-title">kali@localhost: ~</span></div>' +
+  '<div class="shot-line shot-dim">root@kali:~# <span class="shot-cmd">dirsearch -u rfmap.org</span></div>' +
+  '<div class="shot-line shot-dim">[13:47:02] 200 - 12B - /</div>' +
+  '<div class="shot-line shot-dim">[13:47:19] 301 - 0B - /old</div>' +
+  '<div class="shot-line">[13:47:41] <span class="shot-200">200</span> - 3KB - /u/sign</div>';
+function scanDoneFlag() { try { return localStorage.getItem('scanDone') === 'true'; } catch (e) { return false; } }
+function scanAskedFlag() { try { return localStorage.getItem('cchatScanMsgTriggered') === 'true'; } catch (e) { return false; } }
+function n3Sent() { try { return localStorage.getItem('scanResultSent') === 'true'; } catch (e) { return false; } }
+function n3Pending() {
+  if (!scanDoneFlag() || !scanAskedFlag() || n3Sent()) return false;
+  /* 需 N3a 第二条"截图我看看。"已送达（kali 先置标记再推送，避免选项早于询问出现） */
+  return (chatStore['friend'] || []).some(function (m) { return m.who === 'friend' && m.text === '截图我看看。'; });
+}
+/* "发送终端截图"点击：只消耗一次 → 主角侧自动发送截图气泡 → 接 N3b 五条分段回复 */
+function n3SendShot() {
+  if (n1Busy) return;
+  try { localStorage.setItem('scanResultSent', 'true'); } catch (e) {}   /* 先落盘：刷新后不重复触发截图与 N3b */
+  renderN1Suggest();   /* 立即隐藏选项 */
+  if (!chatStore['friend']) chatStore['friend'] = [];
+  chatStore['friend'].push({ who: 'me', img: 'kaliscan', t: Date.now() });
+  persist();
+  renderList();
+  if (currentFid === 'friend' && activeTab === 'chat') renderMessages();
+  n1FriendSay(N3B_LINES, renderN1Suggest);   /* N3b 五条逐条 1.5s 推送（内部置 busy，发完恢复） */
+}
+/* 刷新恢复：scanResultSent 已置但 N3b 五条被刷新打断 → 按会话历史补发缺失条目（已投递的不重播） */
+function n3Restore() {
+  if (!n3Sent() || n1Busy) return;
+  var hist = chatStore['friend'] || [];
+  var idx = 0;
+  N3B_LINES.forEach(function (t, i) {
+    var hit = hist.some(function (m) { return m.who === 'friend' && m.text === t; });
+    if (hit) idx = i + 1;
+  });
+  if (idx >= N3B_LINES.length) return;
+  n1FriendSay(N3B_LINES.slice(idx));
 }
 
 /* 发送消息：玩家输入（N1 主线推进优先；池内联系人挂极简预设回复；白昼仅显示已发送） */
@@ -1669,6 +1806,8 @@ if (PC_ENV) {
   currentFid = latest || currentFid || DEFAULT_FID;
   persist();
   switchTab('chat');
+  if (n1Stage() === '1' && n1Fired()) n1RestoreAsk();   /* 刷新恢复：阶段1追问三连被刷新打断 → 按历史补发缺失条目（不重播已投递部分） */
+  if (n3Sent()) n3Restore();   /* 刷新恢复：N3b 五条被刷新打断 → 按历史补发缺失条目（不重播已投递部分） */
   renderN1Suggest();   /* 刷新恢复：主线已触发且处于建议阶段 → 按持久化 stage/count 恢复建议条（不重播开场） */
 })();
 </script>

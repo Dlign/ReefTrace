@@ -326,8 +326,8 @@ success
 | remoteActive | 远程会话是否保持中 | ✅ | YY远程连接成功进入 friendpc.html 时置 true；复位时机未定义【待确认#13】 |
 | scanDone | kali 扫描是否完成 | ✅ | 扫描逐行输出全部结束时置 true（2026-12-04 移除点击跳过，仅正常播完触发；非目标网址报错不置位） |
 | cchatScanMsgTriggered | N3a（朋友要截图）是否已推送 | ✅ | 首次 dirsearch -u rfmap.org 扫描完成且 cchatFriendTriggered=true 时置 true；之后重复扫描不再推送（2026-12-04 新增，防重复触发） |
-| cchatN1Stage | N1 推进阶段（''=开场已投递待玩家任意回复；1=追问已发/建议4条待发；2=rfmap 三连已发/建议"你知道这个？"；3=远程指引四连已发/建议"怎么连？"；4=已停在"打开YY远程"） | ✅ | cchat.html sendMessage N1 节点维护（2026-12-21 新增增量键）；刷新按此恢复建议条与推进进度，不重播开场 |
-| cchatN1Count | 当前 N1 阶段内玩家已发送条数（任意内容均计数） | ✅ | 与 cchatN1Stage 配对；达 N1_NEED（阶段1=4 条、阶段2/3=1 条）后清零并推进（2026-12-21 新增增量键） |
+| cchatN1Stage | N1 推进阶段（''=开场已投递待玩家任意回复；1=追问三连分段推送中/已发·主角侧单个简写选项待点击；2=rfmap 三连已发/建议"你知道这个？"；3=远程指引四连已发/建议"怎么连？"；4=已停在"打开YY远程"） | ✅ | cchat.html sendMessage N1 节点维护（2026-12-21 新增增量键）；刷新按此恢复建议条与推进进度，不重播开场；阶段1追问被刷新打断时按会话历史补发缺失条目 |
+| cchatN1Count | 阶段1：0=简写选项待点击、1=选项已消耗（只出现一次）；阶段2/3：当前阶段玩家已发送条数 | ✅ | 与 cchatN1Stage 配对；阶段1玩家点选项置1（点击后主角自动逐条发送4句台词），手动发消息同样推进不卡死；阶段2/3达 N1_NEED（各1条）后清零并推进（2026-12-21 修订） |
 | scanResultSent | 是否已发送扫描结果给朋友 | ✅ | 玩家在 CChat 发送扫描结果截图时置 true（截图方案） |
 | uSignLeakFound | 是否通过 /u/sign 泄露 test | ✅ | /u/sign 注册判定树第3层：全新邮箱+用户名 + 密码123456 → JSON 报错（idx_password 唯一索引冲突泄露 test/oceansee@amail.com）时置 true（2026-12-06 判定树修订：test/oceansee 撞第2层查重不置位；env=friend 不写） |
 | adminLoggedIn | 是否已登录后台 | ✅ | rfmap 登录页提交 test/123456 成功时置 true |
