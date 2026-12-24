@@ -61,6 +61,7 @@
 - [x] 首页置顶修正（2026-12-24 七次修订，copy.md §12.5）：取消老帖《有没有那种专门看岛和环礁的网站？》置顶状态与[置顶]标签，首页置顶区仅两条系统公告；老帖标记 noHot=true 显式排除出首页热门池（实测其热度综合分 1721 仍可挤进前20，故 renderFeed 过滤 noHot 条目）——首页热门20无老帖；"海洋"分区列表仍可找到老帖并进详情；老帖内容/10L rfmap.org/13L 白色的天/回帖功能零改动
 - [x] 详情页主页跳转 iframe 修复（2026-12-24 八次修复，用户实拍复现：游戏内 iframe 点作者 → 跳回首页）：根因 = browser.html iframe load 监听把自主跳转的 page 记为**无 hash** 路径 → render() 重设 frame.src 二次重载丢失 `#profile=…`，叠加 file:// iframe 中 localStorage 读写不稳定 → cat_forum 拿不到主页请求停在首页。修复：① browser.html load handler 的 rel **保留 loc.hash**（PAGE_ADDR 查询用去 hash 的 base）；② 静态页×10 jumpProfile 的 setItem 包 try/catch（goProfile 统一封装，防 opaque origin 抛错中断跳转）；③ cat_forum startup **hash 优先**于 localStorage，未匹配名单时 toast 隐私提示（不静默停留首页）；④ cat_forum #post-detail 楼层头像/昵称补绑定（此前无点击事件）；⑤ 静态页点击判定 closest 化。游戏内 iframe 实测：老帖 13L"白色的天" → 正确打开其个人主页（绿头像/17/186/TA的帖子两条）
 - [x] 首页热门位次微调（2026-12-24 九次微调，copy.md §12.5）：hotScore 增加 boost 字段，求助八卦帖（+2122）与白色天梦帖（-2122）首页热门位次对调（分数互换 961↔3083），其他帖子排序不变
+- [x] 无人机帖 9L 时间微调（2026-12-24 十次微调）：白色天追帖"翻旧记录补一句……"时间 20天前 → 3年前，仅此一条，其他不动
 - 验收：spec §3.2 三态规则逐条 + 附表5-2 流程（已通过）
 
 ## 4. rfmap 首页与登录（web/rfmap_index.html + web/rfmap_login.html）
