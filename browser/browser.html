@@ -231,7 +231,9 @@ var SEARCH_GROUPS = [
 var GENERIC_PAT = /无人机|信号|开机|失联|山上/;
 var SEARCH_MAP = [
   { keys: ['rfmap'],             page: 'web/result_rfmap.html',   note: '仍导向老帖' },
-  { keys: ['南海纬度', '纬度'],   page: 'web/geo_southsea.html',   note: '低纬度带（旧线索兼容）' }
+  { keys: ['南海纬度', '纬度'],   page: 'web/geo_southsea.html',   note: '低纬度带（旧线索兼容）' },
+  /* 2026-12-24 CAT论坛入口：cat/CAT/cat论坛/CAT论坛/论坛/社区 → 论坛结果页（7 条，第 1 条进 cat-bbs.com） */
+  { keys: ['cat', 'cat论坛', 'CAT论坛', '论坛', '社区'], page: 'web/result_forum.html', note: 'CAT论坛入口与社区百科（normKey 已转小写）' }
 ];
 
 /* ---------- 附表2：域名路由（数据驱动；rfmap.org 未知路径兜底 404） ---------- */
@@ -252,6 +254,14 @@ var SITES = {
   'cat-bbs.com': {
     paths: [
       { re: /^\/?$/,   page: 'web/cat_forum.html', disp: 'cat-bbs.com' },
+      { re: /^\/thread-982410[^\/]*\/?$/, page: 'web/cat_thread_help.html', disp: '' },   /* 求助八卦帖详情（2026-12-24，非主线；须在通用 thread 规则前） */
+      { re: /^\/thread-775123[^\/]*\/?$/, page: 'web/cat_thread_game.html', disp: '' },   /* 游戏板块彩蛋帖详情（2026-12-24，非主线；须在通用 thread 规则前） */
+      { re: /^\/thread-511927[^\/]*\/?$/, page: 'web/cat_thread_dream.html', disp: '' },  /* 生活板块·白色的天·反复做梦帖（2026-12-24 五次新增，非主线；须在通用 thread 规则前） */
+      { re: /^\/thread-204911[^\/]*\/?$/, page: 'web/cat_thread_drone.html', disp: '' },  /* 自然板块·白色的天·无人机测评帖（2026-12-24 五次新增，非主线；须在通用 thread 规则前） */
+      { re: /^\/thread-552187[^\/]*\/?$/, page: 'web/cat_thread_vs.html', disp: '' },     /* 游戏板块整活帖：明神还是渊潮（2026-12-24 二次新增，非主线） */
+      { re: /^\/thread-551906[^\/]*\/?$/, page: 'web/cat_thread_patch.html', disp: '' },  /* 游戏板块整活帖：新版本真香（2026-12-24 二次新增，非主线） */
+      { re: /^\/thread-552334[^\/]*\/?$/, page: 'web/cat_thread_teamup.html', disp: '' }, /* 游戏板块整活帖：蹲搭子（2026-12-24 二次新增，非主线） */
+      { re: /^\/thread-552410[^\/]*\/?$/, page: 'web/cat_thread_pixel.html', disp: '' },  /* 游戏板块整活帖：PixelStore 新游（2026-12-24 二次新增，非主线） */
       { re: /^\/thread-[^\/]*\/?$/, page: 'web/cat_thread.html', disp: '' },   /* 老帖详情（论坛内/结果页点击后回显 host+path） */
       { re: /[\s\S]*/, page: 'web/rfmap_404.html', t: '404', disp: '' }           /* 推导：论坛未知路径按 404 处理 */
     ]
@@ -270,6 +280,15 @@ PAGE_ADDR['web/science_algae.html'] = 'naturepedia.example/science_algae';
 PAGE_ADDR['web/science_bleach.html'] = 'naturepedia.example/science_bleach';
 PAGE_ADDR['web/geo_southsea.html'] = 'geoatlas.example/southsea';
 PAGE_ADDR['web/cat_thread.html'] = 'cat-bbs.com/thread-381205.html';
+PAGE_ADDR['web/cat_thread_help.html'] = 'cat-bbs.com/thread-982410.html';
+PAGE_ADDR['web/cat_thread_game.html'] = 'cat-bbs.com/thread-775123.html';
+PAGE_ADDR['web/cat_thread_dream.html'] = 'cat-bbs.com/thread-511927.html';
+PAGE_ADDR['web/cat_thread_drone.html'] = 'cat-bbs.com/thread-204911.html';
+PAGE_ADDR['web/cat_thread_vs.html'] = 'cat-bbs.com/thread-552187.html';
+PAGE_ADDR['web/cat_thread_patch.html'] = 'cat-bbs.com/thread-551906.html';
+PAGE_ADDR['web/cat_thread_teamup.html'] = 'cat-bbs.com/thread-552334.html';
+PAGE_ADDR['web/cat_thread_pixel.html'] = 'cat-bbs.com/thread-552410.html';
+PAGE_ADDR['web/baike_cat.html'] = 'naturepedia.example/baike_cat';
 /* 2026-12-20 搜索流程 v3 新增百科词条页（同 naturepedia 仿真域回显） */
 ['baike_warmsea', 'baike_biolight', 'baike_lagoon', 'baike_coral', 'baike_coralpolyp', 'baike_coralreef',
  'baike_albinism', 'baike_plantbleach', 'baike_warmcurrent', 'baike_coastline',
@@ -427,8 +446,10 @@ frame.addEventListener('load', function () {
   try {
     var loc = frame.contentWindow.location;
     if (!loc || loc.href === 'about:blank') return;
-    var rel = loc.pathname.replace(/^.*\/web\//, 'web/') + loc.search;
-    var base = rel.split('?')[0];
+    /* 保留 hash（2026-12-24 修复：论坛详情页点击作者 → cat_forum.html#profile=xxx 的自主跳转，
+       此前 rel 丢弃 hash 导致 render 重设 src 二次重载丢失主页请求，玩家 perceived 为"跳回首页"） */
+    var rel = loc.pathname.replace(/^.*\/web\//, 'web/') + loc.search + loc.hash;
+    var base = rel.split('?')[0].split('#')[0];
     hist = hist.slice(0, hi + 1);
     hist.push({ kind: 'page', address: PAGE_ADDR[base] || rel, page: rel });
     hi = hist.length - 1;

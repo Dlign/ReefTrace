@@ -9,13 +9,14 @@ const path = require('path');
 const data = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assets', 'map', 'islands.json'), 'utf8'));
 const W = data.meta.width, H = data.meta.height;
 
-/* 答案 5 锚点（手工标定，禁止聚类；axis/shape 为主线设定数值，2026-12-19 修订） */
+/* 答案 5 锚点（手工标定，禁止聚类；axis/shape 为主线设定数值，2026-12-19 修订）
+ * 2026-12-21 网格校准：整体上移 8.67px（DR-107 对齐 N12°47′ 纬线 y=200.33，见 map.html 网格映射） */
 const ANSWERS = [
-  { id: 'DR-107', x: 476, y: 209, r: 7, axis: 6.2, shape: '新月形环礁' },
-  { id: 'DR-113', x: 461, y: 202, r: 7, axis: 5.1, shape: '圆形闭合环礁' },
-  { id: 'DR-101', x: 591, y: 218, r: 7, axis: 7.8, shape: '椭圆形环礁' },
-  { id: 'GZ-1',   x: 518, y: 224, r: 7, axis: 3.4, shape: '狭长带状碎礁' },
-  { id: 'GZ-2',   x: 497, y: 216, r: 7, axis: 9.1, shape: '不规则破碎环礁' },
+  { id: 'DR-107', x: 476, y: 200.33, r: 7, axis: 6.2, shape: '新月形环礁' },
+  { id: 'DR-113', x: 461, y: 193.33, r: 7, axis: 5.1, shape: '圆形闭合环礁' },
+  { id: 'DR-101', x: 591, y: 209.33, r: 7, axis: 7.8, shape: '椭圆形环礁' },
+  { id: 'GZ-1',   x: 518, y: 215.33, r: 7, axis: 3.4, shape: '狭长带状碎礁' },
+  { id: 'GZ-2',   x: 497, y: 207.33, r: 7, axis: 9.1, shape: '不规则破碎环礁' },
 ];
 
 /* 人工目检覆盖：以下组件虽满足"小岛"尺寸阈值，实为网格线切割出的大陆岸块/碎片 */
@@ -102,7 +103,6 @@ isletList.forEach((s, i) => console.log(`  #${i + 1} c=${s.c} bbox=(${s.bbox.x},
 
 const js = `/* ===== 由 scripts/gen_mapdata.js 从 assets/map/islands.json 派生（勿手改） ===== */
 var ANSWER_ISLANDS = ${JSON.stringify(ANSWERS)};
-var ISLET_CLUSTERS = ${JSON.stringify(clusters)};
-var CONTINENT_ZONES = ${JSON.stringify(contRects)};`;
+var ISLET_CLUSTERS = ${JSON.stringify(clusters)};`;
 fs.writeFileSync(path.join(__dirname, 'mapdata_snippet.js'), js);
 console.log('\n已写出 scripts/mapdata_snippet.js');

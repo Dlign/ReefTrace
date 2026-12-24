@@ -182,3 +182,14 @@ index.html（桌面壳，常驻）
 
 - 图钉/失败弹窗/成功态/刷新恢复等 DOM 演出与 localStorage 键不动，仅替换渲染层。
 - 现有 SVG 版本中的装饰性无名岛、极光搜索带等演出元素是否随图片底图保留【待确认#21 附带项，默认：以图片素材自带观感为准，代码层演出元素从简】。
+
+## 11. CAT论坛"我的"资料（2026-12-24 实装备注）
+
+- UI 状态键 `cat_profile`（JSON：nick/gender/sign/avatar），默认 AxxxWT / — / 江上之清风，山间之明月 / 头像占位（昵称首字）；清除恢复默认。属于 §4.3 扩展键口径，不入主线冻结。
+- 头像上传：`input[type=file]` 仅收 PNG/JPG/JPEG → FileReader DataURL → Image → canvas 最长边压 200px 方形 JPEG（quality 0.85）→ DataURL 落盘（约几 KB～几十 KB，防 localStorage 超限）；非 PNG/JPG / 读取失败 / 取消选择均不覆盖原头像。
+- 昵称同步为展示层映射：cat_forum.html 列表行与新帖楼层渲染时取 `profile.nick`；cat_thread.html 14L 起玩家回帖在渲染时对存档中 `who:'我'` 做映射（存档数据不改写），老帖 0L~13L 与其他联系人数据零改动。
+- 个人主页体系（2026-12-24 五次新增，六/八次升级）：NPC_PROFILES 内联于 cat_forum.html（51 键架空数据，帖子列表运行时 filter THREADS 保证一致；六次升级移除潜水员的氧气瓶/sparkle4382 并新增 28 个开放评论者主页，发帖数 0 走空态）；view-profile 为 cat_forum 第五视图（无导航项，经 jumpProfile 打开，vp-back 返回首页）；跨页跳转 **hash 为主、localStorage 为辅**（八次修复：browser.html iframe load 监听曾把自主跳转 page 记为无 hash 路径并触发 render 重设 src 二次重载丢 hash，叠加 file:// iframe localStorage 不稳定 → 跳回首页；现 rel 保留 loc.hash、jumpProfile 用 goProfile 封装〔setItem try/catch〕、cat_forum startup hash 优先，未匹配名单 toast 隐私提示）；静态详情页统一 jumpProfile 片段（PROFILE_WHO 名单 51 人内跳主页、名单外就地弹隐私锁提示、"我"→ME，点击判定 closest 化）；日常帖通用详情页 cat_thread_view.html 内联 DAILY 56 帖数据（?t=dN query 优先、localStorage cat_forum_view_open 兜底），回帖键 view:dN；白色天两帖为独立专页（dream 0L~22L 时间 28~20天前、17L 小八先生；drone 0L~8L 4年前、9L 20天前措辞"翻旧记录补一句"），路由 thread-511927/204911 置于通用规则前。
+- 发帖/回帖/删帖闭环（2026-12-24 四次升级）：存储 cat_forum_posts（{id,title,text,cat,t,replies[]}，旧无 id 条目启动废弃）+ cat_forum_replies（{页名:[{who:'我',text,t}]}，静态详情页按 THREAD_KEY/REPLY_START 追加楼层）；NPC_REPLIES 及定时推送逻辑全删（发帖/回帖零自动回复）；首页信息流拆 #pinned-list/#feed-list，发帖按钮夹在其间，composer 内嵌分区 select；玩家帖子行 mine 标记 → 标题点开 #post-detail（0L+回帖+回帖框+删除），删除走 confirm 并同步 renderFeed/renderBoardList/renderMinePosts；时间统一 fmtWhen(t)（分钟→刚刚/分钟/小时/天/周/月/年，全阿拉伯数字）；静态详情页回帖 JS 为页内复制片段（无共享文件，保持纯静态无依赖）。
+- 游戏板块彩蛋帖 cat_thread_game.html：纯静态楼层页（同 cat_thread_help.html 风格），browser.html 路由 `/thread-775123` 置于通用 thread 规则前 + PAGE_ADDR 回显。2026-12-24 二次修订：分区改系统板块、发帖时间 10年前、删原 7L、末条回复 7年前。
+- 整活帖×4（cat_thread_vs/patch/teamup/pixel.html，2026-12-24 二次新增）：同一静态楼层页模板复制（POSTS 数据驱动 0L~NL，楼主带 lz 标记），browser.html 各加专用 `/thread-552187|551906|552334|552410` 路由（通用规则前）+ PAGE_ADDR；点击昵称/头像走普通账号隐私锁提示条（2s 自动消失，无用户主页）；用户 ID 全部取自 昵称.md，与珊瑚环礁老帖 ID 零交集、帖子间不重复——数据层硬编码，无共享脚本依赖。
+- 首页信息流（2026-12-24 六次升级：热门20；七次修订：老帖取消置顶——置顶区仅两条系统公告，老帖 tRank/热度分（1721）自然落在热门20之外、仅"海洋"分区列表可见，避免首页剧透主线入口）：移除"最新/热度"切换与加载更多（FEED_HOT=20），置顶区=两条系统公告，热门池=玩家新帖（hotScore 90000+replies 强制置顶下方优先）+非置顶帖按 replies×100+floor(views/10) 取前 20；板块视图全量展示不截断；NPC_REPLIES 及定时推送逻辑全删（发帖/回帖零自动回复）；首页信息流拆 #pinned-list/#feed-list，发帖按钮夹在其间，composer 内嵌分区 select；玩家帖子行 mine 标记 → 标题点开 #post-detail（0L+回帖+回帖框+删除），删除走 confirm 并同步 renderFeed/renderBoardList/renderMinePosts；时间统一 fmtWhen(t)（分钟→刚刚/分钟/小时/天/周/月/年，全阿拉伯数字）；静态详情页回帖 JS 为页内复制片段（无共享文件，保持纯静态无依赖）。

@@ -30,12 +30,14 @@
   .reply-box button { padding:6px 22px; font-size:13px; border:1px solid #2b4a75; background:#2b4a75; color:#fff; border-radius:4px; cursor:pointer; }
   .reply-box button:hover { background:#3a5a8c; }
   .foot { text-align:center; color:#a5adb8; font-size:11px; padding:14px 0 20px; }
+  /* 隐私锁提示（未配置主页的普通账号） */
+  #u-lock-tip { position:fixed; top:40%; left:50%; transform:translateX(-50%); background:#fff; border:1px solid #c9cfda; box-shadow:0 4px 16px rgba(40,60,90,.18); border-radius:6px; padding:14px 22px; font-size:13px; color:#2b4a75; z-index:50; display:none; }
 </style>
 </head>
 <body>
   <div class="hdr">
     <div class="logo" onclick="location.href='cat_forum.html'">CAT论坛</div>
-    <div class="slogan">猫与海的聚集地</div>
+    <div class="slogan">CAT一下～ 发现更大的兴趣世界</div>
   </div>
 
   <div class="wrap">
@@ -54,7 +56,10 @@
       </div>
     </div>
 
-    <div class="foot">CAT论坛 · 猫与海的聚集地 · 本站长期招募版主</div>
+
+    <div id="u-lock-tip">该账号已开启隐私保护，仅允许关注者查看主页</div>
+
+        <div class="foot">CAT论坛 · CAT一下～ 发现更大的兴趣世界 · 本站长期招募版主</div>
   </div>
 
 <script>
@@ -74,16 +79,35 @@ var POSTS = [
   { no: 12, who: '潜水员的氧气瓶', when: '3年前', text: '能打开不等于活着，就剩个壳子服务器没到期而已。' },
   { no: 13, who: '白色的天',       when: '1年前', text: '路过，这帖子怎么还有人看（笑），那些数据是真可惜，当年好多志愿者白拍了。' }
 ];
-/* 玩家回帖后 NPC 接话（依次推送，无正确答案，不阻塞主线；原文逐字 copy.md §12.6） */
-var NPC_REPLIES = [
-  { who: '咸味奥利奥', when: '刚刚', text: '这帖子居然还有人翻出来回。' },
-  { who: '贝壳一夏', when: '1分钟后', text: '+1，我也想找到那个网站来着。' },
-  { who: '潜水员的氧气瓶', when: '2分钟后', text: '都看这么多年了，早习惯啦（笑）。' }
-];
-function loadJSON(key, fb) { try { var v = JSON.parse(JSON.stringify(JSON.parse(localStorage.getItem(key)) || fb)); return v; } catch (e) {} return fb; }
-var extraReplies = loadJSON('cat_thread_replies', []);   /* UI 状态键：玩家回帖 + NPC 接话存档 */
+/* 玩家回帖统一机制（2026-12-24 修订）：无 NPC 自动回复；存 localStorage 键 cat_forum_replies（按页名分帖）；
+   种子楼层 0L~13L 固定不可删，玩家回复从 14L 起追加；旧键 cat_thread_replies（含早期测试回复）直接废弃不读 */
+function loadJSON(key, fb) { try { return JSON.parse(localStorage.getItem(key)) || fb; } catch (e) {} return fb; }
+var THREAD_KEY = 'cat_thread.html';
+var REPLY_START = 14;   /* 种子楼层 0L~13L，玩家回复从 14L 起 */
+try { localStorage.removeItem('cat_thread_replies'); localStorage.removeItem('cat_thread_npc_done'); } catch (e) {}
 
 var floorsEl = document.getElementById('floors');
+
+/* 玩家昵称（展示层同步：UI 状态键 cat_profile 来自 cat_forum.html"我的"资料页；仅影响 14L 起玩家回帖的显示名，老帖 0L~13L 冻结不动） */
+function forumNick() {
+  try { var v = JSON.parse(localStorage.getItem('cat_profile')); if (v && v.nick) return v.nick; } catch (e) {}
+  return '我';
+}
+/* 玩家可见时间统一阿拉伯数字：刚刚/X分钟前/X小时前/X天前/X周前/X个月前/X年前 */
+function fmtWhen(t) {
+  var m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return '刚刚';
+  if (m < 60) return m + '分钟前';
+  var h = Math.floor(m / 60);
+  if (h < 24) return h + '小时前';
+  var d = Math.floor(h / 24);
+  if (d < 7) return d + '天前';
+  if (d < 30) return Math.floor(d / 7) + '周前';
+  if (d < 365) return Math.floor(d / 30) + '个月前';
+  return Math.floor(d / 365) + '年前';
+}
+function myReplies() { var all = loadJSON('cat_forum_replies', {}); return all[THREAD_KEY] || []; }
+function saveReplies(arr) { var all = loadJSON('cat_forum_replies', {}); all[THREAD_KEY] = arr; localStorage.setItem('cat_forum_replies', JSON.stringify(all)); }
 
 function buildFloor(p) {
   var fl = document.createElement('div');
@@ -136,35 +160,49 @@ function buildFloorEl(fl, p) { return fl; }
 function render() {
   floorsEl.innerHTML = '';
   POSTS.forEach(function (p) { floorsEl.appendChild(buildFloor(p)); });
-  extraReplies.forEach(function (p, i) {
-    floorsEl.appendChild(buildFloor({ no: 14 + i, who: p.who, when: p.when, text: p.text, op: false }));
+  myReplies().forEach(function (p, i) {
+    floorsEl.appendChild(buildFloor({ no: REPLY_START + i, who: forumNick(), when: fmtWhen(p.t), text: p.text, op: false }));
   });
-  floorsEl.scrollTop = floorsEl.scrollHeight;
 }
-/* 楼层序号对齐：额外回复追加在容器底部（14L 起） */
-render();
 
-/* 回帖交互：玩家回帖落底 → NPC 接话依次推送（只触发一次，持久化） */
+/* 回帖交互：玩家回帖追加为 14L 起新楼层，持久化；无 NPC 自动回复 */
+render();
 document.getElementById('reply-submit').addEventListener('click', function () {
   var box = document.getElementById('reply-text');
   var text = box.value.trim();
   if (!text) { box.focus(); return; }
-  extraReplies.push({ who: '我', when: '刚刚', text: text });
-  persist();
+  var arr = myReplies();
+  arr.push({ who: '我', text: text, t: Date.now() });
+  saveReplies(arr);
   box.value = '';
   render();
-  if (localStorage.getItem('cat_thread_npc_done') !== 'true') {
-    localStorage.setItem('cat_thread_npc_done', 'true');
-    NPC_REPLIES.forEach(function (r, i) {
-      setTimeout(function () {
-        extraReplies.push({ who: r.who, when: r.when, text: r.text });
-        persist();
-        render();
-      }, (i + 1) * 1500);
-    });
-  }
+  var last = floorsEl.lastChild;
+  if (last && last.scrollIntoView) last.scrollIntoView({ block: 'center' });
 });
-function persist() { localStorage.setItem('cat_thread_replies', JSON.stringify(extraReplies)); }
+/* ===== 陌生人主页跳转：配置过主页的账号跳 cat_forum.html 个人主页；未配置弹隐私锁提示；"我"跳我的资料 ===== */
+var PROFILE_WHO = ['追浪的猫','青柠','SPHINee','阿浪','宇宙级大忙人','花妹','不想上班的猫','洛亦','拾光','柒柒','今天也没睡醒','雨葭','泠风','第六十六根草','汐子','影子','夏黎','白色的天','阿暮','暮雪233','版务组','十月初','道可道','Salt_25','贝壳一夏','咸味奥利奥','Agu_阿古','星期八再努力','风轻云淡','花开半夏','未若柳絮','青柠蓝','观点炸糊丸子','望海听风','墨染青衣','赴野观霜','小八先生','日落尤其温柔','咖啡不加糖','抢人头小能手','全公司最闲的忙人','奶茶续命选手','食堂干饭王','云端流浪汉','礼貌性拌凉粉','蚁想不到','人间凑数泡芙','鹿转乾坤','脚趾缝的哲学','悲伤成压缩包','常年待机'];
+function goProfile(po) {
+  try { localStorage.setItem('cat_forum_profile_open', po); } catch (e) {}
+  location.href = 'cat_forum.html#profile=' + encodeURIComponent(po);
+}
+function jumpProfile(who) {
+  if (who === forumNick()) { goProfile('ME'); return; }
+  if (PROFILE_WHO.indexOf(who) !== -1) { goProfile(who); return; }
+  var tip = document.getElementById('u-lock-tip');
+  tip.textContent = '该账号已开启隐私保护，仅允许关注者查看主页';
+  tip.style.display = 'block';
+  clearTimeout(jumpProfile._tm);
+  jumpProfile._tm = setTimeout(function () { tip.style.display = 'none'; }, 2000);
+}
+document.addEventListener('click', function (e) {
+  var t = e.target;
+  if (!t.closest) return;
+  var hit = t.closest('.who') || t.closest('.fl-av');
+  if (!hit) return;
+  var fl = t.closest('.floor');
+  var whoEl = fl ? fl.querySelector('.who') : null;
+  if (whoEl) jumpProfile(whoEl.textContent.trim());
+});
 </script>
 </body>
 </html>

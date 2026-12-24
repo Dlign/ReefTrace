@@ -27,12 +27,23 @@
 | web/result_lat.html | 搜索"南海 纬度"的结果页 | 纯展示 |
 | web/result_rfmap.html | 搜索"rfmap"的结果页（仍导向老帖） | 纯展示 |
 | web/result_generic.html | 未命中预设话题的通用结果页（相关结果有限） | 纯展示 |
+| web/result_forum.html | 搜索"cat/论坛/社区"等的结果页（CAT论坛入口+社区百科 7 条；2026-12-24 新增） | 入口+纯展示 |
+| web/baike_cat.html | CAT论坛百科词条页（兴趣社区平台简介+社区文化；2026-12-24 新增） | 纯展示 |
 | web/science_algae.html | 发光藻科普页（26℃+暖水+珊瑚礁海域） | 纯展示 |
 | web/science_bleach.html | 珊瑚白化科普页（白化=死亡倒计时） | 纯展示 |
 | web/baike_atoll.html | 百科·环礁条目 | 纯展示 |
 | web/geo_southsea.html | 南海地理页（低纬度带） | 纯展示 |
-| web/cat_forum.html | CAT论坛首页（板块列表、海洋栏目帖子列表、发帖交互；可选互动，NPC预设2~3条接话，无正确答案，不阻塞主线） | 纯展示（含发帖局部交互） |
-| web/cat_thread.html | 海洋栏目老帖详情（发现rfmap.org的帖子；玩家回帖NPC接话） | 纯展示（含回帖局部交互） |
+| web/cat_forum.html | CAT论坛首页（2026-12-24 六次升级：首页=置顶区（两条系统公告+老帖《有没有那种专门看岛和环礁的网站？》复置顶）+ **热门20篇**（回复×100+浏览/10 综合分，玩家新帖置顶下方优先展示，无"最新/热度"切换无加载更多）；板块视图全量展示（每区 7~8 帖，新增 42 条日常帖 d15~d56，时间 6小时前~4年前 连续分布）；全部帖子可点进详情（日常帖走 cat_thread_view.html?t=dN）；底部统一回帖框、持久化无自动回复；发帖选分区、进对应分区与热门池；删帖仅限自己的帖子；个人主页体系：NPC_PROFILES 51 个（核心 NPC+THREADS 作者+开放评论者主页〔发帖0空态〕），未配置账号提示"该账号已开启隐私保护，仅允许关注者查看主页"，"我"跳我的资料页，静态页跳转走 localStorage+hash 双通道；"我的"资料卡：关注数22/粉丝数1、发帖数与我的帖子真实联动；时间全阿拉伯数字） | 纯展示（含发帖/回帖/删帖/资料/主页局部交互） |
+| web/cat_thread.html | 海洋板块老帖详情（发现rfmap.org的帖子；0L~13L 种子楼层冻结：10L rfmap.org 硬链接、13L 白色的天不动；底部统一回帖框，玩家回复从 14L 起追加并持久化；2026-12-24 修订：NPC 接话删除、无自动回复） | 纯展示（含回帖局部交互） |
+| web/cat_thread_help.html | 求助板块八卦帖详情《这论坛怎么搜索帖子啊？翻半天了》（0L~9L 整活回复，呼应搜索维护；非主线；底部统一回帖框，玩家回复 10L 起追加；2026-12-24 新增/修订） | 纯展示（含回帖局部交互） |
+| web/cat_thread_game.html | 系统板块旧公告帖详情《个人资料页上线啦，原来头像真的能换了》（0L~6L，发帖 10年前、末条回复 7年前〔时间统一阿拉伯数字〕；呼应"我的"资料页；非主线纯彩蛋；底部统一回帖框，玩家回复 7L 起追加；2026-12-24 新增当日二次修订 + 四次升级） | 纯展示（含回帖局部交互） |
+| web/cat_thread_vs.html | 游戏板块整活帖详情《最近想入手新游，明神还是渊潮好？》（0L~20L 引战名场面；架空游戏名，无真实平台；非主线纯彩蛋；底部统一回帖框，玩家回复 21L 起追加；点击昵称/头像弹隐私锁提示；2026-12-24 新增/修订） | 纯展示（含回帖局部交互） |
+| web/cat_thread_patch.html | 游戏板块整活帖详情《明神新版本真的拉完了……大家都玩终觉之拓吧。》（0L~12L 真香现场，含楼主追帖；非主线纯彩蛋；底部统一回帖框，玩家回复 13L 起追加；2026-12-24 新增/修订） | 纯展示（含回帖局部交互） |
+| web/cat_thread_teamup.html | 游戏板块整活帖详情《有没有人组队做这个任务呀，孤狼玩家一直完成不了》（0L~11L 蹲搭子；非主线纯彩蛋；底部统一回帖框，玩家回复 12L 起追加；2026-12-24 新增/修订） | 纯展示（含回帖局部交互） |
+| web/cat_thread_pixel.html | 游戏板块整活帖详情《PixelStore新游戏有人买了吗？》（0L~11L 独立游戏购买讨论，呼应 CChat 邮箱 PixelStore 推送世界观；非主线纯彩蛋；底部统一回帖框，玩家回复 12L 起追加；2026-12-24 新增/修订） | 纯展示（含回帖局部交互） |
+| web/cat_thread_view.html | 日常帖通用详情页（数据驱动 56 帖：2 系统公告 + 12 条日常帖 d3~d14 + 42 条新增 d15~d56〔九板块各补足至 7~8 帖，时间 6小时前~4年前 分布〕，主楼+3~6 回复；?t=dN 或 localStorage cat_forum_view_open 选帖；底部统一回帖框，回帖持久化无自动回复；回复者昵称取自 昵称.md 池；2026-12-24 五次新增/六次扩容） | 纯展示（含回帖局部交互） |
+| web/cat_thread_dream.html | 生活板块帖详情《反复做梦梦到一个地方是什么原因？》（白色的天楼主，0L~22L，含楼主 4 条追帖与"回复xL"标注；氛围彩蛋无主线剧透；底部统一回帖框，回复 23L 起；cat-bbs.com/thread-511927.html 可直达；2026-12-24 五次新增） | 纯展示（含回帖局部交互） |
+| web/cat_thread_drone.html | 自然板块帖详情《新入手的无人机简单测评，新手第一台总算没吃灰》（白色的天楼主，0L~9L 含 3 年前坠机追帖；无真实品牌名；底部统一回帖框，回复 10L 起；cat-bbs.com/thread-204911.html 可直达；2026-12-24 五次新增） | 纯展示（含回帖局部交互） |
 | web/rfmap_index.html | rfmap.org关停版首页（老logo、停止运营公告、登录入口、注册入口点进去"注册功能已关闭"） | 纯展示（含注册关闭提示交互） |
 | web/rfmap_login.html | 当前登录页（乱输→登录失败演出；test/123456→成功进后台） | 状态交互 |
 | web/reeftrace_u_sign.html | 旧注册页 /u/sign（漏洞交互：校验写反，泄露"密码X已被用户名Y注册"） | 状态交互 |
@@ -74,6 +85,7 @@
 | 珊瑚/珊瑚虫/珊瑚礁/造礁珊瑚 | search_results.html?g=coral | SERP：珊瑚+珊瑚虫+珊瑚礁（正文含"珊瑚环礁"四字，备援捡词） |
 | rfmap | result_rfmap.html | 仍导向老帖 |
 | 南海 纬度 / 纬度 | geo_southsea.html | 低纬度带（旧线索兼容） |
+| cat / CAT / cat论坛 / CAT论坛 / 论坛 / 社区 | result_forum.html | CAT论坛入口与社区百科（2026-12-24 新增）：7 条结果，第 1 条进 cat-bbs.com（cat_forum.html），第 2 条进 baike_cat.html 词条页，其余静态展示 |
 | 无人机四号/山上信号差/手机不开机/失联 | result_generic.html | 真实但无关（不返回"找不到"） |
 | 其他 | result_generic.html | 相关结果有限 |
 
@@ -94,7 +106,7 @@
 | rfmap.org/old | 【待确认：301演出或进 rfmap_404.html】 |
 | rfmap.org/server-status / /uploads | rfmap_404.html（403） |
 | rfmap.org/其他未知路径 | rfmap_404.html（404） |
-| cat-bbs.com | cat_forum.html（地址栏可进，但起始页不放书签） |
+| cat-bbs.com | cat_forum.html（地址栏可进，但起始页不放书签）；cat-bbs.com/thread-982410.html → 求助八卦帖详情（cat_thread_help.html）；cat-bbs.com/thread-775123.html → 系统板块旧公告帖详情（cat_thread_game.html）；cat-bbs.com/thread-552187.html → 整活帖（cat_thread_vs.html）；cat-bbs.com/thread-551906.html → 整活帖（cat_thread_patch.html）；cat-bbs.com/thread-552334.html → 整活帖（cat_thread_teamup.html）；cat-bbs.com/thread-552410.html → 整活帖（cat_thread_pixel.html）；cat-bbs.com/thread-511927.html → 白色的天梦帖（cat_thread_dream.html）；cat-bbs.com/thread-204911.html → 白色的天无人机帖（cat_thread_drone.html）；以上专用 thread 规则均须置于通用 thread 规则前；其他 /thread-* → 老帖 |
 | 非网址关键词 | 按附表1搜索 |
 | 未知域名 | 浏览器"无法访问"演出 |
 
@@ -333,6 +345,8 @@ success
 | adminLoggedIn | 是否已登录后台 | ✅ | rfmap 登录页提交 test/123456 成功时置 true |
 | mapSolved | 是否已完成最终定位 | ✅ | 地图判定成功时置 true |
 | mapSolveTriggered | 收幕是否已播放 | ✅ | 收幕演出触发时置 true，防重复 |
+| endingAutoSent | 收幕结尾主角自动消息（"我知道白昼去哪里了"，白阿姨会话）是否已发送 | ✅ | 收幕演出完毕→自动打开CChat白阿姨会话发送时置 true（2026-12-21 新增增量键）；白阿姨不回复；重试/刷新不重复发送；mapSolveTriggered=true 且未黑屏时刷新 → 直接补走自动发送与黑屏，不重播收幕 |
+| endingBlackShown | 黑屏结束页（体验关卡结束/未完待续）是否已进入 | ✅ | 结尾自动消息显示约1.6秒后置 true 并全屏黑屏，此后永久停留不返回地图/聊天（2026-12-21 新增增量键）；刷新后加载即恢复黑屏，不重播收幕与自动发送 |
 | adminCoordErrorTriggered | 后台复制坐标500报错是否已触发过（防呆联动防重复） | ✅ | rfmap_admin.html DR-107 详情首次点击【复制坐标】弹出 500 报错框时置 true；报错框本身可重复弹，不重复置位/不重复启动通知计时（2026-12-08 新增；env=friend 不写） |
 | cchatMailNotified | 防呆联动邮件通知是否已弹出 | ✅ | 500 报错弹窗关闭后延迟 7~8 秒，桌面右下角弹出 CChat 邮件通知（PixelStore 史低）时置 true，防重复通知（2026-12-08 新增；env=friend 不写） |
 | oceanMailSent | 玩家是否已向 oceansee@amail.com 成功发送求助邮件（一次性） | ✅ | 前置门控（2026-12-20）：仅当 adminCoordErrorTriggered='true' 且尚未置位时，写邮件发送至 oceansee@amail.com（正文非空）成功才置 true 并启动回信队列；门控未触发或已发送过 → 提示"发送失败"，不写键（2026-12-08 新增；env=friend 不写） |
@@ -344,7 +358,8 @@ success
 
 UI 状态键（非主线冻结键）：cchat_history / cchat_unread_map / cchat_current / cchat_remarks / cchat_moments / cchat_mail_inbox / cchat_mail_notified / desktop_files / desktop_icon_pos / desktop_fixed_removed / remoteActive / yyremote_lastconn / cchat_pending / cchat_unread / cchat_lastfrom，另加：
 - intro_seen（2026-12-20 新增）：是否已看过开场前情提要遮罩（copy.md §11）。首次进入 index.html 且未置位时显示全屏遮罩，点【进入桌面】置 true；开始菜单"重看前情提要"清键重放。
-- cat_thread_replies / cat_thread_npc_done / cat_forum_posts（2026-12-20 新增）：论坛老帖玩家回帖与 NPC 接话、论坛新帖数据的 UI 持久化键（web 页面内局部交互，不入主线）。
+- cat_forum_posts / cat_forum_replies / cat_forum_profile_open / cat_forum_view_open（2026-12-24 修订）：论坛玩家帖子（{id,title,text,cat,t,replies[]}）、各详情页玩家回帖（按页名分帖，通用页为 view:dN）、详情页跳转个人主页请求（'ME'=我的资料）、通用详情页选帖 的 UI 持久化键；发帖/回帖均无 NPC 自动回复；旧键 cat_thread_replies / cat_thread_npc_done（含 NPC 接话与早期测试数据）废弃并清理（web 页面内局部交互，不入主线）。
+- cat_profile（2026-12-24 新增）：CAT论坛"我的"个人资料 UI 状态键（JSON：nick 昵称 / gender 性别 / sign 签名 / avatar 头像 DataURL）。默认值：昵称 AxxxWT、性别 —、签名"江上之清风，山间之明月"、头像占位（昵称首字）；编辑资料（昵称/性别 男·女·保密·—/签名）与头像上传成功后写入，刷新/重开保留，清除该键恢复默认。头像仅允许 PNG/JPG（FileReader→DataURL，canvas 压缩至最长边 200px JPEG，防 localStorage 过大），非 PNG/JPG 提示"仅支持 PNG/JPG 图片"，取消/失败不覆盖原头像。昵称变更同步论坛内"我"的发帖/回帖显示名（cat_forum.html 列表与新帖楼层、cat_thread.html 14L 起玩家回帖仅展示层映射，老帖 0L~13L 与其他联系人冻结不动）。
 - 沈亦然日常历史聊天彩蛋（2026-12-21 新增，copy.md §15）：IRURI_SEED（5 组 37 条日常，g 分组标签无时间戳，复用白昼渲染机制）自愈式前置注入 `cchat_history.friend`（剥离带 g 旧种子重注；主线消息与玩家手发消息无 g 永不误删）；N1 触发后主线消息经 receiveMessage 追加接续在日常历史之后（不覆盖不清空）；非主线阶段（`cchatFriendTriggered` 未置位）玩家发消息 → 预设回复轮换「在呢/等会，忙/1」（1.5s 延迟+投递前二次校验主线状态），主线已触发按原流程无自动回复；N1 触发条件（rfmap 登录失败/注册关闭）、白昼记录、朋友圈、签名、备注均不动。
 - 其余联系人档案补全（2026-12-21 新增，copy.md §16）：FRIENDS 补全 饭搭子(id=meal，备注许帆/昵称不想早八/签名能坐着绝不站着)、家人(id=family，备注妈/昵称平安是福/签名知足常乐)，新增 白阿姨(id=baiyi，备注白阿姨/昵称静待花开/无签名，置于白昼正下方)；MOMENTS 旧占位动态（m2/m3）替换为 §16 正式 6 条（许帆 2/5/8 天前、妈 1/4/7 天前，daysAgo 精确值并入全局时间线排序）；XUFAN_SEED/MOM_SEED/BAIYI_SEED 三组自愈式种子注入 cchat_history（g 分组标签，同白昼机制）；白阿姨朋友圈空态（renderPersonalSpace 无卡片时显示「暂无朋友圈」占位）；PRESET_REPLIES 池泛化（friend 沿用主线门控 + meal/family/baiyi 恒彩蛋回复 1.5s；白昼不在池内维持仅显示已发送）；三人均不参与主线 N1/N2/N3、不影响 YY 远程与 Kali 指引；白昼/沈亦然现有聊天、签名、朋友圈一字不动。
 

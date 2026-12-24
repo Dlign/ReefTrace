@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>帖子详情 - CAT论坛</title>
+<style>
+  body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#eef0f3; color:#333; font-size:13px; }
+  a { color:#1a4fa0; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .hdr { background:#2b4a75; color:#fff; padding:14px 20px; }
+  .hdr .logo { font-size:22px; font-weight:bold; letter-spacing:2px; cursor:pointer; }
+  .hdr .slogan { font-size:12px; color:#c6d3e6; margin-top:4px; }
+  .wrap { max-width:760px; margin:16px auto; padding:0 12px; }
+  .panel { background:#fff; border:1px solid #d5dae2; border-radius:4px; margin-bottom:14px; }
+  .thread-hd { padding:12px 16px; border-bottom:1px solid #e2e6ec; background:#f4f6f9; }
+  .thread-hd .tt { font-size:16px; font-weight:bold; color:#222; }
+  .thread-hd .tm { font-size:12px; color:#98a1ad; margin-top:5px; }
+  .floor { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid #eef0f4; }
+  .floor:last-child { border-bottom:none; }
+  .fl-av { flex:0 0 auto; width:40px; height:40px; border-radius:4px; background:#5a7ca8; color:#fff; font-size:16px; font-weight:bold; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .fl-main { flex:1; min-width:0; }
+  .fl-meta { font-size:12px; color:#98a1ad; margin-bottom:6px; }
+  .fl-meta .who { color:#2b4a75; font-weight:bold; font-size:13px; cursor:pointer; }
+  .fl-meta .lz { color:#c2571f; border:1px solid #e2c3ac; background:#faf3ec; border-radius:3px; padding:0 5px; font-size:11px; margin-left:6px; }
+  .fl-text { font-size:13px; line-height:1.8; word-break:break-all; white-space:pre-wrap; }
+  .fl-floor-no { flex:0 0 auto; color:#b6bdc6; font-size:12px; }
+  .foot { text-align:center; color:#a5adb8; font-size:11px; padding:14px 0 20px; }
+  /* 回帖区（统一：所有详情页底部可回帖，无 NPC 自动回复） */
+  .reply-box { padding:14px 16px; }
+  .reply-box textarea { width:100%; box-sizing:border-box; min-height:70px; border:1px solid #c9cfda; border-radius:4px; padding:8px 10px; font-size:13px; font-family:inherit; outline:none; resize:vertical; }
+  .reply-box textarea:focus { border-color:#4a7ec0; }
+  .reply-box .btns { margin-top:10px; text-align:right; }
+  .reply-box button { padding:6px 22px; font-size:13px; border:1px solid #2b4a75; background:#2b4a75; color:#fff; border-radius:4px; cursor:pointer; }
+  .reply-box button:hover { background:#3a5a8c; }
+  /* 隐私锁提示（未配置主页的普通账号） */
+  #u-lock-tip { position:fixed; top:40%; left:50%; transform:translateX(-50%); background:#fff; border:1px solid #c9cfda; box-shadow:0 4px 16px rgba(40,60,90,.18); border-radius:6px; padding:14px 22px; font-size:13px; color:#2b4a75; z-index:50; display:none; }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="logo" onclick="location.href='cat_forum.html'">CAT论坛</div>
+    <div class="slogan">CAT一下～ 发现更大的兴趣世界</div>
+  </div>
+
+  <div class="wrap">
+    <div class="panel">
+      <div class="thread-hd">
+        <div class="tt" id="t-title"></div>
+        <div class="tm" id="t-meta"></div>
+      </div>
+      <div id="floors"></div>
+    </div>
+
+    <div class="panel">
+      <div class="reply-box">
+        <textarea id="reply-text" placeholder="写下你的回复…" spellcheck="false"></textarea>
+        <div class="btns"><button id="reply-submit">回帖</button></div>
+      </div>
+    </div>
+
+    <div id="u-lock-tip">该账号已开启隐私保护，仅允许关注者查看主页</div>
+
+    <div class="foot">CAT论坛 · CAT一下～ 发现更大的兴趣世界 · 本站长期招募版主</div>
+  </div>
+
+<script>
+/* ============ 日常帖通用详情页（2026-12-24 新增；首页/板块列表全部帖子可点进详情；
+   数据驱动：?t=dN 或 localStorage cat_forum_view_open 选帖；文案见 copy.md §12.13；无 NPC 自动回复） ============ */
+var DAILY = {
+  d1: { title: '【公告】版规修订与社区约定（2026 版）', cat: '系统', views: 8841,
+    op: { who: '版务组', when: '1天前', text: '各位坛友：新版版规已发布，主要调整了灌水判定、重复发帖与隐私保护相关条款，请务必阅读后再发帖。违规内容将被版主删除，情节严重者禁言处理。感谢大家配合。' },
+    replies: [
+      { who: '礼貌性拌凉粉', when: '1天前', text: '收到，自觉遵守' },
+      { who: '蚁想不到', when: '1天前', text: '问下二连发算违规吗' },
+      { who: '人间凑数泡芙', when: '1天前', text: '楼上算的，公告里写了' },
+      { who: '鹿转乾坤', when: '22小时前', text: '支持版规，社区环境好多了' }
+    ] },
+  d2: { title: '【公告】站内搜索模块维护/旧索引迁移期间无法使用', cat: '系统', views: 15320,
+    op: { who: '版务组', when: '2个月前', text: '站内搜索模块正在维护/旧索引迁移，期间无法使用，给您带来不便非常抱歉～ 已有帖子可通过各板块列表翻阅，恢复时间另行公告。' },
+    replies: [
+      { who: '脚趾缝的哲学', when: '2个月前', text: '什么时候能用啊，急用' },
+      { who: '悲伤成压缩包', when: '2个月前', text: '又不能搜索了，翻帖累死' },
+      { who: '便利贴忘记心事', when: '2个月前', text: '蹲一个恢复时间' },
+      { who: '常年待机', when: '1个月前', text: '辛苦了，慢慢修不急' }
+    ] },
+  d3: { title: '转：多地设立夜间海洋观察点，本周起开放预约', cat: '新闻', views: 921,
+    op: { who: '青柠', when: '40分钟前', text: '转一条：多地设立夜间海洋观察点，本周起开放预约，可以看夜间潮间带生物，感兴趣的自取，记得遵守现场规定。' },
+    replies: [
+      { who: '被淹死的鱼', when: '35分钟前', text: '预约入口在哪' },
+      { who: '晚渡无舟', when: '30分钟前', text: '上周去了一次，人不多' },
+      { who: '月亮骑士', when: '25分钟前', text: '记得带手电，那边路灯少' },
+      { who: '海啸声匿迹', when: '20分钟前', text: '蹲一个组队的' }
+    ] },
+  d4: { title: '拍水母第七年，整理了一些新手入门经验', cat: '自然', views: 1770,
+    op: { who: 'SPHINee', when: '1小时前', text: '第七年，整理了一些新手经验：先学浮潜再谈拍摄；水下灯很重要；穿浅色脚蹼不容易惊到它们；安全第一，永远不要一个人下水。附了几张今年的图，欢迎交流。' },
+    replies: [
+      { who: '零度野鹤', when: '50分钟前', text: '楼主图太美了，求相机型号' },
+      { who: '我方水晶', when: '45分钟前', text: '新手用手电水下灯可以吗' },
+      { who: '被丘比特拉黑了', when: '40分钟前', text: '被水母蛰过一次，看见还是有阴影' },
+      { who: '春山如笑', when: '30分钟前', text: '收藏了，暑假照着练' },
+      { who: '废物利用', when: '20分钟前', text: '楼主第七年，厉害' }
+    ] },
+  d5: { title: '下班路上看到晚霞整片都是粉的，随手拍都不用滤镜', cat: '实时', views: 2044,
+    op: { who: '阿浪', when: '2小时前', text: '下班路上看到晚霞整片都是粉的，随手拍都不用滤镜，发出来给大家看看。' },
+    replies: [
+      { who: '逆光飞翔', when: '2小时前', text: '这颜色也太梦幻了' },
+      { who: '孤城旧梦', when: '100分钟前', text: '同款晚霞，我们这边偏橙' },
+      { who: '紫色风铃', when: '1小时前', text: '手机直出？色彩好绝' },
+      { who: '风的终点', when: '50分钟前', text: '求定位，想去看' },
+      { who: '石头记', when: '30分钟前', text: '已存壁纸' }
+    ] },
+  d6: { title: '连载：我在货运船上打工的那两年（七）', cat: '故事', views: 12077,
+    op: { who: '花妹', when: '5小时前', text: '（七）这次说说台风天锚地避风的那一晚，全船的人都没睡，轮机长在机舱守了一夜。前情见目录帖，老规矩，更新随缘，催更随意。' },
+    replies: [
+      { who: '银河保洁', when: '5小时前', text: '追了好久，终于更了' },
+      { who: '佛系外包', when: '4小时前', text: '船上伙食怎么样' },
+      { who: '首席躺平官', when: '3小时前', text: '楼主文笔越来越好' },
+      { who: '野生哲学家', when: '2小时前', text: '看得我也想上船了' },
+      { who: '九漏鱼本鱼', when: '1小时前', text: '前六章补完了，上钩' },
+      { who: '全公司最闲的忙人', when: '40分钟前', text: '催更催更' }
+    ] },
+  d7: { title: '通关了一个冷门老游戏，结局把我看沉默了', cat: '游戏', views: 3140,
+    op: { who: '柒柒', when: '昨天 23:41', text: '通关了一个冷门老游戏，结局把我看沉默了，坐在那缓了半天。不说剧情，说了就没意思了，玩过的来击个掌。' },
+    replies: [
+      { who: '城市猎人', when: '昨天', text: '求游戏名' },
+      { who: '午夜飞行', when: '昨天', text: '玩过，结局确实意难平' },
+      { who: '蓝调忧郁', when: '23小时前', text: '画风好老但是剧情顶' },
+      { who: '沉默的羔羊', when: '20小时前', text: '楼上剧透警告' },
+      { who: '踏雪寻梅', when: '10小时前', text: '通关了，回来跟楼主击掌' }
+    ] },
+  d8: { title: '台风天窗台上的雨痕，微距一组', cat: '自然', views: 766,
+    op: { who: '泠风', when: '4天前', text: '台风天出不了门，趴在窗台上拍雨痕，微距一组，玻璃上的纹理比想象中好看。' },
+    replies: [
+      { who: '未若柳絮', when: '4天前', text: '微距出神图' },
+      { who: '烟雨寒', when: '3天前', text: '好特别的视角' },
+      { who: '墨染青衣', when: '3天前', text: '楼主设备是什么' }
+    ] },
+  d9: { title: '周末联机缺人，休闲局不上分', cat: '游戏', views: 1420,
+    op: { who: '第六十六根草', when: '6天前', text: '周末联机缺人，休闲局不上分，佛系玩，会语音但也可以纯打，来的留个言。' },
+    replies: [
+      { who: '星期八再努力', when: '6天前', text: '还缺人吗，休闲党一枚' },
+      { who: '奶茶续命选手', when: '5天前', text: '来了来了，ID私发你' },
+      { who: '摸鱼锦标赛冠军', when: '5天前', text: '上周跟你们打过，欢乐' },
+      { who: '早八人早八魂', when: '3天前', text: '周末可以，蹲个时间' }
+    ] },
+  d10: { title: '租房终于装了晾衣架，庆祝一下', cat: '生活', views: 1233,
+    op: { who: '汐子', when: '1周前', text: '租房两年终于装了晾衣架，从此告别阳台栏杆挂衣服的日子，庆祝一下！' },
+    replies: [
+      { who: '星空下的约定', when: '1周前', text: '恭喜，生活幸福感+1' },
+      { who: '鼻涕泡吹手', when: '6天前', text: '建议再买几个夹子' },
+      { who: '打火机惧怕火光', when: '6天前', text: '晾被子才是终极享受' },
+      { who: '闹钟拒绝催醒', when: '5天前', text: '楼下的风大吗，小心吹跑' }
+    ] },
+  d11: { title: '求推荐适合完全新手的入门望远镜', cat: '求助', views: 892,
+    op: { who: '影子', when: '2周前', text: '想入一台望远镜看海鸟，完全新手，预算有限，求推荐入门款，最好说说为什么。' },
+    replies: [
+      { who: '看海听风', when: '13天前', text: '新手别上太贵的，先双筒' },
+      { who: '旧巷南风', when: '12天前', text: '推荐 8x42 起步' },
+      { who: '一路向北', when: '12天前', text: '预算多少，帮你看看' },
+      { who: '沐风而行', when: '10天前', text: '楼上专业，学到了' }
+    ] },
+  d12: { title: '周末出海看海豚，风浪有点大但值得', cat: '海洋', views: 3302,
+    op: { who: '夏黎', when: '3周前', text: '周末出海看海豚，风浪有点大但值得，一群跟着船头游，离得特别近。视频回头整理，先上图。' },
+    replies: [
+      { who: '坠入深海', when: '3周前', text: '图几拍的，好近' },
+      { who: '流浪的云', when: '2周前', text: '风浪大还看到了，运气' },
+      { who: '冷月葬花魂', when: '2周前', text: '晕船的话怎么办' },
+      { who: '长街听风', when: '1周前', text: '羡慕，下次组队' }
+    ] },
+  d13: { title: '求推荐适合新手的浮潜装备', cat: '海洋', views: 1088,
+    op: { who: '阿暮', when: '2个月前', text: '第一次准备去浮潜，求推荐新手装备清单，面镜/呼吸管/脚蹼怎么选？' },
+    replies: [
+      { who: '意识流漫游', when: '2个月前', text: '面镜呼吸管先买好的' },
+      { who: '山野辞月', when: '1个月前', text: '脚蹼推荐短款的' },
+      { who: '赴野观霜', when: '1个月前', text: '新手跟教练下水最稳' }
+    ] },
+  d14: { title: '吐槽：海边的风能把人吹成照片', cat: '生活', views: 588,
+    op: { who: '雨葭', when: '3天前', text: '吐槽：海边的风能把人吹成照片，站着拍照三秒发型全废，眼镜都能吹歪，游客中心建议人手一块压舱石。' },
+    replies: [
+      { who: '别输出柿饼', when: '3天前', text: '哈哈哈这个比喻绝了' },
+      { who: '快乐过期烧麦', when: '2天前', text: '海边风是真的大，头发全废' }
+    ] },
+  d15: { title: '服务器又抽风了？刚才页面卡成PPT', cat: '系统', views: 934,
+    op: { who: '纽扣擅自流浪', when: '2个月前', text: '刚才刷新半天页面才出来，帖子列表也加载很慢，是我这边的问题还是服务器又抽风了？' },
+    replies: [
+      { who: '礼貌性拌凉粉', when: '1个月前', text: '我也卡了，刷新好几次' },
+      { who: '蚁想不到', when: '1个月前', text: '刚才彻底打不开，以为关站了' },
+      { who: '人间凑数泡芙', when: '1个月前', text: '蹲一个官方说明' }
+    ] },
+  d16: { title: '建议出一个草稿箱功能', cat: '系统', views: 612,
+    op: { who: '枕头偷偷emo', when: '3个月前', text: '经常写长帖写到一半误触返回就全没了，建议出一个草稿箱功能，自动保存。' },
+    replies: [
+      { who: '鹿转乾坤', when: '2个月前', text: '支持，经常写一半手滑' },
+      { who: '脚趾缝的哲学', when: '2个月前', text: '草稿箱+1' },
+      { who: '悲伤成压缩包', when: '2个月前', text: '版务组看看这条' }
+    ] },
+  d17: { title: '反馈：夜间模式字体太小', cat: '系统', views: 507,
+    op: { who: '筷子打算躺平', when: '半年前', text: '夜间模式下正文字号有点小，长时间看眼睛累，希望夜间模式字体可以调大一点。' },
+    replies: [
+      { who: '常年待机', when: '5个月前', text: '我倒是觉得还行' },
+      { who: '礼貌性拌凉粉', when: '5个月前', text: '同感，字再大一号就好' },
+      { who: '蚁想不到', when: '5个月前', text: '希望排版一起改' }
+    ] },
+  d18: { title: '老用户报到，论坛十周年快乐', cat: '系统', views: 2201,
+    op: { who: '肥皂无故失踪', when: '2年前', text: '潜水好多年，出来冒个泡：论坛十周年快乐，希望越来越好。' },
+    replies: [
+      { who: '人间凑数泡芙', when: '1年前', text: '恭喜！' },
+      { who: '鹿转乾坤', when: '1年前', text: '十周年快乐～' },
+      { who: '脚趾缝的哲学', when: '1年前', text: '潜水多年出来冒个泡' }
+    ] },
+  d19: { title: '刚看到楼下的猫在追扫帚', cat: '实时', views: 780,
+    op: { who: '衣架原地发呆', when: '3天前', text: '刚才看到楼下的猫在追扫帚，追了整整十分钟，扫帚都拖跑了，笑死。' },
+    replies: [
+      { who: '悲伤成压缩包', when: '2天前', text: '哈哈哈哈同款猫' },
+      { who: '常年待机', when: '2天前', text: '扫帚：我做错了什么' },
+      { who: '礼貌性拌凉粉', when: '2天前', text: '建议发视频' }
+    ] },
+  d20: { title: '地铁上遇到有人在读诗', cat: '实时', views: 1120,
+    op: { who: '塑料袋偷偷冥想', when: '1周前', text: '地铁上遇到有人在读诗，声音不大但很稳，整个车厢都安静了，有点感动。' },
+    replies: [
+      { who: '蚁想不到', when: '6天前', text: '读什么诗，分享一下' },
+      { who: '人间凑数泡芙', when: '6天前', text: '这画面好文艺' },
+      { who: '鹿转乾坤', when: '6天前', text: '我也遇到过，在末班车' }
+    ] },
+  d21: { title: '今天的云像一条大鱼', cat: '实时', views: 866,
+    op: { who: '创可贴厌倦疗伤', when: '2周前', text: '今天的云像一条大鱼，尾巴甩在楼后面，看了半天忘了赶路。' },
+    replies: [
+      { who: '悲伤成压缩包', when: '1周前', text: '今天的云确实好看' },
+      { who: '常年待机', when: '1周前', text: '拍下来了吗' },
+      { who: '脚趾缝的哲学', when: '1周前', text: '大鱼：游走了' }
+    ] },
+  d22: { title: '突然降温，大家注意保暖', cat: '实时', views: 1443,
+    op: { who: '瓶盖企图流浪', when: '1个月前', text: '突然降温，一夜入冬，大家注意保暖，围巾手套都可以安排上了。' },
+    replies: [
+      { who: '礼貌性拌凉粉', when: '4周前', text: '谢谢提醒，加衣服了' },
+      { who: '蚁想不到', when: '4周前', text: '这波降温来得太突然' },
+      { who: '人间凑数泡芙', when: '4周前', text: '秋裤已上线' }
+    ] },
+  d23: { title: '楼下便利店开始卖热豆浆了', cat: '实时', views: 954,
+    op: { who: '不打腮红只打哈欠', when: '3个月前', text: '楼下便利店开始卖热豆浆了，三块钱一杯，冬天早上一杯太幸福了。' },
+    replies: [
+      { who: '鹿转乾坤', when: '2个月前', text: '热豆浆好喝吗' },
+      { who: '脚趾缝的哲学', when: '2个月前', text: '我们家那边也上了' },
+      { who: '悲伤成压缩包', when: '2个月前', text: '冬天快乐' }
+    ] },
+  d24: { title: '午休刷论坛被老板抓包', cat: '实时', views: 1310,
+    op: { who: '五行缺肉', when: '半年前', text: '午休刷论坛被老板抓包，扣了半天绩效讲解，大家引以为戒。' },
+    replies: [
+      { who: '蚁想不到', when: '5个月前', text: '说明摸鱼被抓了' },
+      { who: '常年待机', when: '5个月前', text: '老板：抓到你了' },
+      { who: '礼貌性拌凉粉', when: '5个月前', text: '下次注意隐蔽' }
+    ] },
+  d25: { title: '转：社区图书馆本周新增海洋主题专区', cat: '新闻', views: 690,
+    op: { who: '我方水晶', when: '6小时前', text: '转一条：社区图书馆本周新增海洋主题专区，有专门的儿童读物和纪录片放映，感兴趣的自取。' },
+    replies: [
+      { who: '人间凑数泡芙', when: '4小时前', text: '求地址，想去' },
+      { who: '鹿转乾坤', when: '3小时前', text: '海洋主题好特别' },
+      { who: '悲伤成压缩包', when: '1小时前', text: '周末就去看看' }
+    ] },
+  d26: { title: '转：本市公共自行车新增夜间停放点', cat: '新闻', views: 845,
+    op: { who: 'star皆空', when: '2天前', text: '转：本市公共自行车新增夜间停放点，覆盖十几个站点，晚归党好评。' },
+    replies: [
+      { who: '脚趾缝的哲学', when: '1天前', text: '夜间停放点好评' },
+      { who: '礼貌性拌凉粉', when: '1天前', text: '再也不怕找不到桩了' },
+      { who: '常年待机', when: '1天前', text: '希望多铺几个点' }
+    ] },
+  d27: { title: '旧书市集这个周末开市', cat: '新闻', views: 1023,
+    op: { who: '社恐表演艺术家', when: '1周前', text: '旧书市集这个周末开市，去年淘到过绝版书，今年打算早点去排队。' },
+    replies: [
+      { who: '蚁想不到', when: '6天前', text: '已列入周末计划' },
+      { who: '人间凑数泡芙', when: '6天前', text: '旧书市集能砍价吗' },
+      { who: '鹿转乾坤', when: '6天前', text: '去年淘到过绝版书' }
+    ] },
+  d28: { title: '转：滨海步道延长段正式开放', cat: '新闻', views: 1377,
+    op: { who: '虚无漂漂', when: '3周前', text: '转：滨海步道延长段正式开放，走了一遍视野很好，日落时段最出片。' },
+    replies: [
+      { who: '悲伤成压缩包', when: '2周前', text: '走过去看了一下，视野很好' },
+      { who: '脚趾缝的哲学', when: '2周前', text: '夕阳时段最出片' },
+      { who: '礼貌性拌凉粉', when: '2周前', text: '遛弯新去处+1' }
+    ] },
+  d29: { title: '转：老码头片区改造方案公示', cat: '新闻', views: 1592,
+    op: { who: '抽象派本人', when: '2个月前', text: '转：老码头片区改造方案公示了，大家关注一下后续，希望保留老灯塔。' },
+    replies: [
+      { who: '常年待机', when: '1个月前', text: '公示在哪看' },
+      { who: '人间凑数泡芙', when: '1个月前', text: '希望保留老灯塔' },
+      { who: '蚁想不到', when: '1个月前', text: '关注后续' }
+    ] },
+  d30: { title: '转：年度候鸟观测数据公布', cat: '新闻', views: 1866,
+    op: { who: '阁下很会芋论', when: '1年前', text: '转：年度候鸟观测数据公布，记录到的种类比去年多，观鸟人的胜利。' },
+    replies: [
+      { who: '鹿转乾坤', when: '12个月前', text: '数据比想象中乐观' },
+      { who: '悲伤成压缩包', when: '12个月前', text: '观鸟人的胜利' },
+      { who: '脚趾缝的哲学', when: '12个月前', text: '明年继续记录' }
+    ] },
+  d31: { title: '短篇：修表铺的最后一天', cat: '故事', views: 758,
+    op: { who: '少来演芋戏', when: '1天前', text: '短篇：修表铺的最后一天。写了四千字，讲一条街的告别，结尾留了个开放句，欢迎拍砖。' },
+    replies: [
+      { who: '人间凑数泡芙', when: '22小时前', text: '短篇也能写出味道' },
+      { who: '礼貌性拌凉粉', when: '21小时前', text: '修表铺这个意象好' },
+      { who: '常年待机', when: '19小时前', text: '结尾余味很足' }
+    ] },
+  d32: { title: '我家猫会自己开门，正在监视我', cat: '故事', views: 1980,
+    op: { who: '嘴强燕麦选手', when: '2周前', text: '我家猫会自己开门，正在监视我。门把手已经换了三种，全都挡不住它。' },
+    replies: [
+      { who: '蚁想不到', when: '1周前', text: '你家猫成精了' },
+      { who: '鹿转乾坤', when: '1周前', text: '建议装个摄像头取证' },
+      { who: '悲伤成压缩包', when: '1周前', text: '猫：这扇门是我的' }
+    ] },
+  d33: { title: '奶奶的菜谱手账', cat: '故事', views: 1245,
+    op: { who: '情绪发酵麻团', when: '3周前', text: '奶奶的菜谱手账，抄了三年，字迹歪歪扭扭但每道菜都有小注，分享几页。' },
+    replies: [
+      { who: '脚趾缝的哲学', when: '2周前', text: '手账好珍贵' },
+      { who: '人间凑数泡芙', when: '2周前', text: '照着做过一道，很香' },
+      { who: '礼貌性拌凉粉', when: '2周前', text: '字迹好温柔' }
+    ] },
+  d34: { title: '搬进老公寓的第一个月', cat: '故事', views: 986,
+    op: { who: '梅穿酷紫', when: '2个月前', text: '搬进老公寓的第一个月，木地板会响，邻居会在楼梯口放一盆绿萝，慢慢记录。' },
+    replies: [
+      { who: '常年待机', when: '1个月前', text: '老公寓有故事' },
+      { who: '蚁想不到', when: '1个月前', text: '地板响不响' },
+      { who: '鹿转乾坤', when: '1个月前', text: '期待后续记录' }
+    ] },
+  d35: { title: '长篇连载：灯塔守望者（一）', cat: '故事', views: 2630,
+    op: { who: '别打了我是酱油', when: '半年前', text: '长篇连载：灯塔守望者（一）。挖个新坑，讲一座岛上一座塔，更新随缘，催更随意。' },
+    replies: [
+      { who: '人间凑数泡芙', when: '5个月前', text: '挖坟新坑，蹲' },
+      { who: '礼貌性拌凉粉', when: '5个月前', text: '设定很带感' },
+      { who: '脚趾缝的哲学', when: '5个月前', text: '第一章节奏不错' }
+    ] },
+  d36: { title: '讲讲我爷爷的渔船', cat: '故事', views: 3095,
+    op: { who: '狗熊岭在逃翠花', when: '2年前', text: '讲讲我爷爷的渔船。船是木头做的，比我爸年纪还大，如今停在河湾里晒太阳。' },
+    replies: [
+      { who: '蚁想不到', when: '1年前', text: '渔船故事听着就有画面' },
+      { who: '常年待机', when: '1年前', text: '爷爷那辈人真不容易' },
+      { who: '礼貌性拌凉粉', when: '1年前', text: '多讲讲' }
+    ] },
+  d37: { title: '赶海捡到一只超大的寄居蟹', cat: '海洋', views: 1108,
+    op: { who: '天线短路宝宝', when: '1周前', text: '赶海捡到一只超大的寄居蟹，比手掌还大，看了一会儿就放回去了。' },
+    replies: [
+      { who: '鹿转乾坤', when: '6天前', text: '寄居蟹后来放回去了吗' },
+      { who: '人间凑数泡芙', when: '6天前', text: '好大一只' },
+      { who: '悲伤成压缩包', when: '6天前', text: '赶海快乐' }
+    ] },
+  d38: { title: '清晨的渔港比想象中安静', cat: '海洋', views: 967,
+    op: { who: '蜡笔小心眼子', when: '1个月前', text: '清晨的渔港比想象中安静，只有发动机声和海鸥，随手记录。' },
+    replies: [
+      { who: '脚趾缝的哲学', when: '4周前', text: '清晨的渔港有味道' },
+      { who: '礼貌性拌凉粉', when: '4周前', text: '图呢图呢' },
+      { who: '蚁想不到', when: '4周前', text: '喜欢这种日常记录' }
+    ] },
+  d39: { title: '海边日出打卡第七天', cat: '海洋', views: 1734,
+    op: { who: '煎饼狗子', when: '3个月前', text: '海边日出打卡第七天，毅力可嘉，图整理完就发，先立个帖。' },
+    replies: [
+      { who: '常年待机', when: '2个月前', text: '连续七天，毅力可嘉' },
+      { who: '人间凑数泡芙', when: '2个月前', text: '日出图求发' },
+      { who: '鹿转乾坤', when: '2个月前', text: '被种草了' }
+    ] },
+  d40: { title: '潜水俱乐部初体验记录', cat: '海洋', views: 2250,
+    op: { who: '追风少年', when: '1年前', text: '潜水俱乐部初体验记录：耳压平衡最难，教练很耐心，水下看到的世界完全不一样。' },
+    replies: [
+      { who: '悲伤成压缩包', when: '12个月前', text: '初体验注意耳压' },
+      { who: '礼貌性拌凉粉', when: '12个月前', text: '俱乐部靠谱吗' },
+      { who: '脚趾缝的哲学', when: '12个月前', text: '羡慕大海' }
+    ] },
+  d41: { title: '老照片：三十年前的渡口', cat: '海洋', views: 2418,
+    op: { who: '黑夜骑士', when: '3年前', text: '老照片：三十年前的渡口，人挤人，木船摇到对岸要半个小时。' },
+    replies: [
+      { who: '人间凑数泡芙', when: '2年前', text: '老照片太珍贵了' },
+      { who: '蚁想不到', when: '2年前', text: '渡口变化真大' },
+      { who: '常年待机', when: '2年前', text: '求更多' }
+    ] },
+  d42: { title: '小区里的玉兰开了', cat: '自然', views: 725,
+    op: { who: '太阳骑士', when: '2周前', text: '小区里的玉兰开了，一树的白，风一过落两片，春天来了。' },
+    replies: [
+      { who: '礼貌性拌凉粉', when: '1周前', text: '玉兰花香' },
+      { who: '鹿转乾坤', when: '1周前', text: '拍了没' },
+      { who: '悲伤成压缩包', when: '1周前', text: '春天来了' }
+    ] },
+  d43: { title: '雨后爬山看到的云海', cat: '自然', views: 1359,
+    op: { who: '逍遥姑娘', when: '1个月前', text: '雨后爬山看到的云海，山脚还在下雨，山顶已经放晴，好壮观。' },
+    replies: [
+      { who: '脚趾缝的哲学', when: '4周前', text: '云海图求发' },
+      { who: '人间凑数泡芙', when: '4周前', text: '雨后爬山要小心路滑' },
+      { who: '礼貌性拌凉粉', when: '4周前', text: '好壮观' }
+    ] },
+  d44: { title: '秋天第一片银杏叶', cat: '自然', views: 641,
+    op: { who: '残翼の恋', when: '半年前', text: '秋天第一片银杏叶，捡回来夹进书里做书签。' },
+    replies: [
+      { who: '常年待机', when: '5个月前', text: '银杏叶做书签' },
+      { who: '蚁想不到', when: '5个月前', text: '秋天的仪式感' },
+      { who: '鹿转乾坤', when: '5个月前', text: '也拍到了' }
+    ] },
+  d45: { title: '记录一次夜观星空', cat: '自然', views: 1902,
+    op: { who: '星空下的约定', when: '2年前', text: '记录一次夜观星空，远离市区之后银河肉眼可见，装备清单整理好再发。' },
+    replies: [
+      { who: '悲伤成压缩包', when: '1年前', text: '夜观星空装备求清单' },
+      { who: '人间凑数泡芙', when: '1年前', text: '能看到银河吗' },
+      { who: '礼貌性拌凉粉', when: '1年前', text: '羡慕没光污染' }
+    ] },
+  d46: { title: '最近在玩一款像素风种田游戏', cat: '游戏', views: 1546,
+    op: { who: '浅唱繁华', when: '3周前', text: '最近在玩一款像素风种田游戏，种田养鸡钓鱼，一晚上就过去了，赛博解压神器。' },
+    replies: [
+      { who: '脚趾缝的哲学', when: '2周前', text: '种田游戏是赛博解压神器' },
+      { who: '蚁想不到', when: '2周前', text: '求游戏名' },
+      { who: '常年待机', when: '2周前', text: '玩到停不下来' }
+    ] },
+  d47: { title: '推荐几个适合下班后放松的小游戏', cat: '游戏', views: 2088,
+    op: { who: '梦里花落知多少', when: '2个月前', text: '推荐几个适合下班后放松的小游戏，节奏慢不费脑，都是玩了很久的私藏。' },
+    replies: [
+      { who: '礼貌性拌凉粉', when: '1个月前', text: '同求清单' },
+      { who: '人间凑数泡芙', when: '1个月前', text: '下班解压要紧' },
+      { who: '鹿转乾坤', when: '1个月前', text: '回一贴支持' }
+    ] },
+  d48: { title: '第一次自己修好了水龙头', cat: '生活', views: 892,
+    op: { who: '彼岸花开', when: '2周前', text: '第一次自己修好了水龙头，看了半天教程，拧上那一刻非常有成就感。' },
+    replies: [
+      { who: '悲伤成压缩包', when: '1周前', text: '动手能力满分' },
+      { who: '脚趾缝的哲学', when: '1周前', text: '水龙头：服了' },
+      { who: '常年待机', when: '1周前', text: '省了一笔上门费' }
+    ] },
+  d49: { title: '周末市集淘到一把旧椅子', cat: '生活', views: 764,
+    op: { who: '迷失的羔羊', when: '3周前', text: '周末市集淘到一把旧椅子，木头很好就是灰，擦干净配个坐垫，绝了。' },
+    replies: [
+      { who: '蚁想不到', when: '2周前', text: '旧椅子有味道' },
+      { who: '礼貌性拌凉粉', when: '2周前', text: '市集淘货快乐' },
+      { who: '人间凑数泡芙', when: '2周前', text: '配个坐垫绝了' }
+    ] },
+  d50: { title: '合租室友养了只橘猫', cat: '生活', views: 1521,
+    op: { who: '听风者', when: '2个月前', text: '合租室友养了只橘猫，从此过上固定吸猫日子，猫比室友准时。' },
+    replies: [
+      { who: '鹿转乾坤', when: '1个月前', text: '橘猫胖吗' },
+      { who: '悲伤成压缩包', when: '1个月前', text: '合租有猫快乐加倍' },
+      { who: '脚趾缝的哲学', when: '1个月前', text: '吸猫自由' }
+    ] },
+  d51: { title: '搬完家才知道自己东西这么多', cat: '生活', views: 1240,
+    op: { who: '浅夏未央', when: '1年前', text: '搬完家才知道自己东西这么多，三个纸箱全是没拆封的快递，断舍离失败。' },
+    replies: [
+      { who: '礼貌性拌凉粉', when: '12个月前', text: '搬家一次断舍离一次' },
+      { who: '蚁想不到', when: '12个月前', text: '东西越搬越多是真的' },
+      { who: '常年待机', when: '12个月前', text: '整理完记得拍照' }
+    ] },
+  d52: { title: '有没有懂晾晒被子的，南向窗户小', cat: '求助', views: 438,
+    op: { who: '揽月敬风尘', when: '3天前', text: '有没有懂晾晒被子的，南向窗户小，晒不到太阳，被子总有点潮，求办法。' },
+    replies: [
+      { who: '人间凑数泡芙', when: '2天前', text: '被子要选晴天晒' },
+      { who: '鹿转乾坤', when: '2天前', text: '南向小窗可以斜着挂' },
+      { who: '悲伤成压缩包', when: '2天前', text: '学到了' }
+    ] },
+  d53: { title: '求推荐适合睡前听的有声书', cat: '求助', views: 526,
+    op: { who: '人间过客', when: '1周前', text: '求推荐适合睡前听的有声书，要节奏慢一点的，最好听完能睡着的那种。' },
+    replies: [
+      { who: '脚趾缝的哲学', when: '6天前', text: '睡前听书容易睡着' },
+      { who: '礼貌性拌凉粉', when: '6天前', text: '推荐历史类的' },
+      { who: '蚁想不到', when: '6天前', text: '蹲名单' }
+    ] },
+  d54: { title: '第一次露营要带什么', cat: '求助', views: 812,
+    op: { who: '秋水长天', when: '3周前', text: '第一次露营要带什么？打算去郊区营地过一夜，求过来人列个清单。' },
+    replies: [
+      { who: '常年待机', when: '2周前', text: '露营装备清单+1' },
+      { who: '人间凑数泡芙', when: '2周前', text: '第一次别去太远' },
+      { who: '礼貌性拌凉粉', when: '2周前', text: '记得防蚊' }
+    ] },
+  d55: { title: '养绿萝总是黄叶怎么办', cat: '求助', views: 604,
+    op: { who: '山海皆可平', when: '2个月前', text: '养绿萝总是黄叶怎么办，浇水也浇了，肥也施了，就是蔫，求救。' },
+    replies: [
+      { who: '鹿转乾坤', when: '1个月前', text: '黄叶浇水问题' },
+      { who: '悲伤成压缩包', when: '1个月前', text: '绿萝其实很好养' },
+      { who: '脚趾缝的哲学', when: '1个月前', text: '少晒多通风' }
+    ] },
+  d56: { title: '旧笔记本电脑卡顿要不要重装', cat: '求助', views: 976,
+    op: { who: '风吹哪页读哪页', when: '1年前', text: '旧笔记本电脑卡顿要不要重装？八年老机器，开个网页都要半天。' },
+    replies: [
+      { who: '礼貌性拌凉粉', when: '12个月前', text: '重装前先备份' },
+      { who: '蚁想不到', when: '12个月前', text: '换个固态体验飞升' },
+      { who: '常年待机', when: '12个月前', text: '旧机器别扔' }
+    ] },
+};
+function getParam(name) {
+  var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+var KEY = getParam('t');
+if (!KEY) { try { KEY = localStorage.getItem('cat_forum_view_open'); } catch (e) {} }
+if (!KEY || !DAILY[KEY]) { KEY = 'd5'; }
+var T = DAILY[KEY];
+document.title = T.title + ' - CAT论坛';
+document.getElementById('t-title').textContent = T.title;
+document.getElementById('t-meta').textContent = T.cat + ' · 回复 ' + T.replies.length + ' · 浏览 ' + T.views;
+var THREAD_KEY = 'view:' + KEY;
+var REPLY_START = 1 + T.replies.length;   /* 0L 主楼 + 种子回复，玩家回复顺延 */
+function buildFloor(p) {
+  var fl = document.createElement('div');
+  fl.className = 'floor';
+  var av = document.createElement('div');
+  av.className = 'fl-av';
+  av.textContent = p.who.charAt(0);
+  fl.appendChild(av);
+  var main = document.createElement('div');
+  main.className = 'fl-main';
+  var meta = document.createElement('div');
+  meta.className = 'fl-meta';
+  var who = document.createElement('span');
+  who.className = 'who';
+  who.textContent = p.who;
+  meta.appendChild(who);
+  if (p.op) {
+    var lz = document.createElement('span');
+    lz.className = 'lz';
+    lz.textContent = '楼主';
+    meta.appendChild(lz);
+  }
+  var when = document.createElement('span');
+  when.textContent = ' · ' + p.when;
+  meta.appendChild(when);
+  main.appendChild(meta);
+  var text = document.createElement('div');
+  text.className = 'fl-text';
+  text.textContent = p.text;
+  main.appendChild(text);
+  fl.appendChild(main);
+  var no = document.createElement('div');
+  no.className = 'fl-floor-no';
+  no.textContent = p.no + 'L';
+  fl.appendChild(no);
+  return fl;
+}
+/* ===== 玩家回帖（统一机制：无 NPC 自动回复；localStorage 键 cat_forum_replies 按帖持久化） ===== */
+function loadJSON(key, fb) { try { return JSON.parse(localStorage.getItem(key)) || fb; } catch (e) {} return fb; }
+function forumNick() { try { var v = JSON.parse(localStorage.getItem('cat_profile')); if (v && v.nick) return v.nick; } catch (e) {} return '我'; }
+function fmtWhen(t) { var m = Math.floor((Date.now() - t) / 60000); if (m < 1) return '刚刚'; if (m < 60) return m + '分钟前'; var h = Math.floor(m / 60); if (h < 24) return h + '小时前'; var d = Math.floor(h / 24); if (d < 30) return Math.floor(d / 7) + '周前'; if (d < 365) return Math.floor(d / 30) + '个月前'; return Math.floor(d / 365) + '年前'; }
+function myReplies() { return loadJSON('cat_forum_replies', {})[THREAD_KEY] || []; }
+(function renderAll() {
+  var el = document.getElementById('floors');
+  el.appendChild(buildFloor({ no: 0, who: T.op.who, when: T.op.when, text: T.op.text, op: true }));
+  T.replies.forEach(function (r, i) { el.appendChild(buildFloor({ no: i + 1, who: r.who, when: r.when, text: r.text, op: false })); });
+  myReplies().forEach(function (p, i) {
+    el.appendChild(buildFloor({ no: REPLY_START + i, who: forumNick(), when: fmtWhen(p.t), text: p.text, op: false }));
+  });
+})();
+document.getElementById('reply-submit').addEventListener('click', function () {
+  var box = document.getElementById('reply-text');
+  var text = box.value.trim();
+  if (!text) { box.focus(); return; }
+  var all = loadJSON('cat_forum_replies', {});
+  var arr = all[THREAD_KEY] || [];
+  arr.push({ who: '我', text: text, t: Date.now() });
+  all[THREAD_KEY] = arr;
+  localStorage.setItem('cat_forum_replies', JSON.stringify(all));
+  box.value = '';
+  document.getElementById('floors').appendChild(buildFloor({ no: REPLY_START + arr.length - 1, who: forumNick(), when: fmtWhen(Date.now()), text: text, op: false }));
+});
+/* ===== 陌生人主页跳转：配置过主页的账号跳 cat_forum.html 个人主页；未配置弹隐私锁提示；"我"跳我的资料 ===== */
+var PROFILE_WHO = ['追浪的猫','青柠','SPHINee','阿浪','宇宙级大忙人','花妹','不想上班的猫','洛亦','拾光','柒柒','今天也没睡醒','雨葭','泠风','第六十六根草','汐子','影子','夏黎','白色的天','阿暮','暮雪233','版务组','十月初','道可道','Salt_25','贝壳一夏','咸味奥利奥','Agu_阿古','星期八再努力','风轻云淡','花开半夏','未若柳絮','青柠蓝','观点炸糊丸子','望海听风','墨染青衣','赴野观霜','小八先生','日落尤其温柔','咖啡不加糖','抢人头小能手','全公司最闲的忙人','奶茶续命选手','食堂干饭王','云端流浪汉','礼貌性拌凉粉','蚁想不到','人间凑数泡芙','鹿转乾坤','脚趾缝的哲学','悲伤成压缩包','常年待机'];
+function goProfile(po) {
+  try { localStorage.setItem('cat_forum_profile_open', po); } catch (e) {}
+  location.href = 'cat_forum.html#profile=' + encodeURIComponent(po);
+}
+function jumpProfile(who) {
+  if (who === forumNick()) { goProfile('ME'); return; }
+  if (PROFILE_WHO.indexOf(who) !== -1) { goProfile(who); return; }
+  var tip = document.getElementById('u-lock-tip');
+  tip.style.display = 'block';
+  clearTimeout(jumpProfile._tm);
+  jumpProfile._tm = setTimeout(function () { tip.style.display = 'none'; }, 2000);
+}
+document.addEventListener('click', function (e) {
+  var t = e.target;
+  if (!t.closest) return;
+  var hit = t.closest('.who') || t.closest('.fl-av');
+  if (!hit) return;
+  var fl = t.closest('.floor');
+  var whoEl = fl ? fl.querySelector('.who') : null;
+  if (whoEl) jumpProfile(whoEl.textContent.trim());
+});
+</script>
+</body>
+</html>

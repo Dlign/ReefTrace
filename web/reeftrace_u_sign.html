@@ -164,6 +164,16 @@ if (!FRIEND_ENV) {
   bindAutofill(rgEmail, document.getElementById('af-pop-rg'));   /* 注册表单邮箱框（2026-12-06 修复缺失） */
 }
 
+/* ---------- /u/sign 失败提交计数（2026-12-23 防卡关联动）----------
+ * usignFailCount：本页注册/登录提交失败累计（只算该页，不算主站登录失败）；
+ * 沈亦然防卡关剧情读取该键（cchat.html usign 模块，>=5 次触发关怀推送） */
+function bumpUsignFail() {
+  try {
+    var n = parseInt(localStorage.getItem('usignFailCount') || '0', 10) || 0;
+    localStorage.setItem('usignFailCount', String(n + 1));
+  } catch (e) { /* 忽略 */ }
+}
+
 /* ---------- 登录提交（§4.2 同口径三字段完全匹配） ---------- */
 liBtn.addEventListener('click', function () {
   if (!liEmail.value.trim()) { liEmail.focus(); return; }   /* 前端必填（演出口径与注册一致） */
@@ -172,6 +182,7 @@ liBtn.addEventListener('click', function () {
     if (!FRIEND_ENV) localStorage.setItem('adminLoggedIn', 'true');
     setTimeout(function () { location.href = 'rfmap_admin.html' + ENVQ; }, 800);
   } else {
+    bumpUsignFail();
     showRespPlain('登录失败：该用户未注册', false);   /* copy.md §5 原文 */
   }
 });
@@ -185,9 +196,10 @@ rgBtn.addEventListener('click', function () {
   var email = rgEmail.value.trim();
   var user = rgUser.value.trim();
   var pass = rgPass.value;
-  if (!email || email.indexOf('@') === -1) { showRespPlain('请输入有效的邮箱格式', false); return; }
-  if (!user || !pass || pass.length < 6) { showRespPlain('密码长度不能少于 6 位', false); return; }
+  if (!email || email.indexOf('@') === -1) { bumpUsignFail(); showRespPlain('请输入有效的邮箱格式', false); return; }
+  if (!user || !pass || pass.length < 6) { bumpUsignFail(); showRespPlain('密码长度不能少于 6 位', false); return; }
   if (email === 'oceansee@amail.com' || user === 'test') {
+    bumpUsignFail();
     showRespPlain('注册失败：该用户名或邮箱已存在，请直接登录', false);
     return;
   }
@@ -196,6 +208,7 @@ rgBtn.addEventListener('click', function () {
     if (!FRIEND_ENV) localStorage.setItem('uSignLeakFound', 'true');
     return;
   }
+  bumpUsignFail();
   showRespPlain('注册失败：服务已关闭', false);
 });
 </script>

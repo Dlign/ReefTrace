@@ -61,6 +61,10 @@
   /* N3 终端截图缩略图卡片（主角侧图片气泡；深色终端风占位图，不依赖外部图片/真实截屏） */
   .shot-card { min-width:230px; max-width:60%; padding:10px 12px; border-radius:8px; background:#101820; border:1px solid #2a3b4d; color:#c7d5e0; font-family:Consolas,"Courier New",monospace; font-size:11px; line-height:1.8; overflow:hidden; }
   .msg-row.me .shot-card { margin-right:10px; border-top-right-radius:2px; }
+  /* 真实 PNG 图片气泡（防卡关报错截图）：限宽圆角，加载失败仍保底不撑爆布局 */
+  .img-bubble { max-width:62%; padding:4px; border-radius:8px; background:#0c141c; border:1px solid #2a3b4d; }
+  .msg-row.friend .img-bubble { margin-left:10px; border-top-left-radius:2px; }
+  .img-bubble img { display:block; max-width:240px; width:100%; height:auto; border-radius:5px; }
   .shot-bar { display:flex; align-items:center; gap:5px; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #223140; }
   .shot-bar i { width:8px; height:8px; border-radius:50%; display:inline-block; flex:0 0 auto; }
   .shot-title { color:#7f92a3; font-size:10px; margin-left:4px; white-space:nowrap; }
@@ -283,7 +287,8 @@ var FRIENDS = [
   { id: 'baizhou', name: '白昼',   nick: '白色的天', sign: '我独自远行，不但没有你，并且再没有别的影在黑暗里。', limitLine: '朋友仅展示最近三个月的朋友圈', avatar: '昼', color: '#2e7a6b', remark: '白昼', sex: '男', region: '' },
   { id: 'baiyi',   name: '白阿姨', nick: '静待花开', sign: '', avatar: '姨', color: '#9b7fc7', remark: '白阿姨', sex: '女', region: '' }
 ];
-var DEFAULT_FID = 'friend';
+/* 默认选中：联系人列表第一个（许帆，初始排序最新）。仅 localStorage 无记录/记录无效时使用 */
+var DEFAULT_FID = 'meal';
 
 var sidebarEl = document.getElementById('sidebar');
 var friendListEl = document.getElementById('friend-list');
@@ -343,7 +348,7 @@ function friendById(fid) {
 }
 function fidByName(name) {
   for (var i = 0; i < FRIENDS.length; i++) if (FRIENDS[i].name === name) return FRIENDS[i].id;
-  return DEFAULT_FID;   /* 未知来源兜底：朋友 */
+  return DEFAULT_FID;   /* 未知来源兜底：默认会话（许帆） */
 }
 function lastMsgOf(fid) {
   var arr = chatStore[fid] || [];
@@ -353,11 +358,28 @@ function lastTimeOf(fid) {
   var m = lastMsgOf(fid);
   return m ? (m.t || 0) : 0;
 }
+function startOfDay(ms) { var d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function daysAgoOf(t) { return Math.floor((startOfDay(Date.now()) - startOfDay(t)) / 864e5); }
+/* 会话列表时间列：今天 HH:mm / 昨天 / N天前 / M月D日（种子带真实 t 后可显示相对天数） */
 function fmtTime(t) {
   if (!t) return '';
   var d = new Date(t);
   function p(n) { return n < 10 ? '0' + n : '' + n; }
-  return p(d.getHours()) + ':' + p(d.getMinutes());
+  var dd = daysAgoOf(t);
+  if (dd <= 0) return p(d.getHours()) + ':' + p(d.getMinutes());
+  if (dd === 1) return '昨天';
+  if (dd <= 7) return dd + '天前';
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
+/* 消息流实时时间分隔标签（样式与种子时间分组一致） */
+function fmtDivider(t) {
+  var d = new Date(t);
+  function p(n) { return n < 10 ? '0' + n : '' + n; }
+  var dd = daysAgoOf(t);
+  if (dd <= 0) return '今天 ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  if (dd === 1) return '昨天 ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  if (dd <= 7) return dd + '天前';
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日';
 }
 
 /* ---------- 白昼历史聊天记录种子（copy.md §10，2026-12-20 用户定稿，原文逐字） ----------
@@ -396,13 +418,15 @@ var BAIZHOU_SEED = [
   { g: '8天前', who: 'friend', text: '看天气再说，那边信号估计不咋地，失联了别太想我' },
   { g: '8天前', who: 'me',      text: '谁管你' },
   { g: '8天前', who: 'friend', text: '哈哈，上号了' },
-  { g: '3天前', who: 'me',      text: 'wdf你哪去了' },
-  { g: '3天前', who: 'me',      text: '都说联系不上你真的假的' }
+  { g: '4天前', who: 'me',      text: 'wdf你哪去了' },
+  { g: '4天前', who: 'me',      text: '都说联系不上你真的假的' }
 ];
 (function seedBaizhouHistory() {
   /* 自愈式注入：每次加载剥离旧种子（带 g 的前缀记录，文案修订后旧存档自动更新），
    * 保留玩家手发消息（无 g 字段，永不误删），再前置当前种子 */
   var arr = (chatStore.baizhou || []).filter(function (m) { return !m.g; });
+  /* 末条真实时间戳（每次加载按 g 重算）：4天前+60s（略新于白阿姨 → 初始列表白昼排上方） */
+  BAIZHOU_SEED[BAIZHOU_SEED.length - 1].t = Date.now() - 4 * 864e5 + 60e3;
   chatStore.baizhou = BAIZHOU_SEED.concat(arr);
   persist();
 })();
@@ -452,13 +476,15 @@ var IRURI_SEED = [
 ];
 (function seedIruriHistory() {
   var arr = (chatStore.friend || []).filter(function (m) { return !m.g; });
+  /* 末条真实时间戳（每次加载按 g 重算）：5天前+60s（略新于妈 → 初始列表沈亦然排上方） */
+  IRURI_SEED[IRURI_SEED.length - 1].t = Date.now() - 5 * 864e5 + 60e3;
   chatStore.friend = IRURI_SEED.concat(arr);
   persist();
 })();
 
 /* 非主线阶段（cchatFriendTriggered 未置位）给沈亦然发消息 → 极简预设回复（彩蛋级，不触发主线）；
  * 主线已触发则按原流程（无自动回复，主线消息由桌面壳推送）；回执投递前二次校验主线状态 */
-var IRURI_PRESET_REPLIES = ['在呢', '等会，忙', '1'];
+var IRURI_PRESET_REPLIES = ['111', '在忙待会看'];
 
 /* ---------- 其余联系人日常历史聊天种子（copy.md §16，2026-12-21 用户定稿，原文逐字） ----------
  * 饭搭子（许帆）/ 妈 / 白阿姨：均不参与主线 N1/N2/N3，仅历史日常；
@@ -494,21 +520,25 @@ var BAIYI_SEED = [
   { g: '4天前', who: 'me',     text: '好，阿姨您别急，我会配合的。' }
 ];
 (function seedExtraFriends() {
+  /* 末条真实时间戳（每次加载按 g 重算）：许帆3天前；白阿姨4天前-60s；妈5天前-60s
+   * （同天数时以微偏移固定初始顺序：白昼>白阿姨、沈亦然>妈） */
   var conf = { meal: XUFAN_SEED, family: MOM_SEED, baiyi: BAIYI_SEED };
+  var tconf = { meal: 3 * 864e5, family: 5 * 864e5 + 60e3, baiyi: 4 * 864e5 + 60e3 };
   Object.keys(conf).forEach(function (fid) {
+    conf[fid][conf[fid].length - 1].t = Date.now() - tconf[fid];
     var arr = (chatStore[fid] || []).filter(function (m) { return !m.g; });
     chatStore[fid] = conf[fid].concat(arr);
   });
   persist();
 })();
 
-/* 全联系人预设回复池：非主线彩蛋级极简回复（白昼不在池内 → 仅显示已发送，维持原状）；
- * friend 受主线状态门控（cchatFriendTriggered 置位后无自动回复），其余联系人恒为彩蛋回复 */
+/* 预设回复池（非主线彩蛋级）：按顺序一次性触发、不循环，发完即停（进度持久化于 cchat_preset_used）；
+ * 白昼/白阿姨不在池内 → 仅显示已发送，永不自动回复；
+ * friend 受主线状态门控（cchatFriendTriggered 置位后无自动回复，主线流程不变） */
 var PRESET_REPLIES = {
   friend: IRURI_PRESET_REPLIES,
-  meal:   ['1', '走，吃去', '在赶大作业'],
-  family: ['好', '记得好好吃饭', '妈忙，先这样'],
-  baiyi:  ['在的，阿姨', '好', '有消息了一定告诉您']
+  meal:   ['走，吃去', '在赶大作业', '1'],
+  family: ['妈想你了，什么时候回家。', '记得好好吃饭。', '降温了，够衣服穿吗？', '好。照顾好自己，爸妈永远爱你。']
 };
 
 /* ---------- 右侧视图 ---------- */
@@ -595,6 +625,7 @@ function renderMessages() {
   chatHeaderEl.textContent = displayName(f);   /* 备注名优先，随设置备注联动 */
   msgListEl.innerHTML = '';
   var lastG = null;   /* 时间分组去重：同组只在首条前插一次分隔 */
+  var lastT = null;   /* 最后一条带真实时间消息的 t（3 分钟规则判据，持久化于消息 t 字段） */
   (chatStore[currentFid] || []).forEach(function (m) {
     if (m.g && m.g !== lastG) {
       var dv = document.createElement('div');
@@ -602,6 +633,18 @@ function renderMessages() {
       dv.textContent = m.g;
       msgListEl.appendChild(dv);
       lastG = m.g;
+    }
+    if (m.t) {
+      /* 实时消息时间分隔：距上一条带时间消息≥3分钟才插入（首次发送必然满足）；
+       * 若标签与种子分组相同（如种子末条"4天前"自带 t）则不重复插 */
+      var lbl = fmtDivider(m.t);
+      if ((lastT === null || m.t - lastT >= 3 * 60 * 1000) && lbl !== lastG) {
+        var dv2 = document.createElement('div');
+        dv2.className = 'time-divider';
+        dv2.textContent = lbl;
+        msgListEl.appendChild(dv2);
+      }
+      lastT = m.t;
     }
     var row = document.createElement('div');
     row.className = 'msg-row ' + (m.who === 'me' ? 'me' : 'friend');
@@ -611,10 +654,17 @@ function renderMessages() {
     else { av.style.background = f.color; av.textContent = f.avatar; }
     var bubble;
     if (m.img) {
-      /* 图片消息（N3 终端截图）：深色终端风缩略图卡片，内容固定不依赖外部文件 */
-      bubble = document.createElement('div');
-      bubble.className = 'shot-card';
-      bubble.innerHTML = SCAN_SHOT_HTML;
+      /* 图片消息：img==='usignleak' → 真实 PNG 报错截图（assets/chat/usign-leak.png，防卡关剧情）；
+       * img==='kaliscan' → N3 终端截图占位卡片（内容固定不依赖外部文件） */
+      if (m.img === 'usignleak') {
+        bubble = document.createElement('div');
+        bubble.className = 'img-bubble';
+        bubble.innerHTML = '<img src="../assets/chat/usign-leak.png" alt="报错截图">';
+      } else {
+        bubble = document.createElement('div');
+        bubble.className = 'shot-card';
+        bubble.innerHTML = SCAN_SHOT_HTML;
+      }
     } else {
       bubble = document.createElement('div');
       bubble.className = 'bubble';
@@ -1085,9 +1135,10 @@ function receiveMessage(msg) {
   msg = msg || {};
   var fid = fidByName(msg.from || msg.fid);
   var text = msg.text || '';
-  if (!text) return;
+  var img = msg.img || '';   /* 图片消息（防卡关报错截图，壳态1直显/cchat_pending 冲账均可携带） */
+  if (!text && !img) return;
   if (!chatStore[fid]) chatStore[fid] = [];
-  chatStore[fid].push({ who: 'friend', text: text, t: Date.now() });
+  chatStore[fid].push(img ? { who: 'friend', img: img, t: Date.now() } : { who: 'friend', text: text, t: Date.now() });
   if (fid === currentFid && activeTab === 'chat') {
     /* 会话正打开 → 直接显示（壳的态1） */
   } else {
@@ -1267,13 +1318,17 @@ function n3Pending() {
 function n3SendShot() {
   if (n1Busy) return;
   try { localStorage.setItem('scanResultSent', 'true'); } catch (e) {}   /* 先落盘：刷新后不重复触发截图与 N3b */
+  try { if (!localStorage.getItem('scanResultSentAt')) localStorage.setItem('scanResultSentAt', String(Date.now())); } catch (e) {}   /* 防卡关计时起点（usign 模块读取） */
   renderN1Suggest();   /* 立即隐藏选项 */
   if (!chatStore['friend']) chatStore['friend'] = [];
   chatStore['friend'].push({ who: 'me', img: 'kaliscan', t: Date.now() });
   persist();
   renderList();
   if (currentFid === 'friend' && activeTab === 'chat') renderMessages();
-  n1FriendSay(N3B_LINES, renderN1Suggest);   /* N3b 五条逐条 1.5s 推送（内部置 busy，发完恢复） */
+  n1FriendSay(N3B_LINES, function () {
+    try { localStorage.setItem('n3bDone', 'true'); } catch (e) {}   /* N3b 五条发完：防卡关前置（壳轮询判定读取） */
+    renderN1Suggest();
+  });   /* N3b 五条逐条 1.5s 推送（内部置 busy，发完恢复） */
 }
 /* 刷新恢复：scanResultSent 已置但 N3b 五条被刷新打断 → 按会话历史补发缺失条目（已投递的不重播） */
 function n3Restore() {
@@ -1284,8 +1339,93 @@ function n3Restore() {
     var hit = hist.some(function (m) { return m.who === 'friend' && m.text === t; });
     if (hit) idx = i + 1;
   });
-  if (idx >= N3B_LINES.length) return;
-  n1FriendSay(N3B_LINES.slice(idx));
+  if (idx >= N3B_LINES.length) { try { localStorage.setItem('n3bDone', 'true'); } catch (e) {} return; }
+  n1FriendSay(N3B_LINES.slice(idx), function () {
+    try { localStorage.setItem('n3bDone', 'true'); } catch (e) {}
+  });
+}
+/* N3b 完成键自愈：旧档已发完五条但缺 n3bDone 键 → 补置（防卡关前置判定不被卡住） */
+function usignSelfHealN3b() {
+  if (!n3Sent()) return;
+  try {
+    if (localStorage.getItem('n3bDone') === 'true') return;
+    var hist = chatStore['friend'] || [];
+    var all = N3B_LINES.every(function (t) { return hist.some(function (m) { return m.who === 'friend' && m.text === t; }); });
+    if (all) localStorage.setItem('n3bDone', 'true');
+  } catch (e) { /* 忽略 */ }
+}
+
+/* ---------- /u/sign 撞库防卡关（2026-12-23 壳级调度重构）----------
+ * 触发判定与等待/后半段节奏全部提升到 index.html 桌面壳（全局轮询，CChat 关闭/最小化仍投递+通知）；
+ * 本页只保留：① 流程 B 特征检测（sendMessage 命中 → 通知壳 usign-feature-hit）；② waiting 中玩家
+ * 回复时间戳写入（壳轮询读取，10 秒推进）；③ 报错截图 PNG 图片气泡渲染（img==='usignleak'）。
+ * 前置（壳判定）：scanResultSent=true 且 n3bDone=true 且 adminLoggedIn!=='true'。
+ * 互斥：cchatUsignHintTriggered 同键只触发一次；状态键 cchatUsignHintStage（壳维护） */
+var USIGN_FEATURES = ['sqlstate[23000]', 'integrity constraint violation', '1062', 'duplicate entry', 'idx_password', 'oceansee@amail.com', 'e10adc3949ba59abbe56e057f20f883e'];
+function flagTrue(k) { try { return localStorage.getItem(k) === 'true'; } catch (e) { return false; } }
+/* 流程 B：玩家发报错特征（忽略大小写/整段 JSON）→ 通知壳进统一吐槽后半段（无问候无截图）；
+ * 单独发 123456/test/500 不误触发；已登录后台/未过 N3b 不触发 */
+function usignCheckFeature(text) {
+  if (flagTrue('cchatUsignHintTriggered')) return false;
+  if (!n3Sent() || localStorage.getItem('n3bDone') !== 'true') return false;
+  if (localStorage.getItem('adminLoggedIn') === 'true') return false;
+  var t = String(text || '').toLowerCase();
+  if (!USIGN_FEATURES.some(function (f) { return t.indexOf(f) !== -1; })) return false;
+  try { window.parent.postMessage({ type: 'usign-feature-hit' }, '*'); } catch (e) { /* 忽略 */ }
+  return true;
+}
+/* waiting 中玩家回复任意消息：写回复时间戳（壳轮询 10 秒后推进后半段） */
+function usignMarkPlayerReply() {
+  try {
+    if (localStorage.getItem('cchatUsignHintStage') === 'waiting') localStorage.setItem('cchatUsignPlayerRepliedAt', String(Date.now()));
+  } catch (e) { /* 忽略 */ }
+}
+
+/* ---------- 收幕结尾自动发送（2026-12-22 慢节奏修订；copy.md §8 收幕结尾） ----------
+ * 流程：桌面壳判定结局阶段 A 播毕 → 打开/恢复本窗口 → 壳转发 cchat-ending-send →
+ * 本页自动切至"白阿姨"会话 → 草稿"我知道白昼去哪里了"在输入框停留 3000ms →
+ * 正式发送为"我"右侧已发送气泡 → 再停留 5000ms（白阿姨不回复）→ 通知桌面壳 CCHAT_ENDING_DONE 进黑屏。
+ * 幂等：endingAutoSent 防重复发送（刷新/重试不复发）；已发送过时直接通知完成（供壳恢复接续）。
+ * 演出中被刷新的接续：init 检测 mapSolveTriggered=true 且未发送 → 直接补走本流程（不重播收幕演出） */
+var ENDING_MSG = '我知道白昼去哪里了';
+var endingFlowRunning = false;   /* 慢路径进行中：幂等重试（cchat-ending-send 三连发）不得提前发 DONE */
+function endingAutoSend() {
+  var already = false;
+  try { already = localStorage.getItem('endingAutoSent') === 'true'; } catch (e2) { already = false; }
+  if (already) {
+    if (endingFlowRunning) return;   /* 慢路径进行中：忽略重试，不打断草稿/停留节奏 */
+    /* 已发送过且流程不在进行（刷新恢复）→ 不重发、不重停 5 秒，直接通知壳进黑屏 */
+    setTimeout(function () {
+      try { window.parent.postMessage({ type: 'CCHAT_ENDING_DONE' }, '*'); } catch (e5) { /* 忽略 */ }
+    }, 300);
+    return;
+  }
+  try { localStorage.setItem('endingAutoSent', 'true'); } catch (e3) { /* 忽略 */ }
+  endingFlowRunning = true;
+  /* 强制校准会话：切换 + 定时复校准（就绪握手"恢复上次会话"可能晚到覆盖，见 cchat-open-chat 守卫） */
+  switchChat('baiyi');
+  [600, 1500].forEach(function (t) {
+    setTimeout(function () {
+      if (endingFlowRunning && currentFid !== 'baiyi') switchChat('baiyi');
+    }, t);
+  });
+  /* 阶段 1：草稿在输入框停留 3000ms（待发送形式，玩家看清对话框） */
+  inputEl.value = ENDING_MSG;
+  inputEl.focus();
+  setTimeout(function () {
+    /* 阶段 2：发送前再校验会话 === 白阿姨（防中途被覆盖），随后正式发送 → "我"右侧已发送气泡 */
+    if (endingFlowRunning && currentFid !== 'baiyi') switchChat('baiyi');
+    if (!chatStore['baiyi']) chatStore['baiyi'] = [];
+    chatStore['baiyi'].push({ who: 'me', text: ENDING_MSG, t: Date.now() });
+    persist();
+    inputEl.value = '';
+    renderList();
+    renderMessages();
+    /* 阶段 3：消息停留 5000ms（白阿姨不回复），随后通知桌面壳进入黑屏结束页 */
+    setTimeout(function () {
+      try { window.parent.postMessage({ type: 'CCHAT_ENDING_DONE' }, '*'); } catch (e5) { /* 忽略 */ }
+    }, 5000);
+  }, 3000);
 }
 
 /* 发送消息：玩家输入（N1 主线推进优先；池内联系人挂极简预设回复；白昼仅显示已发送） */
@@ -1298,7 +1438,15 @@ function sendMessage(text) {
   renderList();
   renderMessages();
   /* N1 主线推进优先：friend 且主线已触发 → 任意发送均推进节点（手动打字/建议填入同权），无彩蛋回复 */
-  if (currentFid === 'friend' && n1Fired()) { n1Advance(); renderN1Suggest(); return; }
+  if (currentFid === 'friend' && n1Fired()) {
+    /* /u/sign 防卡关（2026-12-23 壳级调度）：流程 B 特征命中 → 通知壳进统一吐槽；
+     * waiting 中玩家回复任意消息 → 写回复时间戳（壳轮询 10 秒后推进后半段） */
+    usignCheckFeature(text);
+    usignMarkPlayerReply();
+    n1Advance();
+    renderN1Suggest();
+    return;
+  }
   var pool = PRESET_REPLIES[currentFid];
   if (!pool) return;
   /* friend 受主线状态门控：cchatFriendTriggered 置位 → 主线阶段按原流程（无自动回复） */
@@ -1306,8 +1454,11 @@ function sendMessage(text) {
   var fired = false;
   if (gated) { try { fired = localStorage.getItem('cchatFriendTriggered') === 'true'; } catch (err) { fired = false; } }
   if (fired) return;
-  var count = (chatStore[currentFid] || []).filter(function (m) { return m.who === 'me' && !m.g; }).length;
-  var reply = pool[count % pool.length];
+  /* 一次性按序触发：按已发送条数取下一条，发完即停不循环（进度持久化，刷新后不重发） */
+  var used = 0;
+  try { used = JSON.parse(localStorage.getItem('cchat_preset_used') || '{}')[currentFid] || 0; } catch (errUsed) { used = 0; }
+  if (used >= pool.length) return;
+  var reply = pool[used];
   var fromName = friendById(currentFid).name;
   setTimeout(function () {
     /* 投递前二次校验：主线已触发则取消彩蛋回复，按原主线流程走 */
@@ -1317,6 +1468,11 @@ function sendMessage(text) {
       if (nowFired) return;
     }
     receiveMessage({ from: fromName, text: reply });
+    try {
+      var map = JSON.parse(localStorage.getItem('cchat_preset_used') || '{}');
+      map[currentFid] = (map[currentFid] || 0) + 1;
+      localStorage.setItem('cchat_preset_used', JSON.stringify(map));
+    } catch (err3) { /* 忽略 */ }
   }, 1500);
 }
 
@@ -1329,9 +1485,14 @@ inputEl.addEventListener('keydown', function (e) {
 /* 桌面壳通信：态1 直接进窗口；弹窗点击后跳转对应会话；冲账窗口关闭期间积压的消息 */
 window.addEventListener('message', function (e) {
   var d = e.data || {};
-  if (d.type === 'cchat-msg') receiveMessage({ from: d.from, text: d.text });
+  if (d.type === 'cchat-msg') receiveMessage({ from: d.from, text: d.text, img: d.img });
+  if (d.type === 'cchat-ending-send') endingAutoSend();   /* 收幕结尾：桌面壳通知主角自动发送白阿姨会话（幂等） */
   if (d.type === 'cchat-pending' && d.list) d.list.forEach(function (m) { receiveMessage(m); });
-  if (d.type === 'cchat-open-chat' && d.from) switchChat(fidByName(d.from));
+  if (d.type === 'cchat-open-chat' && d.from) {
+    /* 结局慢路径进行中：忽略"恢复上次会话"握手回推，防止右侧视图被切回沈亦然等上次联系人 */
+    if (endingFlowRunning) return;
+    switchChat(fidByName(d.from));
+  }
   if (d.type === 'cchat-open-mail') {   /* 防呆联动/回信弹窗点击 → 直接进邮箱收件箱；带 mailId 时定位高亮 */
     switchTab('mail');
     if (d.mailId) highlightMailItem(d.mailId);
@@ -1795,19 +1956,17 @@ if (PC_ENV) {
   });
 }
 
-/* ---------- 初始化：默认聊天 Tab + 最新会话 ---------- */
+/* ---------- 初始化：默认聊天 Tab + 恢复上次会话 ---------- */
 (function init() {
-  /* 默认选中最近有消息的会话；无任何历史则默认"朋友" */
-  var latest = null, latestT = -1;
-  FRIENDS.forEach(function (f) {
-    var t = lastTimeOf(f.id);
-    if (chatStore[f.id] && chatStore[f.id].length && t > latestT) { latest = f.id; latestT = t; }
-  });
-  currentFid = latest || currentFid || DEFAULT_FID;
+  /* 恢复上次选择（cchat_current，switchChat 时写入）；无记录/记录无效时 currentFid 已在
+   * 声明处兜底为 DEFAULT_FID（许帆）——不按"最近有消息"覆盖，保证记住上次选择 */
   persist();
   switchTab('chat');
   if (n1Stage() === '1' && n1Fired()) n1RestoreAsk();   /* 刷新恢复：阶段1追问三连被刷新打断 → 按历史补发缺失条目（不重播已投递部分） */
   if (n3Sent()) n3Restore();   /* 刷新恢复：N3b 五条被刷新打断 → 按历史补发缺失条目（不重播已投递部分） */
+  usignSelfHealN3b();   /* N3b 完成键自愈：scanResultSent 且历史含全部五条 → 补置 n3bDone（旧档兼容） */
+  /* 收幕结尾接续：地图收幕已触发但消息未发送（演出中被刷新）→ 直接补走慢节奏自动发送（不重播收幕演出） */
+  if (localStorage.getItem('mapSolveTriggered') === 'true' && localStorage.getItem('endingAutoSent') !== 'true') endingAutoSend();
   renderN1Suggest();   /* 刷新恢复：主线已触发且处于建议阶段 → 按持久化 stage/count 恢复建议条（不重播开场） */
 })();
 </script>

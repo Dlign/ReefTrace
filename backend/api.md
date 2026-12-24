@@ -53,7 +53,11 @@ GET /api/atolls?type=环礁&lat_zone=低纬&temp=26&years=multi
       "image_path": "/assets/atolls/DR-107.jpg",
       "lat": null,
       "lon": null,
-      "is_target": 1
+      "is_target": 1,
+      "short_axis": 3.8,
+      "mouth": "×1（东南）",
+      "lagoon_depth": "18m",
+      "volunteer_id": "白色的天"
     }
   ]
 }
@@ -74,10 +78,16 @@ GET /api/atolls?type=环礁&lat_zone=低纬&temp=26&years=multi
 | `image_path` | String | 档案俯视图图片路径（图片墙卡片用，占位路径） |
 | `lat` / `lon` | Number / null | 经纬度数值。**DR-107 在数据库中即为 NULL**（清库清掉一半的演出口径，spec §4.4）；部分档案也可能残缺 |
 | `is_target` | 0 / 1 | 是否剧情目标档案（DR-107 / DR-113 / DR-101 为 1） |
+| `short_axis` | Number / null | 短轴长度（km）。**2026-12-23 新增列**；旧库未重导时由前端 REEF_PARAMS 兜底 |
+| `mouth` | String / null | 口门：环礁为 `×N（方位）`，非环礁（堡礁/岸礁/台礁）为 `—`。**2026-12-23 新增列** |
+| `lagoon_depth` | String / null | 潟湖深：环礁/堡礁为 `Xm`，台礁/岸礁（无潟湖构造）为 `—`。**2026-12-23 新增列** |
+| `volunteer_id` | String / null | 志愿者ID（架空代号）；DR-107 为"白色的天"（copy.md §6 自然暗线）。**2026-12-23 新增列** |
 
 ### 1.4 数据口径
 
 - 全表 30 条：3 条目标档案（DR-107 / DR-113 / DR-101）+ 27 条干扰档案。
+- 排序口径（2026-12-23）：接口不保证排序，**前端统一按 DR 编号数字升序渲染**（DR-001…DR-027、DR-101…DR-113）；卡片墙默认与四维筛选结果一致。
+- 双链路一致性（2026-12-23）：`short_axis` / `mouth` / `lagoon_depth` / `volunteer_id` 为新增列，种子见 schema.sql UPDATE 块；`web/rfmap_admin.html` 内联 `REEF_PARAMS` 逐字同源——公网 mockData 与 localhost API 展示结果一致；旧库未重导时 API 行缺列由前端兜底 merge。
 - 四维筛选（type=环礁 AND lat_zone=低纬 AND temp>=26 AND years>=5）恰好剩 **DR-107 / DR-113 / DR-101** 三条（spec §4.4）。
 - 剧情映射（spec 附表3）：DR-107→地图C（✅目标，旧称月牙礁）、DR-113→地图A（❌）、DR-101→地图B（❌）。
 - 兜底：无条件查询返回全表；筛选无命中时 `data` 为空数组、`count` 为 0，均为 200（不视为错误）。

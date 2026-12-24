@@ -1,33 +1,62 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><title>CAT论坛 - 猫与海的聚集地</title>
+<head><meta charset="UTF-8"><title>CAT论坛 - CAT一下～ 发现更大的兴趣世界</title>
 <style>
   body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#eef0f3; color:#333; font-size:13px; }
   a { color:#1a4fa0; text-decoration:none; }
   a:hover { text-decoration:underline; }
-  /* 老式 BBS 页头 */
+  /* 老式 BBS 页头（蓝白灰社区配色） */
   .hdr { background:#2b4a75; color:#fff; padding:14px 20px; }
   .hdr .logo { font-size:22px; font-weight:bold; letter-spacing:2px; }
   .hdr .slogan { font-size:12px; color:#c6d3e6; margin-top:4px; }
-  .nav { background:#3a5a8c; padding:6px 20px; font-size:12px; color:#c6d3e6; }
-  .nav span { margin-right:14px; cursor:pointer; }
+  .nav { background:#3a5a8c; padding:7px 20px; font-size:12px; color:#c6d3e6; }
+  .nav span { margin-right:14px; cursor:pointer; padding:2px 4px; }
   .nav span:hover { color:#fff; }
+  .nav span.on { color:#fff; background:#2b4a75; border-radius:3px; }
   .wrap { max-width:760px; margin:16px auto; padding:0 12px; }
   .panel { background:#fff; border:1px solid #d5dae2; border-radius:4px; margin-bottom:14px; }
   .panel-hd { padding:9px 14px; background:#f4f6f9; border-bottom:1px solid #e2e6ec; font-size:13px; font-weight:bold; color:#2b4a75; }
-  /* 板块表 */
+  .panel-hd small { color:#98a1ad; font-weight:normal; margin-left:8px; }
+  /* 板块表（板块视图内分类行可点） */
   table.sect { width:100%; border-collapse:collapse; font-size:13px; }
-  table.sect td { padding:9px 14px; border-bottom:1px solid #eef0f4; }
+  table.sect td { padding:8px 14px; border-bottom:1px solid #eef0f4; cursor:pointer; }
+  table.sect tr:hover td { background:#f6f9fc; }
+  table.sect tr.on td { background:#eef4fb; }
   table.sect td.name b { font-size:13px; }
   table.sect td.name small { color:#98a1ad; margin-left:8px; font-weight:normal; }
-  table.sect td.stat { width:220px; color:#98a1ad; font-size:12px; text-align:right; }
+  table.sect td.stat { width:250px; color:#98a1ad; font-size:12px; text-align:right; }
+  /* 板块快捷条（首页顶部紧凑入口） */
+  #chip-bar { padding:8px 14px; border-bottom:1px solid #e2e6ec; font-size:12px; }
+  #chip-bar span { display:inline-block; margin:2px 8px 2px 0; padding:2px 10px; border:1px solid #c3d3e8; background:#f0f5fb; color:#5a7ca8; border-radius:12px; cursor:pointer; }
+  #chip-bar span:hover { background:#e2ecf7; }
+  /* 加载更多 */
+  #feed-more-wrap { text-align:center; padding:10px 0 12px; }
+  #feed-more { padding:5px 26px; font-size:12px; border:1px solid #c9cfda; background:#f6f7f9; border-radius:4px; cursor:pointer; color:#444; }
+  #feed-more:hover { background:#e9edf2; }
+  /* 板块视图内返回 */
+  .board-back { padding:9px 14px; font-size:12px; border-top:1px solid #e2e6ec; }
+  .board-back span { color:#1a4fa0; cursor:pointer; }
+  .board-back span:hover { text-decoration:underline; }
   /* 帖子列表 */
-  .thread-row { display:flex; align-items:center; padding:10px 14px; border-bottom:1px solid #eef0f4; }
+  .thread-row { display:flex; align-items:center; padding:9px 14px; border-bottom:1px solid #eef0f4; }
   .thread-row:last-child { border-bottom:none; }
-  .tag { flex:0 0 auto; font-size:11px; color:#5a7ca8; border:1px solid #c3d3e8; border-radius:3px; padding:1px 6px; margin-right:10px; background:#f0f5fb; }
+  .pin { flex:0 0 auto; font-size:11px; color:#c2571f; border:1px solid #e2c3ac; background:#faf3ec; border-radius:3px; padding:1px 6px; margin-right:8px; }
+  .tag { flex:0 0 auto; font-size:11px; color:#5a7ca8; border:1px solid #c3d3e8; border-radius:3px; padding:1px 6px; margin-right:8px; background:#f0f5fb; cursor:pointer; }
   .t-title { flex:1; min-width:0; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .t-title a { font-size:13px; }
-  .t-meta { flex:0 0 auto; color:#98a1ad; font-size:12px; margin-left:14px; white-space:nowrap; }
+  .t-stat { flex:0 0 auto; color:#98a1ad; font-size:11px; margin-left:10px; white-space:nowrap; }
+  .t-last { flex:0 0 auto; color:#98a1ad; font-size:11px; margin-left:12px; white-space:nowrap; }
+  /* 视图：帮助 / 我的 */
+  .view { padding:16px 18px; display:none; }
+  .view h3 { margin:0 0 10px; font-size:15px; color:#2b4a75; }
+  .view p { margin:0 0 10px; font-size:13px; line-height:1.9; color:#555; }
+  .view ul { margin:0 0 10px; padding-left:20px; font-size:13px; line-height:1.9; color:#555; }
+  .btn-dev { padding:6px 18px; font-size:12px; border:1px solid #c9cfda; background:#f6f7f9; border-radius:4px; cursor:pointer; color:#444; }
+  .btn-dev:hover { background:#e9edf2; }
+  /* 搜索维护提示 */
+  #search-tip { position:fixed; top:34%; left:50%; transform:translateX(-50%); background:#fff; border:1px solid #c9cfda; box-shadow:0 4px 16px rgba(40,60,90,.18); border-radius:6px; padding:22px 30px; z-index:50; text-align:center; display:none; }
+  #search-tip .msg { font-size:14px; color:#2b4a75; margin-bottom:14px; }
+  #search-tip button { padding:5px 20px; font-size:12px; border:1px solid #2b4a75; background:#2b4a75; color:#fff; border-radius:4px; cursor:pointer; }
   /* 发帖表单 */
   #composer { padding:14px; }
   #composer input, #composer textarea { width:100%; box-sizing:border-box; border:1px solid #c9cfda; border-radius:4px; padding:7px 10px; font-size:13px; font-family:inherit; outline:none; margin-bottom:10px; }
@@ -40,80 +69,437 @@
   #post-toggle button { padding:5px 14px; font-size:12px; border:1px solid #c9cfda; background:#f6f7f9; border-radius:4px; cursor:pointer; color:#444; }
   #post-toggle button:hover { background:#e9edf2; }
   /* 新帖预览（发帖后的楼层展示） */
-  #newpost-view { padding:14px; display:none; }
-  .np-title { font-size:15px; font-weight:bold; margin-bottom:8px; color:#2b4a75; }
-  .np-floor { border-top:1px dashed #e2e6ec; padding:8px 0; font-size:13px; line-height:1.7; }
-  .np-floor .who { font-weight:bold; color:#2b4a75; margin-right:8px; }
-  .np-floor .when { color:#98a1ad; font-size:11px; margin-left:8px; }
-  .np-floor.mine .who { color:#c2571f; }
+  /* 发帖分区选择 */
+  .np-cat-row { display:flex; align-items:center; gap:10px; margin-top:8px; font-size:13px; color:#555; }
+  .np-cat-row label { flex:0 0 auto; }
+  .np-cat-row select { border:1px solid #c9cfda; border-radius:4px; padding:5px 8px; font-size:13px; font-family:inherit; background:#fff; }
+  /* 我的帖子详情（楼层风格与详情页一致） */
+  #post-detail { border:1px solid #d5dae2; border-radius:4px; margin:10px 14px; background:#fff; }
+  .pd-hd { padding:10px 14px; background:#f4f6f9; border-bottom:1px solid #e2e6ec; font-size:13px; font-weight:bold; color:#2b4a75; display:flex; justify-content:space-between; align-items:center; }
+  .pd-del, .row-del { color:#c2571f; font-weight:normal; font-size:11px; border:1px solid #e2c3ac; background:#faf3ec; border-radius:3px; padding:1px 8px; cursor:pointer; }
+  .pd-del:hover, .row-del:hover { background:#f5e3d3; }
+  .floor { display:flex; gap:12px; padding:12px 14px; border-bottom:1px solid #eef0f4; }
+  .fl-av { flex:0 0 auto; width:36px; height:36px; border-radius:4px; background:#5a7ca8; color:#fff; font-size:15px; font-weight:bold; display:flex; align-items:center; justify-content:center; }
+  .fl-main { flex:1; min-width:0; }
+  .fl-meta { font-size:12px; color:#98a1ad; margin-bottom:5px; }
+  .fl-meta .who { color:#2b4a75; font-weight:bold; font-size:13px; }
+  .fl-meta .lz { color:#c2571f; border:1px solid #e2c3ac; background:#faf3ec; border-radius:3px; padding:0 5px; font-size:11px; margin-left:6px; }
+  .fl-text { font-size:13px; line-height:1.7; word-break:break-all; white-space:pre-wrap; }
+  .fl-floor-no { flex:0 0 auto; color:#b6bdc6; font-size:12px; }
+  .pd-reply { display:flex; gap:8px; padding:10px 14px; border-top:1px solid #eef0f4; }
+  .pd-reply textarea { flex:1; min-height:44px; border:1px solid #c9cfda; border-radius:4px; padding:6px 9px; font-size:13px; font-family:inherit; outline:none; resize:vertical; box-sizing:border-box; }
+  .pd-reply textarea:focus { border-color:#4a7ec0; }
+  .pd-reply button { align-self:flex-end; padding:5px 16px; font-size:12px; border:1px solid #2b4a75; background:#2b4a75; color:#fff; border-radius:4px; cursor:pointer; }
+  .pd-reply button:hover { background:#3a5a8c; }
+  /* 列表行删除按钮 */
+  .row-del { margin-left:8px; flex:0 0 auto; }
+  /* 我的帖子板块 */
+  #mine-posts { margin-top:14px; border-top:1px dashed #d5dae2; padding-top:10px; }
+  .mp-hd { font-size:13px; font-weight:bold; color:#2b4a75; margin-bottom:8px; }
+  .mp-row { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid #f0f2f5; font-size:12px; color:#98a1ad; }
+  .mp-row .mp-title { flex:1; min-width:0; color:#2b4a75; font-weight:bold; font-size:13px; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mp-row .mp-title:hover { text-decoration:underline; }
+  .mp-empty { font-size:13px; color:#98a1ad; padding:8px 0; }
+  .mp-empty button { margin-left:10px; padding:4px 14px; font-size:12px; border:1px solid #2b4a75; background:#2b4a75; color:#fff; border-radius:4px; cursor:pointer; }
+  .mp-empty button:hover { background:#3a5a8c; }
   .foot { text-align:center; color:#a5adb8; font-size:11px; padding:14px 0 20px; }
+  /* 我的资料页（2026-12-24 实装） */
+  #profile-card { display:flex; gap:16px; align-items:flex-start; padding:6px 0 14px; }
+  #pf-av, #ed-av { flex:0 0 auto; width:72px; height:72px; border-radius:50%; border:2px solid #c3d3e8; background:#5a7ca8; color:#fff; font-size:26px; font-weight:bold; display:flex; align-items:center; justify-content:center; overflow:hidden; cursor:pointer; box-sizing:border-box; }
+  #ed-av { width:64px; height:64px; font-size:22px; }
+  #pf-av img, #ed-av img { width:100%; height:100%; object-fit:cover; display:block; }
+  #pf-info { flex:1; min-width:0; }
+  .pf-nick { font-size:17px; font-weight:bold; color:#2b4a75; margin-bottom:6px; }
+  .pf-row { font-size:13px; color:#555; line-height:1.9; }
+  .pf-row span { color:#333; }
+  /* 编辑资料弹窗 */
+  #edit-mask { position:fixed; inset:0; background:rgba(20,32,50,.45); z-index:60; display:flex; align-items:center; justify-content:center; }
+  #edit-mask[hidden] { display:none; }
+  #edit-panel { width:380px; max-width:92%; background:#fff; border:1px solid #d5dae2; border-radius:6px; box-shadow:0 8px 28px rgba(30,50,80,.25); }
+  .edit-hd { padding:10px 14px; background:#f4f6f9; border-bottom:1px solid #e2e6ec; font-size:14px; font-weight:bold; color:#2b4a75; display:flex; justify-content:space-between; align-items:center; }
+  #edit-close { cursor:pointer; color:#98a1ad; font-size:16px; font-weight:normal; padding:0 4px; }
+  #edit-close:hover { color:#5a7ca8; }
+  .edit-body { padding:14px; }
+  .edit-av { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .edit-hint { font-size:11px; color:#98a1ad; }
+  .edit-field { display:flex; align-items:flex-start; gap:10px; margin-bottom:10px; }
+  .edit-field label { flex:0 0 60px; font-size:13px; color:#555; line-height:30px; }
+  .edit-field input, .edit-field select, .edit-field textarea { flex:1; border:1px solid #c9cfda; border-radius:4px; padding:6px 10px; font-size:13px; font-family:inherit; outline:none; box-sizing:border-box; }
+  .edit-field textarea { min-height:52px; resize:vertical; }
+  .edit-field input:focus, .edit-field select:focus, .edit-field textarea:focus { border-color:#4a7ec0; }
+  .edit-btns { text-align:right; }
+  .edit-btns button { padding:6px 18px; font-size:13px; border-radius:4px; cursor:pointer; margin-left:8px; }
+  #ed-cancel { border:1px solid #c9cfda; background:#f6f7f9; color:#444; }
+  #ed-cancel:hover { background:#e9edf2; }
+  #ed-save { border:1px solid #2b4a75; background:#2b4a75; color:#fff; }
+  #ed-save:hover { background:#3a5a8c; }
+  /* 陌生人个人主页 */
+  #vp-card { display:flex; gap:16px; align-items:flex-start; padding:6px 0 14px; }
+  #vp-av { flex:0 0 auto; width:72px; height:72px; border-radius:50%; color:#fff; font-size:26px; font-weight:bold; display:flex; align-items:center; justify-content:center; background:#5a7ca8; }
+  #vp-info { flex:1; min-width:0; }
+  .t-stat .who-link { cursor:pointer; color:#2b4a75; }
+  .t-stat .who-link:hover { text-decoration:underline; }
+  /* 轻提示 */
+  #forum-toast { position:fixed; top:36%; left:50%; transform:translateX(-50%); background:#2b4a75; color:#fff; font-size:13px; padding:9px 22px; border-radius:5px; box-shadow:0 4px 16px rgba(40,60,90,.28); z-index:70; display:none; }
 </style>
 </head>
 <body>
   <div class="hdr">
     <div class="logo">CAT论坛</div>
-    <div class="slogan">猫与海的聚集地</div>
+    <div class="slogan">CAT一下～ 发现更大的兴趣世界</div>
   </div>
-  <div class="nav"><span>首页</span><span>板块</span><span>搜索</span><span>帮助</span></div>
+  <div class="nav">
+    <span data-nav="home" class="on">首页</span><span data-nav="sect">板块</span><span data-nav="search">搜索</span><span data-nav="help">帮助</span><span data-nav="mine">我的</span>
+  </div>
 
   <div class="wrap">
-    <div class="panel">
-      <div class="panel-hd">板块列表</div>
-      <table class="sect">
-        <tr><td class="name"><b>闲聊灌水</b><small>天南海北，想到啥聊啥</small></td><td class="stat">主题 12034 · 帖数 98271 ｜ 最后发表：道可道 · 3天前</td></tr>
-        <tr><td class="name"><b>海洋观察</b><small>海况、岛礁、出海记录</small></td><td class="stat">主题 892 · 帖数 7614 ｜ 最后发表：十月初 · 3周前</td></tr>
-        <tr><td class="name"><b>摄影交流</b><small>风光、水下、器材讨论</small></td><td class="stat">主题 2201 · 帖数 15330 ｜ 最后发表：sparkle4382 · 1小时前</td></tr>
-        <tr><td class="name"><b>站务公告</b><small>版规与通知</small></td><td class="stat">主题 45 · 帖数 310 ｜ 最后发表：版务组 · 2个月前</td></tr>
-      </table>
-    </div>
-
-    <div class="panel">
-      <div class="panel-hd">海洋观察 · 帖子列表</div>
-      <div id="post-toggle"><button id="btn-new">发表新帖</button></div>
-      <div id="composer" hidden>
-        <input id="np-title" placeholder="帖子标题" spellcheck="false">
-        <textarea id="np-text" placeholder="正文内容" spellcheck="false"></textarea>
-        <div class="btns"><button id="np-submit">发布</button></div>
+    <!-- 首页视图：帖子信息流（2026-12-24 三次重构：板块表退出首屏，置顶+最新/热度信息流） -->
+    <div id="view-home">
+      <div class="panel">
+        <div class="panel-hd" id="list-title">热门帖子</div>
+        <div id="chip-bar"></div>
+        <div id="pinned-list"></div>
+        <div id="post-toggle"><button id="btn-new">发表新帖</button></div>
+        <div id="composer" hidden>
+          <input id="np-title" placeholder="帖子标题" spellcheck="false">
+          <div class="np-cat-row"><label>选择分区</label><select id="np-cat"><option>系统</option><option>实时</option><option>新闻</option><option>故事</option><option>海洋</option><option>自然</option><option>游戏</option><option selected>生活</option><option>求助</option></select></div>
+          <textarea id="np-text" placeholder="正文内容" spellcheck="false"></textarea>
+          <div class="btns"><button id="np-submit">发布</button></div>
+        </div>
+        <div id="post-detail" hidden></div>
+        <div id="feed-list"></div>
       </div>
-      <div id="newpost-view"></div>
-      <div id="thread-list"></div>
     </div>
 
-    <div class="foot">CAT论坛 · 猫与海的聚集地 · 本站长期招募版主</div>
+    <!-- 板块视图（2026-12-24 三次重构：板块分类列表 + 单板块帖子列表） -->
+    <div class="panel" id="view-boards" hidden>
+      <div class="panel-hd">板块列表<small>点击板块查看帖子列表 · 再点一次收起</small></div>
+      <table class="sect" id="board-table"></table>
+      <div id="board-list-wrap" hidden>
+        <div class="panel-hd" id="board-list-title"></div>
+        <div id="board-list"></div>
+        <div class="board-back"><span id="board-back-link">← 返回板块列表</span></div>
+      </div>
+    </div>
+
+    <!-- 帮助视图（spec §2.2 论坛帮助；纯展示） -->
+    <div class="panel" id="view-help" hidden>
+      <div class="view" style="display:block;">
+        <h3>关于我们</h3>
+        <p>CAT论坛是一个由网友自发维护的老式兴趣社区，成立于很多年前。社区围绕共同兴趣设立板块：闲聊灌水、海洋观察、摄影交流、游戏讨论、生活求助等等。这里节奏不快，帖子可以被翻很多年——我们相信讨论的价值在于沉淀。</p>
+        <h3>版规与公告</h3>
+        <ul>
+          <li>禁止人身攻击、泄露他人隐私、发布广告或刷屏灌水；违规内容将被版主删除，情节严重者禁言处理。</li>
+          <li>请勿在多个板块重复发同一主题帖；求助类帖子请写清楚标题与内容，方便他人检索。</li>
+          <li>【公告】站内搜索模块与旧索引正在维护/迁移，期间无法使用站内搜索，给您带来不便非常抱歉～ 已有帖子可通过各板块列表翻阅。</li>
+        </ul>
+        <h3>联系我们</h3>
+        <p>站务相关请私信版务组，或在站务公告板块发帖反馈。</p>
+        <button class="btn-dev" id="btn-contact">联系开发者</button>
+      </div>
+    </div>
+
+    <!-- 我的视图（2026-12-24 实装：个人资料卡 + 编辑 + 头像上传） -->
+    <div class="panel" id="view-mine" hidden>
+      <div class="view" style="display:block;">
+        <h3>我的资料</h3>
+        <div id="profile-card">
+          <div id="pf-av" title="点击编辑资料与头像"><img id="pf-av-img" alt="" hidden><span id="pf-av-txt"></span></div>
+          <div id="pf-info">
+            <div class="pf-nick" id="pf-nick"></div>
+            <div class="pf-row">性别：<span id="pf-gender"></span></div>
+            <div class="pf-row">个性签名：<span id="pf-sign"></span></div>
+            <div class="pf-row">注册时间：<span>2022-11-04</span>　等级：<span>Lv.7 老坛友</span></div>
+            <div class="pf-row">关注数：<span>22</span>　粉丝数：<span>1</span></div>
+            <div class="pf-row">发帖数：<span id="pf-count"></span></div>
+          </div>
+        </div>
+        <button class="btn-dev" id="btn-edit">编辑资料</button>
+        <div id="mine-posts">
+          <div class="mp-hd">我的帖子</div>
+          <div id="mp-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 陌生人个人主页视图（2026-12-24 五次升级：NPC 主页体系；无主页账号走隐私锁提示） -->
+    <div class="panel" id="view-profile" hidden>
+      <div class="view" style="display:block;">
+        <div id="vp-card">
+          <div id="vp-av"></div>
+          <div id="vp-info">
+            <div class="pf-nick" id="vp-nick"></div>
+            <div class="pf-row">性别：<span id="vp-gender"></span></div>
+            <div class="pf-row">个性签名：<span id="vp-sign"></span></div>
+          </div>
+        </div>
+        <div class="pf-row" style="margin-bottom:10px;">注册时间：<span id="vp-reg"></span>　关注数：<span id="vp-follow"></span>　粉丝数：<span id="vp-fans"></span>　发帖数：<span id="vp-count"></span></div>
+        <div id="vp-posts">
+          <div class="mp-hd">TA 的帖子</div>
+          <div id="vp-list"></div>
+        </div>
+        <div class="board-back" style="border-top:none; padding-left:0;"><span id="vp-back">← 返回</span></div>
+      </div>
+    </div>
+
+    <div class="foot">CAT论坛 · CAT一下～ 发现更大的兴趣世界 · 本站长期招募版主</div>
+  </div>
+
+  <!-- 编辑资料弹窗 -->
+  <div id="edit-mask" hidden>
+    <div id="edit-panel">
+      <div class="edit-hd">编辑资料 <span id="edit-close">×</span></div>
+      <div class="edit-body">
+        <div class="edit-av">
+          <div id="ed-av"><img id="ed-av-img" alt="" hidden><span id="ed-av-txt"></span></div>
+          <div>
+            <button class="btn-dev" id="btn-upload">上传头像</button>
+            <div class="edit-hint" style="margin-top:6px;">仅支持 PNG / JPG 图片</div>
+          </div>
+          <input type="file" id="av-file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" hidden>
+        </div>
+        <div class="edit-field"><label>昵称</label><input id="ed-nick" maxlength="16" spellcheck="false"></div>
+        <div class="edit-field"><label>性别</label><select id="ed-gender"><option>—</option><option>男</option><option>女</option><option>保密</option></select></div>
+        <div class="edit-field"><label>个性签名</label><textarea id="ed-sign" maxlength="60" spellcheck="false"></textarea></div>
+        <div class="edit-btns"><button id="ed-cancel">取消</button><button id="ed-save">保存</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="forum-toast"></div>
+
+  <div id="search-tip">
+    <div class="msg">搜索功能维护中，给您带来不便非常抱歉～</div>
+    <button id="tip-close">我知道了</button>
   </div>
 
 <script>
-/* ============ 数据层（文案逐字见 copy.md §12.5） ============ */
-var THREADS = [
-  { tag: '讨论', title: '有没有那种专门看岛和环礁的网站？', who: '追浪的猫', when: '5年前', replies: 13, link: 'cat_thread.html' },
-  { tag: '求助', title: '求推荐适合新手的浮潜装备', who: '贝壳一夏', when: '2个月前', replies: 4 },
-  { tag: '分享', title: '周末出海看海豚，风浪有点大但值得', who: '十月初', when: '3周前', replies: 7 },
-  { tag: '闲聊', title: '吐槽：海边的风能把人吹成照片', who: '道可道', when: '3天前', replies: 2 }
+/* ============ 数据层（文案逐字见 copy.md §12.5 / §12.9；2026-12-24 论坛升级） ============ */
+/* 板块分类（九类；原"海洋观察/闲聊灌水/摄影交流"分别并入 海洋/生活/自然，老帖保留在海洋板块） */
+var SECTIONS = [
+  { id: '系统', desc: '版规、公告与站务',   stat: '主题 45 · 帖数 310 ｜ 最后发表：版务组 · 1天前' },
+  { id: '实时', desc: '即时见闻与快讯',     stat: '主题 6543 · 帖数 41207 ｜ 最后发表：阿浪 · 2小时前' },
+  { id: '新闻', desc: '转帖与讨论热点',     stat: '主题 8891 · 帖数 55230 ｜ 最后发表：青柠 · 40分钟前' },
+  { id: '故事', desc: '经历、连载与脑洞',   stat: '主题 3210 · 帖数 29844 ｜ 最后发表：花妹 · 5小时前' },
+  { id: '海洋', desc: '海况、岛礁、出海记录', stat: '主题 892 · 帖数 7614 ｜ 最后发表：夏黎 · 3周前' },
+  { id: '自然', desc: '风光、水下、摄影与博物', stat: '主题 2201 · 帖数 15330 ｜ 最后发表：SPHINee · 1小时前' },
+  { id: '游戏', desc: '单机、网游与独立作品', stat: '主题 4577 · 帖数 38106 ｜ 最后发表：柒柒 · 昨天 23:41' },
+  { id: '生活', desc: '天南海北，想到啥聊啥', stat: '主题 12034 · 帖数 98271 ｜ 最后发表：雨葭 · 3天前' },
+  { id: '求助', desc: '提问、找帖与求推荐',  stat: '主题 1988 · 帖数 9422 ｜ 最后发表：洛亦 · 1天前' }
 ];
-/* 玩家新帖的 NPC 接话（依次推送，无正确答案，不阻塞主线） */
-var NPC_REPLIES = [
-  { who: '十月初', when: '刚刚', text: '前排围观。' },
-  { who: '咸味奥利奥', when: '1分钟后', text: '蹲一个后续。' },
-  { who: '潜水员的氧气瓶', when: '2分钟后', text: '顶一下，别沉了。' }
+/* 帖子列表（cat=板块；pinned=置顶（仅两条系统公告）；tRank=距今年分钟数（越小越新，供"最新"排序）；link=详情页（全部帖子可点进：老帖/求助/旧公告帖/整活帖/白色天两帖为专页，日常帖走 cat_thread_view.html?t=dN 通用详情页）；2026-12-24 五次升级） */
+var THREADS = [
+  { cat: '系统', pinned: true, title: '【公告】版规修订与社区约定（2026 版）', who: '版务组', when: '1天前', replies: 12, views: 8841, link: 'cat_thread_view.html?t=d1', tRank: 1500 },
+  { cat: '系统', pinned: true, title: '【公告】站内搜索模块维护/旧索引迁移期间无法使用', who: '版务组', when: '2个月前', replies: 47, views: 15320, link: 'cat_thread_view.html?t=d2', tRank: 87000 },
+  { cat: '新闻', title: '转：多地设立夜间海洋观察点，本周起开放预约', who: '青柠', when: '40分钟前', replies: 6, views: 921, link: 'cat_thread_view.html?t=d3', tRank: 40 },
+  { cat: '自然', title: '拍水母第七年，整理了一些新手入门经验', who: 'SPHINee', when: '1小时前', replies: 15, views: 1770, link: 'cat_thread_view.html?t=d4', tRank: 60 },
+  { cat: '实时', title: '下班路上看到晚霞整片都是粉的，随手拍都不用滤镜', who: '阿浪', when: '2小时前', replies: 18, views: 2044, link: 'cat_thread_view.html?t=d5', tRank: 120 },
+  { cat: '游戏', title: '最近想入手新游，明神还是渊潮好？', who: '宇宙级大忙人', when: '3小时前', replies: 20, views: 8312, link: 'cat_thread_vs.html', tRank: 180 },
+  { cat: '故事', title: '连载：我在货运船上打工的那两年（七）', who: '花妹', when: '5小时前', replies: 89, views: 12077, link: 'cat_thread_view.html?t=d6', tRank: 300 },
+  { cat: '游戏', title: '有没有人组队做这个任务呀，孤狼玩家一直完成不了', who: '不想上班的猫', when: '5小时前', replies: 11, views: 389, link: 'cat_thread_teamup.html', tRank: 310 },
+  { cat: '求助', title: '这论坛怎么搜索帖子啊？翻半天了', who: '洛亦', when: '1天前', replies: 9, views: 613, link: 'cat_thread_help.html', boost: 2122, tRank: 1440 },
+  { cat: '游戏', title: 'PixelStore新游戏有人买了吗？', who: '拾光', when: '1天前', replies: 11, views: 1042, link: 'cat_thread_pixel.html', tRank: 1560 },
+  { cat: '游戏', title: '通关了一个冷门老游戏，结局把我看沉默了', who: '柒柒', when: '昨天 23:41', replies: 22, views: 3140, link: 'cat_thread_view.html?t=d7', tRank: 1700 },
+  { cat: '游戏', title: '明神新版本真的拉完了，剧情还有bug，卡了半天过不了，大家都玩终觉之拓吧。', who: '今天也没睡醒', when: '2天前', replies: 12, views: 6104, link: 'cat_thread_patch.html', tRank: 2880 },
+  { cat: '生活', title: '吐槽：海边的风能把人吹成照片', who: '雨葭', when: '3天前', replies: 2, views: 588, link: 'cat_thread_view.html?t=d14', tRank: 4320 },
+  { cat: '自然', title: '台风天窗台上的雨痕，微距一组', who: '泠风', when: '4天前', replies: 3, views: 766, link: 'cat_thread_view.html?t=d8', tRank: 5760 },
+  { cat: '游戏', title: '周末联机缺人，休闲局不上分', who: '第六十六根草', when: '6天前', replies: 11, views: 1420, link: 'cat_thread_view.html?t=d9', tRank: 8640 },
+  { cat: '生活', title: '租房终于装了晾衣架，庆祝一下', who: '汐子', when: '1周前', replies: 9, views: 1233, link: 'cat_thread_view.html?t=d10', tRank: 10080 },
+  { cat: '求助', title: '求推荐适合完全新手的入门望远镜', who: '影子', when: '2周前', replies: 5, views: 892, link: 'cat_thread_view.html?t=d11', tRank: 20160 },
+  { cat: '海洋', title: '周末出海看海豚，风浪有点大但值得', who: '夏黎', when: '3周前', replies: 7, views: 3302, link: 'cat_thread_view.html?t=d12', tRank: 30240 },
+  { cat: '生活', title: '反复做梦梦到一个地方是什么原因？', who: '白色的天', when: '1个月前', replies: 22, views: 8934, link: 'cat_thread_dream.html', boost: -2122, tRank: 43200 },
+  { cat: '海洋', title: '求推荐适合新手的浮潜装备', who: '阿暮', when: '2个月前', replies: 4, views: 1088, link: 'cat_thread_view.html?t=d13', tRank: 86400 },
+  { cat: '自然', title: '新入手的无人机简单测评，新手第一台总算没吃灰', who: '白色的天', when: '4年前', replies: 9, views: 5217, link: 'cat_thread_drone.html', tRank: 2102400 },
+  { cat: '系统', title: '服务器又抽风了？刚才页面卡成PPT', who: '纽扣擅自流浪', when: '2个月前', replies: 3, views: 934, link: 'cat_thread_view.html?t=d15', tRank: 86400 },
+  { cat: '系统', title: '建议出一个草稿箱功能', who: '枕头偷偷emo', when: '3个月前', replies: 3, views: 612, link: 'cat_thread_view.html?t=d16', tRank: 129600 },
+  { cat: '系统', title: '反馈：夜间模式字体太小', who: '筷子打算躺平', when: '半年前', replies: 3, views: 507, link: 'cat_thread_view.html?t=d17', tRank: 259200 },
+  { cat: '系统', title: '老用户报到，论坛十周年快乐', who: '肥皂无故失踪', when: '2年前', replies: 3, views: 2201, link: 'cat_thread_view.html?t=d18', tRank: 1051200 },
+  { cat: '实时', title: '刚看到楼下的猫在追扫帚', who: '衣架原地发呆', when: '3天前', replies: 3, views: 780, link: 'cat_thread_view.html?t=d19', tRank: 4320 },
+  { cat: '实时', title: '地铁上遇到有人在读诗', who: '塑料袋偷偷冥想', when: '1周前', replies: 3, views: 1120, link: 'cat_thread_view.html?t=d20', tRank: 10080 },
+  { cat: '实时', title: '今天的云像一条大鱼', who: '创可贴厌倦疗伤', when: '2周前', replies: 3, views: 866, link: 'cat_thread_view.html?t=d21', tRank: 20160 },
+  { cat: '实时', title: '突然降温，大家注意保暖', who: '瓶盖企图流浪', when: '1个月前', replies: 3, views: 1443, link: 'cat_thread_view.html?t=d22', tRank: 43200 },
+  { cat: '实时', title: '楼下便利店开始卖热豆浆了', who: '不打腮红只打哈欠', when: '3个月前', replies: 3, views: 954, link: 'cat_thread_view.html?t=d23', tRank: 129600 },
+  { cat: '实时', title: '午休刷论坛被老板抓包', who: '五行缺肉', when: '半年前', replies: 3, views: 1310, link: 'cat_thread_view.html?t=d24', tRank: 259200 },
+  { cat: '新闻', title: '转：社区图书馆本周新增海洋主题专区', who: '我方水晶', when: '6小时前', replies: 3, views: 690, link: 'cat_thread_view.html?t=d25', tRank: 360 },
+  { cat: '新闻', title: '转：本市公共自行车新增夜间停放点', who: 'star皆空', when: '2天前', replies: 3, views: 845, link: 'cat_thread_view.html?t=d26', tRank: 2880 },
+  { cat: '新闻', title: '旧书市集这个周末开市', who: '社恐表演艺术家', when: '1周前', replies: 3, views: 1023, link: 'cat_thread_view.html?t=d27', tRank: 10080 },
+  { cat: '新闻', title: '转：滨海步道延长段正式开放', who: '虚无漂漂', when: '3周前', replies: 3, views: 1377, link: 'cat_thread_view.html?t=d28', tRank: 30240 },
+  { cat: '新闻', title: '转：老码头片区改造方案公示', who: '抽象派本人', when: '2个月前', replies: 3, views: 1592, link: 'cat_thread_view.html?t=d29', tRank: 86400 },
+  { cat: '新闻', title: '转：年度候鸟观测数据公布', who: '阁下很会芋论', when: '1年前', replies: 3, views: 1866, link: 'cat_thread_view.html?t=d30', tRank: 525600 },
+  { cat: '故事', title: '短篇：修表铺的最后一天', who: '少来演芋戏', when: '1天前', replies: 3, views: 758, link: 'cat_thread_view.html?t=d31', tRank: 1440 },
+  { cat: '故事', title: '我家猫会自己开门，正在监视我', who: '嘴强燕麦选手', when: '2周前', replies: 3, views: 1980, link: 'cat_thread_view.html?t=d32', tRank: 20160 },
+  { cat: '故事', title: '奶奶的菜谱手账', who: '情绪发酵麻团', when: '3周前', replies: 3, views: 1245, link: 'cat_thread_view.html?t=d33', tRank: 30240 },
+  { cat: '故事', title: '搬进老公寓的第一个月', who: '梅穿酷紫', when: '2个月前', replies: 3, views: 986, link: 'cat_thread_view.html?t=d34', tRank: 86400 },
+  { cat: '故事', title: '长篇连载：灯塔守望者（一）', who: '别打了我是酱油', when: '半年前', replies: 3, views: 2630, link: 'cat_thread_view.html?t=d35', tRank: 259200 },
+  { cat: '故事', title: '讲讲我爷爷的渔船', who: '狗熊岭在逃翠花', when: '2年前', replies: 3, views: 3095, link: 'cat_thread_view.html?t=d36', tRank: 1051200 },
+  { cat: '海洋', title: '赶海捡到一只超大的寄居蟹', who: '天线短路宝宝', when: '1周前', replies: 3, views: 1108, link: 'cat_thread_view.html?t=d37', tRank: 10080 },
+  { cat: '海洋', title: '清晨的渔港比想象中安静', who: '蜡笔小心眼子', when: '1个月前', replies: 3, views: 967, link: 'cat_thread_view.html?t=d38', tRank: 43200 },
+  { cat: '海洋', title: '海边日出打卡第七天', who: '煎饼狗子', when: '3个月前', replies: 3, views: 1734, link: 'cat_thread_view.html?t=d39', tRank: 129600 },
+  { cat: '海洋', title: '潜水俱乐部初体验记录', who: '追风少年', when: '1年前', replies: 3, views: 2250, link: 'cat_thread_view.html?t=d40', tRank: 525600 },
+  { cat: '海洋', title: '老照片：三十年前的渡口', who: '黑夜骑士', when: '3年前', replies: 3, views: 2418, link: 'cat_thread_view.html?t=d41', tRank: 1576800 },
+  { cat: '自然', title: '小区里的玉兰开了', who: '太阳骑士', when: '2周前', replies: 3, views: 725, link: 'cat_thread_view.html?t=d42', tRank: 20160 },
+  { cat: '自然', title: '雨后爬山看到的云海', who: '逍遥姑娘', when: '1个月前', replies: 3, views: 1359, link: 'cat_thread_view.html?t=d43', tRank: 43200 },
+  { cat: '自然', title: '秋天第一片银杏叶', who: '残翼の恋', when: '半年前', replies: 3, views: 641, link: 'cat_thread_view.html?t=d44', tRank: 259200 },
+  { cat: '自然', title: '记录一次夜观星空', who: '星空下的约定', when: '2年前', replies: 3, views: 1902, link: 'cat_thread_view.html?t=d45', tRank: 1051200 },
+  { cat: '游戏', title: '最近在玩一款像素风种田游戏', who: '浅唱繁华', when: '3周前', replies: 3, views: 1546, link: 'cat_thread_view.html?t=d46', tRank: 30240 },
+  { cat: '游戏', title: '推荐几个适合下班后放松的小游戏', who: '梦里花落知多少', when: '2个月前', replies: 3, views: 2088, link: 'cat_thread_view.html?t=d47', tRank: 86400 },
+  { cat: '生活', title: '第一次自己修好了水龙头', who: '彼岸花开', when: '2周前', replies: 3, views: 892, link: 'cat_thread_view.html?t=d48', tRank: 20160 },
+  { cat: '生活', title: '周末市集淘到一把旧椅子', who: '迷失的羔羊', when: '3周前', replies: 3, views: 764, link: 'cat_thread_view.html?t=d49', tRank: 30240 },
+  { cat: '生活', title: '合租室友养了只橘猫', who: '听风者', when: '2个月前', replies: 3, views: 1521, link: 'cat_thread_view.html?t=d50', tRank: 86400 },
+  { cat: '生活', title: '搬完家才知道自己东西这么多', who: '浅夏未央', when: '1年前', replies: 3, views: 1240, link: 'cat_thread_view.html?t=d51', tRank: 525600 },
+  { cat: '求助', title: '有没有懂晾晒被子的，南向窗户小', who: '揽月敬风尘', when: '3天前', replies: 3, views: 438, link: 'cat_thread_view.html?t=d52', tRank: 4320 },
+  { cat: '求助', title: '求推荐适合睡前听的有声书', who: '人间过客', when: '1周前', replies: 3, views: 526, link: 'cat_thread_view.html?t=d53', tRank: 10080 },
+  { cat: '求助', title: '第一次露营要带什么', who: '秋水长天', when: '3周前', replies: 3, views: 812, link: 'cat_thread_view.html?t=d54', tRank: 30240 },
+  { cat: '求助', title: '养绿萝总是黄叶怎么办', who: '山海皆可平', when: '2个月前', replies: 3, views: 604, link: 'cat_thread_view.html?t=d55', tRank: 86400 },
+  { cat: '求助', title: '旧笔记本电脑卡顿要不要重装', who: '风吹哪页读哪页', when: '1年前', replies: 3, views: 976, link: 'cat_thread_view.html?t=d56', tRank: 525600 },
+  { cat: '海洋', noHot: true, title: '有没有那种专门看岛和环礁的网站？', who: '追浪的猫', when: '5年前', replies: 13, views: 4217, link: 'cat_thread.html', tRank: 2628000 },
+  { cat: '系统', title: '个人资料页上线啦，原来头像真的能换了', who: '暮雪233', when: '10年前', replies: 7, views: 976, link: 'cat_thread_game.html', tRank: 5256000 }
 ];
 function loadJSON(key, fb) { try { var v = JSON.parse(localStorage.getItem(key)); if (v) return v; } catch (e) {} return fb; }
-var myPosts = loadJSON('cat_forum_posts', []);   /* UI 状态键：玩家新帖 + NPC 接话存档 */
+/* 玩家帖子（UI 状态键 cat_forum_posts：{id,title,text,cat,t,replies[]}；发帖/回帖均无 NPC 自动回复；
+   旧 schema 无 id（早期测试帖 111/123/hello 等）启动时废弃不显示） */
+var myPosts = (function () {
+  var arr = loadJSON('cat_forum_posts', []);
+  if (!Array.isArray(arr)) return [];
+  return arr.filter(function (p) { return p && typeof p.id === 'string' && typeof p.title === 'string' && typeof p.text === 'string'; });
+})();
+function persist() { localStorage.setItem('cat_forum_posts', JSON.stringify(myPosts)); }
+/* 玩家可见时间统一阿拉伯数字：刚刚/X分钟前/X小时前/X天前/X周前/X个月前/X年前 */
+function fmtWhen(t) {
+  var m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return '刚刚';
+  if (m < 60) return m + '分钟前';
+  var h = Math.floor(m / 60);
+  if (h < 24) return h + '小时前';
+  var d = Math.floor(h / 24);
+  if (d < 7) return d + '天前';
+  if (d < 30) return Math.floor(d / 7) + '周前';
+  if (d < 365) return Math.floor(d / 30) + '个月前';
+  return Math.floor(d / 365) + '年前';
+}
+/* 我的资料（UI 状态键 cat_profile；默认值见 copy.md §12.5，清除 localStorage 恢复默认） */
+var PROFILE_KEY = 'cat_profile';
+var PROFILE_DEFAULT = { nick: 'AxxxWT', gender: '—', sign: '江上之清风，山间之明月', avatar: null };
+var profile = (function () {
+  var v = loadJSON(PROFILE_KEY, null);
+  if (!v || typeof v.nick !== 'string' || !v.nick) return { nick: PROFILE_DEFAULT.nick, gender: PROFILE_DEFAULT.gender, sign: PROFILE_DEFAULT.sign, avatar: PROFILE_DEFAULT.avatar };
+  return { nick: v.nick, gender: v.gender || '—', sign: (typeof v.sign === 'string') ? v.sign : PROFILE_DEFAULT.sign, avatar: v.avatar || null };
+})();
+function saveProfile() { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }
+function getNick() { return profile.nick; }
+function toast(msg) {
+  var t = document.getElementById('forum-toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(toast._tm);
+  toast._tm = setTimeout(function () { t.style.display = 'none'; }, 2000);
+}
 
-var listEl = document.getElementById('thread-list');
-var newpostView = document.getElementById('newpost-view');
+var pinnedEl = document.getElementById('pinned-list');
+var feedEl = document.getElementById('feed-list');
+var postDetail = document.getElementById('post-detail');
 var composer = document.getElementById('composer');
 var btnNew = document.getElementById('btn-new');
+var boardTable = document.getElementById('board-table');
+var boardListWrap = document.getElementById('board-list-wrap');
+var boardListEl = document.getElementById('board-list');
+var boardListTitle = document.getElementById('board-list-title');
+var chipBar = document.getElementById('chip-bar');
+var FEED_HOT = 20;           /* 首页仅展示热门20篇（置顶帖另列，板块视图全量展示） */
+var curSect = null;          /* 板块视图当前选中板块；null=未选中（仅板块列表） */
 
+/* ---------- 导航：首页/板块/搜索/帮助/我的 ---------- */
+var views = { home: document.getElementById('view-home'), boards: document.getElementById('view-boards'), help: document.getElementById('view-help'), mine: document.getElementById('view-mine'), profile: document.getElementById('view-profile') };
+function setNav(id) {
+  document.querySelectorAll('.nav span').forEach(function (s) { s.classList.toggle('on', s.dataset.nav === id); });
+}
+function showView(id) {
+  Object.keys(views).forEach(function (k) { views[k].hidden = (k !== id); });
+  setNav(id);
+}
+document.querySelectorAll('.nav span').forEach(function (s) {
+  s.addEventListener('click', function () {
+    var id = s.dataset.nav;
+    if (id === 'search') { showTip(); return; }          /* 搜索维护中：只弹提示，不跳转不搜索 */
+    showView(id === 'sect' ? 'boards' : id);             /* 导航"板块" → 板块视图 */
+  });
+});
+
+/* ---------- 搜索维护提示（spec：不执行搜索不跳转；可关闭） ---------- */
+function showTip() { document.getElementById('search-tip').style.display = 'block'; }
+document.getElementById('tip-close').addEventListener('click', function () {
+  document.getElementById('search-tip').style.display = 'none';
+});
+
+/* ---------- 首页板块快捷条（点击 → 板块视图并选中该板块） ---------- */
+function renderChips() {
+  chipBar.innerHTML = '';
+  var mk = function (label, cat) {
+    var c = document.createElement('span');
+    c.textContent = label;
+    c.addEventListener('click', function () { showView('boards'); selectSection(cat); });
+    chipBar.appendChild(c);
+  };
+  mk('全部', null);
+  SECTIONS.forEach(function (s) { mk(s.id, s.id); });
+}
+
+/* ---------- 板块视图：分类表 + 单板块帖子列表 ---------- */
+function renderBoardTable() {
+  boardTable.innerHTML = '';
+  SECTIONS.forEach(function (s) {
+    var tr = document.createElement('tr');
+    tr.dataset.cat = s.id;
+    if (curSect === s.id) tr.className = 'on';
+    tr.innerHTML = '<td class="name"><b>' + s.id + '</b><small>' + s.desc + '</small></td><td class="stat">' + s.stat + '</td>';
+    tr.addEventListener('click', function () {
+      selectSection(curSect === s.id ? null : s.id);   /* 再点一次收起列表 */
+    });
+    boardTable.appendChild(tr);
+  });
+}
+function selectSection(cat) {
+  curSect = cat;
+  renderBoardTable();
+  if (!cat) { boardListWrap.hidden = true; return; }
+  boardListTitle.textContent = cat + ' · 帖子列表';
+  renderBoardList();
+  boardListWrap.hidden = false;
+}
+document.getElementById('board-back-link').addEventListener('click', function () { selectSection(null); });
+
+/* 热度综合分：回复×100+浏览/10（回复权重为主）+ boost 微调（首页位次对调用）；玩家新帖进热门池且置顶下方优先展示 */
+function hotScore(t) {
+  if (t.mine) return 90000 + t.replies;
+  return t.replies * 100 + Math.floor(t.views / 10) + (t.boost || 0);
+}
+/* 排序比较（首页热门池与板块列表共用，2026-12-24 六次升级：移除最新/热度切换，统一按热度） */
+function sortCmp(a, b) {
+  return hotScore(b) - hotScore(a);
+}
+/* 统一帖子行构造（置顶标记/板块标签/标题/作者·回复/浏览/最后发表；标签点击跳板块视图） */
 function buildThreadRow(t, clickable) {
   var row = document.createElement('div');
   row.className = 'thread-row';
+  if (t.pinned) {
+    var pin = document.createElement('div');
+    pin.className = 'pin';
+    pin.textContent = '置顶';
+    row.appendChild(pin);
+  }
   var tag = document.createElement('div');
   tag.className = 'tag';
-  tag.textContent = '[' + t.tag + ']';
+  tag.textContent = '[' + t.cat + ']';
+  tag.title = '进入 ' + t.cat + ' 板块';
+  tag.addEventListener('click', function (ev) { ev.stopPropagation(); showView('boards'); selectSection(t.cat); });
   row.appendChild(tag);
   var tt = document.createElement('div');
   tt.className = 't-title';
-  if (clickable) {
+  if (t.mine) {
+    tt.classList.add('mine-link');
+    tt.textContent = t.title;
+    tt.addEventListener('click', function () { openMyPost(t.id); });
+  } else if (t.link) {
     var a = document.createElement('a');
     a.href = t.link;
     a.textContent = t.title;
@@ -122,85 +508,421 @@ function buildThreadRow(t, clickable) {
     tt.textContent = t.title;
   }
   row.appendChild(tt);
-  var meta = document.createElement('div');
-  meta.className = 't-meta';
-  meta.textContent = t.who + ' · ' + t.when + ' · 回复' + t.replies;
-  row.appendChild(meta);
+  var st = document.createElement('div');
+  st.className = 't-stat';
+  var w = document.createElement('span');
+  w.className = 'who-link';
+  w.textContent = t.who;
+  w.title = '查看 ' + t.who + ' 的主页';
+  w.addEventListener('click', function (ev) { ev.stopPropagation(); jumpProfile(t.who); });
+  st.appendChild(w);
+  st.appendChild(document.createTextNode(' · 回复 ' + t.replies + ' / 浏览 ' + t.views));
+  row.appendChild(st);
+  var last = document.createElement('div');
+  last.className = 't-last';
+  last.textContent = t.when;
+  row.appendChild(last);
+  if (t.mine) {
+    var del = document.createElement('span');
+    del.className = 'row-del';
+    del.textContent = '删除';
+    del.title = '删除该帖';
+    del.addEventListener('click', function (ev) { ev.stopPropagation(); deleteMyPost(t.id); });
+    row.appendChild(del);
+  }
   return row;
 }
-
-function renderList() {
-  listEl.innerHTML = '';
-  /* 玩家新帖置顶（新 → 旧），然后预设帖子；仅老帖为链接，其余纯展示 */
-  myPosts.forEach(function (p) { listEl.appendChild(buildThreadRow({ tag: '新帖', title: p.title, who: '我', when: '刚刚', replies: (p.npc || []).length + 1 }, false)); });
-  THREADS.forEach(function (t) { listEl.appendChild(buildThreadRow(t, !!t.link)); });
+/* 玩家帖子 → 信息流行数据（mine 标记：标题点开详情、可删除；tRank=0 恒为最新；显示名随"我的"昵称同步） */
+function myFeedRows() {
+  return myPosts.map(function (p) {
+    return { mine: true, id: p.id, cat: p.cat || '生活', title: p.title, who: getNick(), when: fmtWhen(p.t), replies: (p.replies || []).length, views: 1, tRank: 0 };
+  });
 }
 
-function buildFloor(who, when, text, mine) {
+/* ---------- 首页信息流：置顶（老帖最上）+ 最新/热度排序 + 加载更多 ---------- */
+function renderFeed() {
+  pinnedEl.innerHTML = '';
+  feedEl.innerHTML = '';
+  /* 置顶区：两条系统公告 + 老帖（2026-12-24 六次升级：老帖回归置顶区） */
+  THREADS.filter(function (t) { return t.pinned; }).forEach(function (t) { pinnedEl.appendChild(buildThreadRow(t)); });
+  /* 热门池：玩家新帖 + 非置顶非 noHot 帖按热度综合分排序，仅展示前20篇（老帖 noHot 不进首页，避免剧透主线入口）；完整列表走板块视图 */
+  myFeedRows().concat(THREADS.filter(function (t) { return !t.pinned && !t.noHot; }))
+    .sort(sortCmp).slice(0, FEED_HOT)
+    .forEach(function (t) { feedEl.appendChild(buildThreadRow(t)); });
+}
+
+/* ---------- 板块视图帖子列表（置顶在前 + 热度排序；全量展示，不截断20） ---------- */
+function renderBoardList() {
+  boardListEl.innerHTML = '';
+  if (!curSect) return;
+  myFeedRows().filter(function (t) { return t.cat === curSect; })
+    .concat(THREADS.filter(function (t) { return t.cat === curSect; }))
+    .sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || sortCmp(a, b); })
+    .forEach(function (t) { boardListEl.appendChild(buildThreadRow(t)); });
+}
+
+/* ---------- 我的帖子详情（0L=楼主 + 玩家回帖楼层 + 回帖输入；无 NPC 自动回复） ---------- */
+function detailFloor(no, who, when, text, op) {
   var fl = document.createElement('div');
-  fl.className = 'np-floor' + (mine ? ' mine' : '');
+  fl.className = 'floor';
+  var av = document.createElement('div');
+  av.className = 'fl-av';
+  av.textContent = who.charAt(0);
+  av.style.cursor = 'pointer';
+  av.addEventListener('click', function (e) { e.stopPropagation(); jumpProfile(who); });
+  fl.appendChild(av);
+  var main = document.createElement('div');
+  main.className = 'fl-main';
+  var meta = document.createElement('div');
+  meta.className = 'fl-meta';
   var w = document.createElement('span');
   w.className = 'who';
+  w.style.cursor = 'pointer';
   w.textContent = who;
-  fl.appendChild(w);
-  var t = document.createElement('span');
-  t.textContent = text;
-  fl.appendChild(t);
+  w.addEventListener('click', function (e) { e.stopPropagation(); jumpProfile(who); });
+  meta.appendChild(w);
+  if (op) {
+    var lz = document.createElement('span');
+    lz.className = 'lz';
+    lz.textContent = '楼主';
+    meta.appendChild(lz);
+  }
   var tm = document.createElement('span');
-  tm.className = 'when';
-  tm.textContent = when;
-  fl.appendChild(tm);
+  tm.textContent = ' · ' + when;
+  meta.appendChild(tm);
+  main.appendChild(meta);
+  var tx = document.createElement('div');
+  tx.className = 'fl-text';
+  tx.textContent = text;
+  main.appendChild(tx);
+  fl.appendChild(main);
+  var noEl = document.createElement('div');
+  noEl.className = 'fl-floor-no';
+  noEl.textContent = no + 'L';
+  fl.appendChild(noEl);
   return fl;
 }
-
-/* 发帖交互：发布 → 新帖预览（玩家楼层 + NPC 接话依次推送，持久化） */
+var openPostId = null;
+function openMyPost(id) {
+  openPostId = id;
+  showView('home');
+  composer.hidden = true;
+  renderPostDetail();
+}
+function renderPostDetail() {
+  var post = myPosts.filter(function (p) { return p.id === openPostId; })[0];
+  postDetail.hidden = !post;
+  if (!post) return;
+  postDetail.innerHTML = '';
+  var hd = document.createElement('div');
+  hd.className = 'pd-hd';
+  var tt = document.createElement('span');
+  tt.textContent = post.title + '（我的帖子）';
+  var del = document.createElement('span');
+  del.className = 'pd-del';
+  del.textContent = '删除';
+  del.title = '删除该帖';
+  del.addEventListener('click', function () { deleteMyPost(post.id); });
+  hd.appendChild(tt);
+  hd.appendChild(del);
+  postDetail.appendChild(hd);
+  var bd = document.createElement('div');
+  bd.appendChild(detailFloor(0, getNick(), fmtWhen(post.t), post.text, true));
+  (post.replies || []).forEach(function (r, i) {
+    bd.appendChild(detailFloor(i + 1, getNick(), fmtWhen(r.t), r.text, false));
+  });
+  postDetail.appendChild(bd);
+  var rp = document.createElement('div');
+  rp.className = 'pd-reply';
+  var ta = document.createElement('textarea');
+  ta.placeholder = '写下你的回复…';
+  ta.spellcheck = false;
+  var btn = document.createElement('button');
+  btn.textContent = '回帖';
+  btn.addEventListener('click', function () {
+    var text = ta.value.trim();
+    if (!text) { ta.focus(); return; }
+    post.replies = post.replies || [];
+    post.replies.push({ who: '我', text: text, t: Date.now() });
+    persist();
+    renderPostDetail();
+    renderFeed();
+    renderBoardList();
+    toast('回帖成功');
+  });
+  rp.appendChild(ta);
+  rp.appendChild(btn);
+  postDetail.appendChild(rp);
+  postDetail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+/* 删帖：仅限玩家自己的帖子（confirm 轻确认）；同步清理首页/板块列表/我的帖子，持久化 */
+function deleteMyPost(id) {
+  if (!confirm('确定删除该帖？删除后不可恢复。')) return;
+  myPosts = myPosts.filter(function (p) { return p.id !== id; });
+  persist();
+  if (openPostId === id) { openPostId = null; postDetail.hidden = true; }
+  renderFeed();
+  renderBoardList();
+  renderMinePosts();
+  renderMine();
+  toast('帖子已删除');
+}
+/* 发帖交互：选择分区发布 → 信息流置顶之后按最新排序；无 NPC 自动回复 */
 document.getElementById('np-submit').addEventListener('click', function () {
   var title = document.getElementById('np-title').value.trim();
   var text = document.getElementById('np-text').value.trim();
   if (!title || !text) return;
-  var post = { title: title, text: text, ts: Date.now(), npc: [], npcDone: false };
-  myPosts.unshift(post);
+  myPosts.unshift({ id: 'p' + Date.now(), title: title, text: text, cat: document.getElementById('np-cat').value || '生活', t: Date.now(), replies: [] });
   persist();
   composer.hidden = true;
   document.getElementById('np-title').value = '';
   document.getElementById('np-text').value = '';
-  renderList();
-  showNewPost(post);
-  scheduleNpc(post);
+  renderFeed();
+  renderMinePosts();
+  renderMine();
+  toast('发布成功');
 });
-function persist() { localStorage.setItem('cat_forum_posts', JSON.stringify(myPosts)); }
-function showNewPost(post) {
-  newpostView.style.display = 'block';
-  newpostView.innerHTML = '';
-  var t = document.createElement('div');
-  t.className = 'np-title';
-  t.textContent = '[新帖] ' + post.title;
-  newpostView.appendChild(t);
-  newpostView.appendChild(buildFloor('我', '刚刚', post.text, true));
-  (post.npc || []).forEach(function (r) { newpostView.appendChild(buildFloor(r.who, r.when, r.text, false)); });
-  newpostView.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+btnNew.addEventListener('click', function () { composer.hidden = !composer.hidden; });
+function openComposer() {
+  showView('home');
+  composer.hidden = false;
+  postDetail.hidden = true;
+  document.getElementById('composer').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  document.getElementById('np-title').focus();
 }
-function scheduleNpc(post) {
-  if (post.npcDone) return;
-  post.npcDone = true;
-  NPC_REPLIES.forEach(function (r, i) {
-    setTimeout(function () {
-      post.npc.push({ who: r.who, when: r.when, text: r.text });
-      persist();
-      /* 仅当当前预览的正是这条帖子时实时追加 */
-      if (newpostView.style.display === 'block' && newpostView.querySelector('.np-title').textContent === '[新帖] ' + post.title) {
-        newpostView.appendChild(buildFloor(r.who, r.when, r.text, false));
-      }
-      renderList();
-    }, (i + 1) * 1500);
+
+/* ---------- 陌生人个人主页体系（2026-12-24 五次升级；架空数据；主页帖子列表自动取自 THREADS，与首页/板块一致） ---------- */
+var NPC_PROFILES = {
+  '追浪的猫':       { gender: '女', sign: '总在看海图',           reg: '2019-06-13', follow: 35,  fans: 12 },
+  '十月初':         { gender: '男', sign: '秋天从十月开始',       reg: '2018-09-02', follow: 66,  fans: 48 },
+  '道可道':         { gender: '男', sign: '道可道，非常道',       reg: '2017-11-20', follow: 120, fans: 89 },
+  'Salt_25':        { gender: '保密', sign: '盐渍人生',           reg: '2019-04-11', follow: 18,  fans: 7 },
+  '贝壳一夏':       { gender: '女', sign: '夏天捡贝壳的人',       reg: '2020-07-08', follow: 22,  fans: 15 },
+  'Agu_阿古':       { gender: '男', sign: '阿古不咕',             reg: '2020-12-30', follow: 9,   fans: 4 },
+  '咸味奥利奥':     { gender: '女', sign: '扭一扭再泡一泡',       reg: '2019-10-05', follow: 55,  fans: 33 },
+  '白色的天':       { gender: '—', sign: '世事一场大梦，人生几度秋凉', reg: '2021-03-18', follow: 17, fans: 186, color: '#3e9e6e' },
+  '暮雪233':        { gender: '女', sign: '暮色收藏家',           reg: '2016-05-21', follow: 77,  fans: 51 },
+  '版务组':         { gender: '—', sign: 'CAT论坛站务账号',       reg: '2015-01-01', follow: 0,   fans: 2103 },
+  '青柠':           { gender: '女', sign: '转帖只转有营养的',     reg: '2022-03-03', follow: 28,  fans: 9 },
+  'SPHINee':        { gender: '女', sign: '拍水母的人',           reg: '2020-04-19', follow: 63,  fans: 128, color: '#3e9e6e' },
+  '阿浪':           { gender: '男', sign: '下班路上看天',         reg: '2023-01-11', follow: 15,  fans: 6 },
+  '花妹':           { gender: '女', sign: '连载是我的菜',         reg: '2018-06-17', follow: 39,  fans: 207 },
+  '柒柒':           { gender: '保密', sign: '老游戏挖掘机',       reg: '2021-08-09', follow: 44,  fans: 27 },
+  '夏黎':           { gender: '女', sign: '出海看世界',           reg: '2019-05-05', follow: 21,  fans: 14 },
+  '阿暮':           { gender: '男', sign: '新手装备党',           reg: '2024-02-12', follow: 8,   fans: 2 },
+  '汐子':           { gender: '女', sign: '租房也要好好生活',     reg: '2023-10-22', follow: 12,  fans: 5 },
+  '影子':           { gender: '男', sign: '新手望远镜求推荐',     reg: '2024-06-01', follow: 3,   fans: 0 },
+  '泠风':           { gender: '保密', sign: '微距摄影练习生',     reg: '2022-09-09', follow: 35,  fans: 40 },
+  '第六十六根草':   { gender: '男', sign: '休闲局常驻',           reg: '2022-12-25', follow: 17,  fans: 11 },
+  '雨葭':           { gender: '女', sign: '海边风大注意保暖',     reg: '2023-04-16', follow: 10,  fans: 3 },
+  '洛亦':           { gender: '保密', sign: '找帖小能手',         reg: '2024-11-02', follow: 5,   fans: 1 },
+  /* —— 2026-12-24 六次升级：开放部分评论者主页（发帖数 0，"TA的帖子"空态；其余未列名账号走隐私锁） —— */
+  '宇宙级大忙人':   { gender: '男', sign: '忙里偷个闲',           reg: '2022-06-18', follow: 22,  fans: 15 },
+  '拾光':           { gender: '女', sign: '收集好时光',           reg: '2023-02-11', follow: 12,  fans: 8 },
+  '今天也没睡醒':   { gender: '男', sign: '还没睡醒',             reg: '2021-07-03', follow: 30,  fans: 21 },
+  '不想上班的猫':   { gender: '保密', sign: '不想上班，想上班',   reg: '2022-04-22', follow: 19,  fans: 10 },
+  '星期八再努力':   { gender: '男', sign: '等一个星期八',         reg: '2023-08-05', follow: 9,   fans: 2 },
+  '风轻云淡':       { gender: '女', sign: '风轻，云淡',           reg: '2020-11-30', follow: 26,  fans: 17 },
+  '花开半夏':       { gender: '女', sign: '等花开',               reg: '2021-05-16', follow: 14,  fans: 6 },
+  '未若柳絮':       { gender: '保密', sign: '柳絮因风起',         reg: '2022-09-27', follow: 11,  fans: 4 },
+  '青柠蓝':         { gender: '男', sign: '青柠味的蓝',           reg: '2023-03-19', follow: 7,   fans: 3 },
+  '观点炸糊丸子':   { gender: '保密', sign: '丸子一枚',           reg: '2022-12-08', follow: 15,  fans: 9 },
+  '望海听风':       { gender: '男', sign: '听风看海',             reg: '2020-08-21', follow: 34,  fans: 23 },
+  '墨染青衣':       { gender: '女', sign: '青衣未染墨',           reg: '2021-10-14', follow: 28,  fans: 19 },
+  '赴野观霜':       { gender: '男', sign: '去野外看霜',           reg: '2023-06-02', follow: 13,  fans: 7 },
+  '小八先生':       { gender: '男', sign: '八点起不来先生',       reg: '2024-01-09', follow: 6,   fans: 2 },
+  '日落尤其温柔':   { gender: '女', sign: '日落收音',             reg: '2022-05-25', follow: 20,  fans: 14 },
+  '咖啡不加糖':     { gender: '保密', sign: '咖啡不加糖',         reg: '2021-11-11', follow: 18,  fans: 12 },
+  '抢人头小能手':   { gender: '男', sign: '抢不过就喊',           reg: '2023-05-30', follow: 10,  fans: 5 },
+  '全公司最闲的忙人': { gender: '男', sign: '忙是装出来的',       reg: '2022-07-17', follow: 24,  fans: 16 },
+  '奶茶续命选手':   { gender: '女', sign: '全糖去冰',             reg: '2023-09-08', follow: 16,  fans: 11 },
+  '食堂干饭王':     { gender: '男', sign: '干饭第一名',           reg: '2022-02-26', follow: 21,  fans: 13 },
+  '云端流浪汉':     { gender: '保密', sign: '在云端流浪',         reg: '2021-12-03', follow: 25,  fans: 18 },
+  '礼貌性拌凉粉':   { gender: '男', sign: '先拌为敬',             reg: '2023-11-21', follow: 8,   fans: 3 },
+  '蚁想不到':       { gender: '保密', sign: '想不到就想不到',     reg: '2022-10-09', follow: 12,  fans: 6 },
+  '人间凑数泡芙':   { gender: '女', sign: '凑数也要甜',           reg: '2023-07-14', follow: 17,  fans: 10 },
+  '鹿转乾坤':       { gender: '男', sign: '鹿来运转',             reg: '2024-03-03', follow: 9,   fans: 4 },
+  '脚趾缝的哲学':   { gender: '保密', sign: '脚趾也在思考',       reg: '2022-08-16', follow: 14,  fans: 8 },
+  '悲伤成压缩包':   { gender: '男', sign: '悲伤打包处理',         reg: '2023-04-27', follow: 11,  fans: 5 },
+  '常年待机':       { gender: '男', sign: '常年待机中',           reg: '2021-09-22', follow: 19,  fans: 12 }
+};
+function jumpProfile(who) {
+  if (who === getNick()) { showView('mine'); return; }              /* "我/AxxxWT" → 我的资料页 */
+  if (NPC_PROFILES[who]) { openProfile(who); return; }              /* 配置过主页的 NPC → 个人主页 */
+  toast('该账号已开启隐私保护，仅允许关注者查看主页');               /* 未配置 → 隐私锁提示，无死链 */
+}
+function openProfile(who) {
+  var pc = NPC_PROFILES[who];
+  if (!pc) return;
+  var av = document.getElementById('vp-av');
+  av.textContent = who.charAt(0);
+  av.style.background = pc.color || '#5a7ca8';
+  document.getElementById('vp-nick').textContent = who;
+  document.getElementById('vp-gender').textContent = pc.gender;
+  document.getElementById('vp-sign').textContent = pc.sign;
+  document.getElementById('vp-reg').textContent = pc.reg;
+  document.getElementById('vp-follow').textContent = pc.follow;
+  document.getElementById('vp-fans').textContent = pc.fans;
+  var posts = THREADS.filter(function (t) { return t.who === who; });
+  document.getElementById('vp-count').textContent = posts.length;
+  var el = document.getElementById('vp-list');
+  el.innerHTML = '';
+  if (!posts.length) {
+    var empty = document.createElement('div');
+    empty.className = 'mp-empty';
+    empty.textContent = 'TA还没有发表过主题帖，只在评论区冒泡～';
+    el.appendChild(empty);
+  } else {
+    posts.forEach(function (t) {
+      var row = document.createElement('div');
+      row.className = 'mp-row';
+      var tt = document.createElement('span');
+      tt.className = 'mp-title';
+      tt.textContent = t.title;
+      tt.addEventListener('click', function () { location.href = t.link; });
+      var tag = document.createElement('span');
+      tag.textContent = '[' + t.cat + ']';
+      var tm = document.createElement('span');
+      tm.textContent = t.when;
+      row.appendChild(tt);
+      row.appendChild(tag);
+      row.appendChild(tm);
+      el.appendChild(row);
+    });
+  }
+  showView('profile');
+}
+document.getElementById('vp-back') && document.getElementById('vp-back').addEventListener('click', function () { showView('home'); });
+
+/* ---------- 我的资料：渲染 / 编辑 / 头像上传（cat_profile 持久化，刷新保留） ---------- */
+function renderAv(avEl, imgEl, txtEl) {
+  if (profile.avatar) { imgEl.src = profile.avatar; imgEl.hidden = false; txtEl.style.display = 'none'; }
+  else { imgEl.hidden = true; imgEl.removeAttribute('src'); txtEl.style.display = ''; txtEl.textContent = profile.nick.charAt(0).toUpperCase(); }
+}
+function renderMine() {
+  document.getElementById('pf-nick').textContent = profile.nick;
+  document.getElementById('pf-gender').textContent = profile.gender || '—';
+  document.getElementById('pf-sign').textContent = profile.sign || '—';
+  document.getElementById('pf-count').textContent = myPosts.length;   /* 与"我的帖子"真实联动：发帖+1/删帖-1，清 localStorage 归零 */
+  renderAv(document.getElementById('pf-av'), document.getElementById('pf-av-img'), document.getElementById('pf-av-txt'));
+}
+/* ---------- 我的帖子板块（空态/列表/删除；cat_forum_posts 派生） ---------- */
+function renderMinePosts() {
+  var el = document.getElementById('mp-list');
+  el.innerHTML = '';
+  if (!myPosts.length) {
+    var empty = document.createElement('div');
+    empty.className = 'mp-empty';
+    empty.appendChild(document.createTextNode('你还没有发帖，点击发布新帖吧～'));
+    var btn = document.createElement('button');
+    btn.textContent = '发布新帖';
+    btn.addEventListener('click', openComposer);
+    empty.appendChild(btn);
+    el.appendChild(empty);
+    return;
+  }
+  myPosts.forEach(function (p) {
+    var row = document.createElement('div');
+    row.className = 'mp-row';
+    var tt = document.createElement('span');
+    tt.className = 'mp-title';
+    tt.textContent = p.title;
+    tt.addEventListener('click', function () { openMyPost(p.id); });
+    var tag = document.createElement('span');
+    tag.textContent = '[' + (p.cat || '生活') + ']';
+    var tm = document.createElement('span');
+    tm.textContent = fmtWhen(p.t);
+    var del = document.createElement('span');
+    del.className = 'row-del';
+    del.textContent = '删除';
+    del.addEventListener('click', function () { deleteMyPost(p.id); });
+    row.appendChild(tt);
+    row.appendChild(tag);
+    row.appendChild(tm);
+    row.appendChild(del);
+    el.appendChild(row);
   });
 }
-btnNew.addEventListener('click', function () { composer.hidden = !composer.hidden; });
+/* 编辑弹窗 */
+var editMask = document.getElementById('edit-mask');
+function openEdit() {
+  document.getElementById('ed-nick').value = profile.nick;
+  document.getElementById('ed-gender').value = profile.gender || '—';
+  document.getElementById('ed-sign').value = profile.sign || '';
+  renderAv(document.getElementById('ed-av'), document.getElementById('ed-av-img'), document.getElementById('ed-av-txt'));
+  editMask.hidden = false;
+}
+function closeEdit() { editMask.hidden = true; }
+document.getElementById('btn-edit').addEventListener('click', openEdit);
+document.getElementById('pf-av').addEventListener('click', openEdit);
+document.getElementById('edit-close').addEventListener('click', closeEdit);
+document.getElementById('ed-cancel').addEventListener('click', closeEdit);
+editMask.addEventListener('click', function (e) { if (e.target === editMask) closeEdit(); });
+document.getElementById('ed-save').addEventListener('click', function () {
+  var nick = document.getElementById('ed-nick').value.trim();
+  if (!nick) { toast('昵称不能为空'); return; }
+  profile.nick = nick;
+  profile.gender = document.getElementById('ed-gender').value;
+  profile.sign = document.getElementById('ed-sign').value.trim();
+  saveProfile();
+  renderMine();
+  renderFeed();   /* 昵称变更同步：信息流"我"的发帖显示名 */
+  closeEdit();
+  toast('资料已保存');
+});
+/* 头像上传：input type=file + FileReader → DataURL（canvas 压缩限制尺寸）；仅 PNG/JPG，取消/失败不覆盖原头像 */
+var avInput = document.getElementById('av-file');
+document.getElementById('btn-upload').addEventListener('click', function () { avInput.value = ''; avInput.click(); });
+document.getElementById('ed-av').addEventListener('click', function () { avInput.value = ''; avInput.click(); });
+avInput.addEventListener('change', function () {
+  var f = avInput.files && avInput.files[0];
+  if (!f) return;   /* 取消选择：不覆盖原头像 */
+  var ok = /image\/(png|jpe?g)/.test(f.type) || /\.(png|jpe?g)$/i.test(f.name);
+  if (!ok) { toast('仅支持 PNG/JPG 图片'); return; }
+  var reader = new FileReader();
+  reader.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      /* 压缩：最长边压到 200px 的方形 JPEG，避免 localStorage 过大 */
+      var side = Math.max(img.width, img.height);
+      var k = Math.min(1, 200 / side);
+      var w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+      var cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      profile.avatar = cv.toDataURL('image/jpeg', 0.85);
+      saveProfile();
+      renderAv(document.getElementById('ed-av'), document.getElementById('ed-av-img'), document.getElementById('ed-av-txt'));
+      renderMine();
+      toast('头像已更新');
+    };
+    img.onerror = function () { toast('仅支持 PNG/JPG 图片'); };
+    img.src = reader.result;
+  };
+  reader.onerror = function () { toast('仅支持 PNG/JPG 图片'); };
+  reader.readAsDataURL(f);
+});
 
-/* 启动：渲染列表；存档中有未展示完接话的新帖只补渲染，不再重复触发 NPC */
-renderList();
-var lastPost = myPosts[0];
-if (lastPost && lastPost.npc && lastPost.npc.length) showNewPost(lastPost);
+/* 启动：渲染板块快捷条/板块表/首页信息流/资料卡/我的帖子；处理详情页跳来的个人主页请求（ME=我的资料） */
+renderChips();
+renderBoardTable();
+renderFeed();
+renderMine();
+renderMinePosts();
+(function () {
+  var po = null;
+  var m = /#profile=([^&]+)/.exec(location.hash);   /* hash 优先（2026-12-24 七次修复：游戏内 iframe 中 file:// localStorage 读写不稳定，hash 是自主跳转的可靠通道） */
+  if (m) po = decodeURIComponent(m[1]);
+  if (!po) { try { po = localStorage.getItem('cat_forum_profile_open'); } catch (e) {} }
+  if (!po) return;
+  try { localStorage.removeItem('cat_forum_profile_open'); } catch (e) {}
+  if (po === 'ME') showView('mine');
+  else if (NPC_PROFILES[po]) openProfile(po);
+  else toast('该账号已开启隐私保护，仅允许关注者查看主页');
+})();
 </script>
 </body>
 </html>

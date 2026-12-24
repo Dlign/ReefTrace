@@ -6,7 +6,7 @@
 <style>
   /* rfmap_admin 数据后台（spec §4.4 图片墙重构，2026-12-08；2026-12-13 二次修订：深海极客风 + 顶部雷达/声呐风伪世界地图）
      - 双轨数据：localhost/127.0.0.1 → fetch http://localhost:3000/api/atolls；公网/兜底 → 内置 mockData
-     - 顶部伪地图：纯 CSS 经纬网格（repeating-linear-gradient），30 个光点由 mockData 统一驱动 JS 循环生成，呼吸闪烁模拟声呐回波；筛选后未命中的点变暗（需求三）
+     - 顶部点图：SVG 精确经纬网格（E80°~E180° / 90°S~90°N，与 weiweimap 同源映射，无世界地图图片），30 个光点由 mockData lat/lon 统一驱动 JS 循环生成，呼吸闪烁模拟声呐回波；筛选后未命中的点变暗（需求三）
      - 四维筛选：type / lat_zone / temp>=26 / years>=5(multi) → 恰剩 DR-107 / DR-113 / DR-101
      - DR-107 详情：经纬度 NULL +【复制坐标】→ 500 报错框（spec §4.4 原文，逐字）；写 adminCoordErrorTriggered（env=friend 不写，spec §6）
      - 进入控制（spec §4.4）：无 adminLoggedIn 且非 env=friend → 跳回 rfmap_login.html
@@ -19,23 +19,29 @@
   .sys-tag { font-size:11px; color:#3fae7a; border:1px solid #2a4a3c; padding:2px 8px; border-radius:2px; letter-spacing:1px; animation:tagPulse 3.2s ease-in-out infinite; }
   @keyframes tagPulse { 0%,100% { opacity:.55; } 50% { opacity:1; } }
 
-  /* ---------- 顶部 Hero：雷达/声呐风伪世界地图（需求一/二） ---------- */
+  /* ---------- 顶部 Hero：声呐风经纬点图（需求一/二：weiweimap 同源映射 E80°~E180° / 90°S~90°N，底图参考 964×465；无世界地图图片，仅网格+档案点） ---------- */
   #mapBox { position:relative; width:100%; height:400px; background:#0a1522; border-bottom:1px solid #1f2c38; overflow:hidden;
-    background-image:
-      radial-gradient(ellipse at 50% 120%, rgba(87,217,163,.05), transparent 60%),
-      repeating-linear-gradient(0deg, rgba(87,217,163,.07) 0 1px, transparent 1px 40px),
-      repeating-linear-gradient(90deg, rgba(87,217,163,.07) 0 1px, transparent 1px 40px); }
+    background-image: radial-gradient(ellipse at 50% 120%, rgba(87,217,163,.05), transparent 60%); }
+  /* 精确经纬网格：11 条竖线（每格 10°）+ 90S~90N 横线（赤道居中），低透明度暗线 */
+  #gridSvg { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .map-title { position:absolute; left:16px; top:12px; font-size:11px; color:#3f5a50; letter-spacing:2px; }
   .map-cap { position:absolute; left:16px; bottom:10px; font-size:10px; color:#33503f; letter-spacing:1px; }
   .legend { position:absolute; right:16px; top:12px; font-size:10px; color:#3f5a50; }
   .legend i { display:inline-block; width:7px; height:7px; border-radius:50%; margin:0 5px 0 12px; vertical-align:middle; }
   .legend .lg-normal { background:#57d9a3; box-shadow:0 0 4px rgba(87,217,163,.7); }
-  .legend .lg-target { background:#e8b64c; box-shadow:0 0 4px rgba(232,182,76,.7); }
-  /* 声呐光点：JS 循环生成，绝对定位；呼吸闪烁（需求二.3/2.4） */
+  .legend .lg-warn { background:#e8b64c; box-shadow:0 0 4px rgba(232,182,76,.7); }
+  .legend .lg-red { background:#e05a4c; box-shadow:0 0 4px rgba(224,90,76,.7); }
+  .legend .lg-note { margin-left:10px; color:#2f4a40; }
+  /* 声呐光点：JS 循环生成，绝对定位；呼吸闪烁（需求二.3/2.4）；三色随机分配（绿为主/黄次/红少量，基于岛屿 id 伪随机，刷新稳定） */
   .dot { position:absolute; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%;
     background:#57d9a3; box-shadow:0 0 7px 2px rgba(87,217,163,.55);
     animation:sonar 2.6s ease-in-out infinite; transition:opacity .4s; }
-  .dot.target { background:#e8b64c; box-shadow:0 0 8px 3px rgba(232,182,76,.5); }
+  .dot.warn { background:#e8b64c; box-shadow:0 0 7px 2px rgba(232,182,76,.55); }
+  .dot.red { background:#e05a4c; box-shadow:0 0 8px 3px rgba(224,90,76,.6); }
+  /* 候选档案点（DR-107/113/101）：橙色描边叠加点，筛选时突出放大 */
+  .dot.cand { width:10px; height:10px; margin:-5px 0 0 -5px; background:#e8b64c; border:1px solid rgba(255,224,150,.9); box-shadow:0 0 8px 3px rgba(232,182,76,.5); }
+  .dot.cand.cand-hot { animation:sonarHot 1.4s ease-in-out infinite; }
+  @keyframes sonarHot { 0%,100% { transform:scale(1); } 50% { transform:scale(1.5); } }
   .dot.dim { animation:none; opacity:.12; box-shadow:none; transform:none; }
   @keyframes sonar { 0%,100% { opacity:.5; transform:scale(1); } 50% { opacity:1; transform:scale(1.3); } }
 
@@ -88,6 +94,12 @@
   #copyCoordBtn { margin-top:10px; padding:6px 14px; font-size:12px; font-family:inherit; color:#57d9a3; background:transparent; border:1px solid #3fae7a; border-radius:0; cursor:pointer; letter-spacing:1px; }
   #copyCoordBtn:hover { background:rgba(87,217,163,.12); }
 
+  /* 顶部点图轻量提示条（2026-12-23）：点击地图区弹出，3 秒自动消失；多条堆叠各自计时；不阻挡下方交互 */
+  .map-toast { position:fixed; top:52px; left:50%; transform:translateX(-50%); z-index:200; pointer-events:none;
+    background:#101c26; border:1px solid #3a4a44; color:#c8d6cf; font-size:12px; letter-spacing:1px;
+    padding:7px 18px; opacity:.96; transition:opacity .4s; box-shadow:0 2px 10px rgba(0,0,0,.4); }
+  .map-toast.fade { opacity:0; }
+
   /* 500 报错弹窗（spec §4.4 原文，逐字） */
   #errMask { position:fixed; inset:0; background:rgba(4,10,14,.7); display:none; z-index:200; }
   #errMask.show { display:block; }
@@ -113,8 +125,26 @@
   <!-- Hero：伪世界地图（需求一.1 / 需求二） -->
   <div id="mapBox">
     <span class="map-title">GLOBAL REEF MONITORING</span>
-    <span class="legend"><i class="lg-normal"></i>档案点<i class="lg-target"></i>重点档案</span>
+    <span class="legend"><i class="lg-normal"></i>普通礁点<i class="lg-warn"></i>关注<i class="lg-red"></i>重点<span class="lg-note">· 随机分布</span></span>
     <span class="map-cap">SONAR ECHO OVERLAY — SOUTH CHINA &amp; ADJACENT SEAS</span>
+    <svg id="gridSvg" viewBox="0 0 964 465" preserveAspectRatio="none" aria-hidden="true">
+      <g stroke="rgba(87,217,163,.10)" stroke-width="1">
+        <line x1="77.5" y1="0" x2="77.5" y2="465"/><line x1="158.25" y1="0" x2="158.25" y2="465"/>
+        <line x1="239" y1="0" x2="239" y2="465"/><line x1="319.75" y1="0" x2="319.75" y2="465"/>
+        <line x1="400.5" y1="0" x2="400.5" y2="465"/><line x1="481.25" y1="0" x2="481.25" y2="465"/>
+        <line x1="562" y1="0" x2="562" y2="465"/><line x1="642.75" y1="0" x2="642.75" y2="465"/>
+        <line x1="723.5" y1="0" x2="723.5" y2="465"/><line x1="804.25" y1="0" x2="804.25" y2="465"/>
+        <line x1="885" y1="0" x2="885" y2="465"/>
+        <line x1="77.5" y1="77.84" x2="885" y2="77.84"/><line x1="77.5" y1="155.67" x2="885" y2="155.67"/>
+        <line x1="77.5" y1="310.67" x2="885" y2="310.67"/><line x1="77.5" y1="387.83" x2="885" y2="387.83"/>
+      </g>
+      <line x1="77.5" y1="233.5" x2="885" y2="233.5" stroke="rgba(87,217,163,.22)" stroke-width="1"/>
+      <g font-size="9" fill="rgba(87,217,163,.32)" font-family="Consolas, monospace">
+        <text x="80" y="461">E80°</text><text x="242" y="461">E110°</text>
+        <text x="403" y="461">E140°</text><text x="565" y="461">E170°</text>
+        <text x="81" y="153">30°N</text><text x="81" y="230">0°</text><text x="81" y="308">30°S</text>
+      </g>
+    </svg>
     <div id="dots"></div>
   </div>
 
@@ -171,7 +201,7 @@ if (!FRIEND_ENV && localStorage.getItem('adminLoggedIn') !== 'true') {
 
 /* ---------- 内置兜底数据（公网环境 / fetch 失败时使用；与 backend/schema.sql 种子数据一致） ---------- */
 var mockData = [
-  { dr_code:'DR-107', name:'月牙礁',   type:'环礁', lat_zone:'低纬', temp:27.9, years:8,  length:6.2, description:'新月形弯曲的礁环；潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），东南口门', image_path:'/assets/atolls/DR-107.jpg', lat:null,  lon:null,  is_target:1 },
+  { dr_code:'DR-107', name:'月牙礁',   type:'环礁', lat_zone:'低纬', temp:27.9, years:8,  length:6.2, description:'新月形弯曲的礁环；潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），月牙里搭着桥，一眼能认；俯视图和卫星图上都是同一个特征，两边对得上，东南口门。', image_path:'/assets/atolls/DR-107.jpg', lat:null,  lon:null,  is_target:1 },
   { dr_code:'DR-113', name:'环珠外礁', type:'环礁', lat_zone:'低纬', temp:26.4, years:6,  length:5.1, description:'圆形闭合环礁，潟湖全空，无连接带，形态完整但单调', image_path:'/assets/atolls/DR-113.jpg', lat:11.83, lon:117.42, is_target:1 },
   { dr_code:'DR-101', name:'澜心礁',   type:'环礁', lat_zone:'低纬', temp:26.8, years:7,  length:7.8, description:'椭圆形环礁，弯曲不明显，潟湖开阔，无沙洲连接带', image_path:'/assets/atolls/DR-101.jpg', lat:13.05, lon:116.78, is_target:1 },
   { dr_code:'DR-001', name:'青螺礁',   type:'岸礁', lat_zone:'低纬', temp:28.2, years:3,  length:2.1, description:'贴岸窄条状岸礁，随岸线延伸', image_path:'/assets/atolls/DR-001.jpg', lat:12.10, lon:114.32, is_target:0 },
@@ -206,6 +236,50 @@ var mockData = [
 /* 地图点位口径：数据库中 DR-107 的 lat/lon 为 NULL（清库演出，spec §4.4），地图光点属前端视觉演出，
  * 其显示坐标依据 copy.md §6 残缺经纬 N12°47′（纬度 12.78）+ 相邻档案海区推定的演出经度，不代表数据库真实数据。 */
 var MAP_POS_FALLBACK = { 'DR-107': { lat: 12.78, lon: 116.30 } };
+
+/* ---------- 礁盘参数补全（2026-12-23 统一详情；与 backend/schema.sql UPDATE 种子逐字一致） ----------
+ * 双链路兜底：mockData（公网）与 API 返回行（旧库未重导时缺列）均按本表 merge，确保 30 条详情字段一致 */
+var REEF_PARAMS = {
+  'DR-107': { short_axis: '3.8km', mouth: '×1（东南）', lagoon_depth: '18m', volunteer_id: '白色的天' },
+  'DR-113': { short_axis: '2.8km', mouth: '×2（南）', lagoon_depth: '17m', volunteer_id: 'lagoon_22' },
+  'DR-101': { short_axis: '4.1km', mouth: '×3（东北）', lagoon_depth: '20m', volunteer_id: 'nautic_72' },
+  'DR-001': { short_axis: '0.8km', mouth: '—', lagoon_depth: '—', volunteer_id: 'lagoon_89' },
+  'DR-002': { short_axis: '2.3km', mouth: '—', lagoon_depth: '12m', volunteer_id: 'manta_74' },
+  'DR-003': { short_axis: '3.2km', mouth: '×1（东）', lagoon_depth: '17m', volunteer_id: 'lagoon_72' },
+  'DR-004': { short_axis: '3.6km', mouth: '×3（北）', lagoon_depth: '16m', volunteer_id: 'kelp_48' },
+  'DR-005': { short_axis: '0.6km', mouth: '—', lagoon_depth: '—', volunteer_id: 'atlas_34' },
+  'DR-006': { short_axis: '1.3km', mouth: '—', lagoon_depth: '—', volunteer_id: 'kelp_31' },
+  'DR-007': { short_axis: '4.4km', mouth: '×2（东南）', lagoon_depth: '22m', volunteer_id: 'atlas_17' },
+  'DR-008': { short_axis: '2.6km', mouth: '—', lagoon_depth: '13m', volunteer_id: 'sonde_82' },
+  'DR-009': { short_axis: '3.7km', mouth: '×3（东北）', lagoon_depth: '19m', volunteer_id: 'atlas_80' },
+  'DR-010': { short_axis: '2km', mouth: '—', lagoon_depth: '9m', volunteer_id: 'drifter_31' },
+  'DR-011': { short_axis: '4.6km', mouth: '×2（北）', lagoon_depth: '21m', volunteer_id: 'nautic_33' },
+  'DR-012': { short_axis: '1.3km', mouth: '—', lagoon_depth: '—', volunteer_id: 'drifter_91' },
+  'DR-013': { short_axis: '2.7km', mouth: '×3（东南）', lagoon_depth: '19m', volunteer_id: 'nautic_16' },
+  'DR-014': { short_axis: '2.8km', mouth: '—', lagoon_depth: '12m', volunteer_id: 'drifter_65' },
+  'DR-015': { short_axis: '3km', mouth: '×1（东）', lagoon_depth: '16m', volunteer_id: 'nautic_79' },
+  'DR-016': { short_axis: '0.5km', mouth: '—', lagoon_depth: '—', volunteer_id: 'drifter_48' },
+  'DR-017': { short_axis: '2.8km', mouth: '×1（东北）', lagoon_depth: '14m', volunteer_id: 'nautic_50' },
+  'DR-018': { short_axis: '3.4km', mouth: '—', lagoon_depth: '8m', volunteer_id: 'drifter_22' },
+  'DR-019': { short_axis: '1.5km', mouth: '—', lagoon_depth: '—', volunteer_id: 'manta_24' },
+  'DR-020': { short_axis: '5.3km', mouth: '×3（西北）', lagoon_depth: '15m', volunteer_id: 'lagoon_68' },
+  'DR-021': { short_axis: '3.6km', mouth: '—', lagoon_depth: '11m', volunteer_id: 'manta_53' },
+  'DR-022': { short_axis: '2.3km', mouth: '×2（东）', lagoon_depth: '17m', volunteer_id: 'lagoon_85' },
+  'DR-023': { short_axis: '0.3km', mouth: '—', lagoon_depth: '—', volunteer_id: 'manta_82' },
+  'DR-024': { short_axis: '4.2km', mouth: '×1（南）', lagoon_depth: '20m', volunteer_id: 'lagoon_13' },
+  'DR-025': { short_axis: '2.4km', mouth: '—', lagoon_depth: '15m', volunteer_id: 'manta_10' },
+  'DR-026': { short_axis: '1.6km', mouth: '—', lagoon_depth: '—', volunteer_id: 'lagoon_42' },
+  'DR-027': { short_axis: '4km', mouth: '×3（南）', lagoon_depth: '21m', volunteer_id: 'manta_27' }
+};
+Object.keys(REEF_PARAMS).forEach(function (code) {
+  var a = mockData.filter(function (x) { return x.dr_code === code; })[0];
+  if (a) Object.assign(a, REEF_PARAMS[code]);
+});
+function reefParamsOf(a) { return a.volunteer_id ? a : Object.assign(a, REEF_PARAMS[a.dr_code] || {}); }
+
+/* 卡片墙统一排序：按 DR 编号数字升序（DR-001…DR-027、DR-101…DR-113），双轨结果一致 */
+function drNumberOf(code) { var m = String(code).match(/DR-(\d+)/); return m ? parseInt(m[1], 10) : 9999; }
+function sortAtolls(list) { return list.slice().sort(function (a, b) { return drNumberOf(a.dr_code) - drNumberOf(b.dr_code); }); }
 
 /* ---------- 双轨数据请求 ---------- */
 function isLocalEnv() {
@@ -285,10 +359,60 @@ function renderGrid(list) {
   });
 }
 
-/* ---------- 雷达/声呐风伪地图：30 个光点（需求二；mockData 统一驱动 JS 循环生成） ---------- */
+/* ---------- 声呐点图（数据源=weiweimap 实际识别的全部岛屿/礁/群岛） ----------
+ * 岛屿坐标内联自 assets/map/islands.json（tools/build_map_regions.py 离线识别：白色连通域→大陆分离→群岛聚合，
+ * center 为 964×465 底图像素坐标，与 weiweimap 经纬映射同源），内联兜底确保 file:// / 公网直接可用；
+ * 另叠加 3 个候选档案点（DR-107/113/101，lat/lon 用档案坐标，weiweimap 同源映射换算） */
 var dotsEl = document.getElementById('dots');
-var LON_MIN = 105, LON_MAX = 135, LAT_MIN = 5, LAT_MAX = 38;
+var W_W = 964, W_H = 465, W_X0 = 77.5, W_EQ_Y = 233.5;
+var W_LON_PX = 8.075, W_LAT_N = W_EQ_Y / 90, W_LAT_S = (W_H - W_EQ_Y) / 90;
+var CANDIDATES = ['DR-107', 'DR-113', 'DR-101'];
 
+var ISLAND_POINTS = [
+  { id: "IS-001", name: "孤帆屿", x: 46.5, y: 181.5, kind: "island" },
+  { id: "IS-002", name: "双铃屿", x: 98.4, y: 63.7, kind: "island" },
+  { id: "IS-003", name: "石锚屿", x: 110.3, y: 116.7, kind: "island" },
+  { id: "IS-004", name: "燕尾屿", x: 111.1, y: 176.1, kind: "island" },
+  { id: "IS-005", name: "雾脊礁", x: 129.7, y: 203.6, kind: "island" },
+  { id: "IS-006", name: "环沙屿", x: 357.2, y: 287.2, kind: "cluster" },
+  { id: "IS-007", name: "月牙屿", x: 428.2, y: 336.9, kind: "island" },
+  { id: "IS-008", name: "铁砧屿", x: 445.1, y: 236.8, kind: "cluster" },
+  { id: "IS-009", name: "雀尾屿", x: 437.2, y: 82.7, kind: "island" },
+  { id: "IS-010", name: "青螺屿", x: 487, y: 155, kind: "cluster" },
+  { id: "IS-011", name: "断链礁", x: 491.7, y: 256.9, kind: "cluster" },
+  { id: "IS-012", name: "白汀屿", x: 519.7, y: 60.4, kind: "island" },
+  { id: "IS-013", name: "平顶屿", x: 534.3, y: 382.7, kind: "island" },
+  { id: "IS-014", name: "锯齿礁", x: 637.8, y: 430.2, kind: "cluster" },
+  { id: "IS-015", name: "长滩屿", x: 660.9, y: 216.2, kind: "island" },
+  { id: "IS-016", name: "悬珠屿", x: 698.6, y: 417.5, kind: "island" },
+  { id: "IS-017", name: "梭形屿", x: 753.1, y: 432, kind: "cluster" },
+  { id: "IS-018", name: "龟背屿", x: 799.4, y: 135.6, kind: "cluster" },
+  { id: "IS-019", name: "菱背礁", x: 813.1, y: 369.8, kind: "island" },
+  { id: "IS-020", name: "渔火屿", x: 817.1, y: 48.3, kind: "island" },
+  { id: "IS-021", name: "银沙屿", x: 829.9, y: 419.7, kind: "island" },
+  { id: "IS-022", name: "风车屿", x: 847.3, y: 206.1, kind: "cluster" },
+  { id: "IS-023", name: "哑铃礁", x: 903.5, y: 425, kind: "island" },
+  { id: "IS-024", name: "梳齿屿", x: 926.8, y: 352.1, kind: "island" }
+];
+
+/* 三色随机分配（绿 ~68% / 黄 ~25% / 红 ~8%）：基于岛屿 id 的伪随机排序切分，刷新后颜色稳定不闪变 */
+function islandHash(id) {
+  var h = 9;
+  for (var i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 387420489);
+  return (h >>> 0);
+}
+var ISLAND_COLOR = (function () {
+  var n = ISLAND_POINTS.length;
+  var nGreen = Math.round(n * 0.68), nRed = Math.max(1, Math.round(n * 0.08));
+  var order = ISLAND_POINTS.slice().sort(function (a, b) { return islandHash(a.id) - islandHash(b.id); });
+  var map = {};
+  order.forEach(function (p, idx) {
+    map[p.id] = idx < nGreen ? '' : (idx < nGreen + (n - nGreen - nRed) ? 'warn' : 'red');
+  });
+  return map;
+})();
+
+/* weiweimap 同源经纬映射（仅候选档案点使用 lat/lon；识别岛点直接用识别像素坐标） */
 function dotPos(a) {
   var lat = a.lat, lon = a.lon;
   if (lat === null || lon === null) {
@@ -296,24 +420,51 @@ function dotPos(a) {
     if (!fb) return null;
     lat = fb.lat; lon = fb.lon;
   }
+  var x = W_X0 + (lon - 80) * W_LON_PX;
+  var y = W_EQ_Y - lat * (lat >= 0 ? W_LAT_N : W_LAT_S);
+  if (x < 0 || x > W_W || y < 0 || y > W_H) return null;
   return {
-    left: ((lon - LON_MIN) / (LON_MAX - LON_MIN) * 100).toFixed(2) + '%',
-    top: ((LAT_MAX - lat) / (LAT_MAX - LAT_MIN) * 100).toFixed(2) + '%'
+    left: (x / W_W * 100).toFixed(2) + '%',
+    top: (y / W_H * 100).toFixed(2) + '%'
   };
+}
+
+/* 识别岛中心像素 → 反算经纬度（tooltip 展示用） */
+function islandLatLng(p) {
+  var lon = 80 + (p.x - W_X0) / W_LON_PX;
+  var lat = p.y <= W_EQ_Y ? (W_EQ_Y - p.y) / W_LAT_N : -(p.y - W_EQ_Y) / W_LAT_S;
+  function fmt(v, pos, neg) {
+    var a = Math.abs(v), d = Math.floor(a), m = Math.round((a - d) * 60);
+    if (m === 60) { d++; m = 0; }
+    return (v >= 0 ? pos : neg) + d + '°' + (m < 10 ? '0' + m : m) + '′';
+  }
+  return { lat: lat, lon: lon, label: fmt(lat, 'N', 'S') + ' / ' + fmt(lon, 'E', 'W') };
 }
 
 function renderMap(filtered) {
   var litCodes = {};
   filtered.forEach(function (a) { litCodes[a.dr_code] = true; });
+  var filtering = CANDIDATES.some(function (c) { return litCodes[c]; }) && filtered.length < mockData.length;
   dotsEl.innerHTML = '';
-  mockData.forEach(function (a, i) {
+  /* 主体：全部识别岛屿/礁/群岛点（绿/黄/红随机分配）；筛选时整体变暗，不删点 */
+  ISLAND_POINTS.forEach(function (p, i) {
+    var d = document.createElement('div');
+    d.className = 'dot ' + (ISLAND_COLOR[p.id] || '') + (filtering ? ' dim' : '');
+    d.style.left = (p.x / W_W * 100).toFixed(2) + '%';
+    d.style.top = (p.y / W_H * 100).toFixed(2) + '%';
+    d.style.animationDelay = (i * 0.17).toFixed(2) + 's';
+    d.title = p.name + '（' + islandLatLng(p).label + '）';
+    dotsEl.appendChild(d);
+  });
+  /* 候选档案点叠加：平时橙色描边标识；筛选时高亮放大突出（不改变绿黄红主视觉） */
+  mockData.filter(function (a) { return CANDIDATES.indexOf(a.dr_code) > -1; }).forEach(function (a, i) {
     var p = dotPos(a);
     if (!p) return;
     var d = document.createElement('div');
-    d.className = 'dot' + (a.is_target ? ' target' : '') + (litCodes[a.dr_code] ? '' : ' dim');
+    d.className = 'dot cand' + (filtering ? ' cand-hot' : '');
     d.style.left = p.left;
     d.style.top = p.top;
-    d.style.animationDelay = (i * 0.17).toFixed(2) + 's';
+    d.style.animationDelay = (0.1 + i * 0.17).toFixed(2) + 's';
     d.title = a.dr_code + ' ' + a.name;
     dotsEl.appendChild(d);
   });
@@ -330,6 +481,7 @@ var fYears = document.getElementById('fYears');
 
 function loadGrid() {
   fetchAtolls(fType.value, fLat.value, fTemp.value, fYears.value).then(function (list) {
+    list = sortAtolls(list);   /* 默认与筛选结果统一按 DR 数字升序 */
     renderGrid(list);
     renderMap(list);
   });
@@ -348,35 +500,31 @@ function dRow(k, v, cls) {
 function openDetail(code) {
   var a = mockData.filter(function (x) { return x.dr_code === code; })[0];
   if (!a) return;
+  reefParamsOf(a);
   dCode.textContent = a.dr_code + (a.name ? ' · ' + a.name : '');
-  if (code === 'DR-107') {
-    /* DR-107 详情（copy.md §6 原文）：经纬度 NULL + 【复制坐标】500 报错演出（spec §4.4） */
-    dBody.innerHTML =
-      dRow('名称', a.name) +
-      dRow('经纬度', 'NULL', 'null') +
-      '<div class="d-sec">形态签名</div>' +
-      '<div style="color:#d7e4dc;">新月形弯曲的礁环；潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），月牙里搭着桥，一眼能认，俯视图和卫星图上都是同一个特征，两边对得上。</div>' +
-      '<div class="d-sec">礁盘参数</div>' +
-      dRow('长轴', '6.2km') +
-      dRow('短轴', '3.8km') +
-      dRow('口门', '×1（东南）') +
-      dRow('潟湖深', '18m') +
-      dRow('志愿者ID', '白色的天') +
-      '<button id="copyCoordBtn">复制坐标</button>';
-  } else {
-    /* DR-113 / DR-101 及其余档案：仅基础干扰信息，无报错按钮 */
-    dBody.innerHTML =
-      dRow('名称', a.name) +
-      dRow('类型', a.type) +
-      dRow('纬度带', a.lat_zone) +
-      dRow('年均水温', a.temp + '℃') +
-      dRow('长轴', a.length + 'km') +
-      dRow('形态特征', a.description);
-  }
+  /* 统一详情模板（2026-12-23 修订）：全部 30 条档案同结构同布局——
+   * 名称/类型/纬度带/年均水温/长轴/经纬度 NULL（统一数据缺失口径）/形态特征/礁盘参数（短轴/口门/潟湖深/志愿者ID）/【复制坐标】；
+   * 无"形态签名"独立段落，DR-107 关键描述已合并进形态特征（copy.md §6）；仅内容数值不同，UI 无差别对待 */
+  var html =
+    dRow('名称', a.name) +
+    dRow('类型', a.type) +
+    dRow('纬度带', a.lat_zone) +
+    dRow('年均水温', a.temp + '℃') +
+    dRow('长轴', a.length + 'km') +
+    dRow('经纬度', 'NULL', 'null') +
+    '<div class="d-sec">形态特征</div>' +
+    '<div style="color:#d7e4dc;">' + a.description + '</div>' +
+    '<div class="d-sec">礁盘参数</div>' +
+    dRow('短轴', a.short_axis || '—') +
+    dRow('口门', a.mouth || '—') +
+    dRow('潟湖深', a.lagoon_depth || '—') +
+    dRow('志愿者ID', a.volunteer_id || '—') +
+    '<button id="copyCoordBtn">复制坐标</button>';
+  dBody.innerHTML = html;
   maskEl.classList.add('show');
   detailEl.classList.add('show');
   var btn = document.getElementById('copyCoordBtn');
-  if (btn) btn.addEventListener('click', showCoordError);
+  if (btn) btn.addEventListener('click', function () { showCoordError(code); });
 }
 
 function closeDetail() {
@@ -386,13 +534,16 @@ function closeDetail() {
 document.getElementById('dClose').addEventListener('click', closeDetail);
 maskEl.addEventListener('click', closeDetail);
 
-/* ---------- 复制坐标 500 报错（spec §4.4 原文逐字；写 adminCoordErrorTriggered，env=friend 不写） ---------- */
+/* ---------- 复制坐标 500 报错（spec §4.4 原文逐字） ----------
+ * 严格主线门控（2026-12-23）：仅 DR-107 的【复制坐标】写 adminCoordErrorTriggered 并启动
+ * 延迟邮件通知联动（关闭报错框 → postMessage → 桌面壳 7 秒定时）；其他岛只弹同一个 500 报错框，
+ * 绝不置位/不触发通知/不解锁邮箱（cchat 自动填充与回信队列均读该键） */
 var errMask = document.getElementById('errMask');
 var errBox = document.getElementById('errBox');
 var pendingCoordNotify = false;   /* 仅首次触发置位：报错框可重复弹，但联动计时只启动一次（spec §4.5/§6） */
 
-function showCoordError() {
-  if (!FRIEND_ENV && localStorage.getItem('adminCoordErrorTriggered') !== 'true') {
+function showCoordError(code) {
+  if (code === 'DR-107' && !FRIEND_ENV && localStorage.getItem('adminCoordErrorTriggered') !== 'true') {
     localStorage.setItem('adminCoordErrorTriggered', 'true');   /* spec §6：首次弹出置 true */
     pendingCoordNotify = true;
   }
@@ -411,6 +562,19 @@ function closeErr() {
 document.getElementById('eClose').addEventListener('click', closeErr);
 document.getElementById('eOk').addEventListener('click', closeErr);
 errMask.addEventListener('click', closeErr);
+
+/* ---------- 顶部点图点击提示（2026-12-23，copy.md §6）：点击地图区弹"出错咯，定位数据已失效XOX~" ----------
+ * 轻量提示条 3 秒自动消失；允许连点，多条堆叠、各自独立计时互不覆盖；pointer-events:none 不阻挡下方交互 */
+var mapBoxEl = document.getElementById('mapBox');
+var MAP_TOAST_TEXT = '出错咯，定位数据已失效XOX~';
+mapBoxEl.addEventListener('click', function () {
+  var t = document.createElement('div');
+  t.className = 'map-toast';
+  t.textContent = MAP_TOAST_TEXT;
+  document.body.appendChild(t);
+  setTimeout(function () { t.classList.add('fade'); }, 2600);
+  setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 3000);
+});
 
 /* ---------- 初始加载 ---------- */
 loadGrid();

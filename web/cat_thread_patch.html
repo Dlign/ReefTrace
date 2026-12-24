@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>明神新版本真的拉完了，剧情还有bug，卡了半天过不了，大家都玩终觉之拓吧。 - CAT论坛</title>
+<style>
+  /* 与 cat_thread_help.html 同风格（老帖详情页样式复制，非主线帖子） */
+  body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#eef0f3; color:#333; font-size:13px; }
+  a { color:#1a4fa0; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .hdr { background:#2b4a75; color:#fff; padding:14px 20px; }
+  .hdr .logo { font-size:22px; font-weight:bold; letter-spacing:2px; cursor:pointer; }
+  .hdr .slogan { font-size:12px; color:#c6d3e6; margin-top:4px; }
+  .wrap { max-width:760px; margin:16px auto; padding:0 12px; }
+  .panel { background:#fff; border:1px solid #d5dae2; border-radius:4px; margin-bottom:14px; }
+  .thread-hd { padding:12px 16px; border-bottom:1px solid #e2e6ec; background:#f4f6f9; }
+  .thread-hd .tt { font-size:16px; font-weight:bold; color:#222; }
+  .thread-hd .tm { font-size:12px; color:#98a1ad; margin-top:5px; }
+  .floor { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid #eef0f4; }
+  .floor:last-child { border-bottom:none; }
+  .fl-av { flex:0 0 auto; width:40px; height:40px; border-radius:4px; background:#5a7ca8; color:#fff; font-size:16px; font-weight:bold; display:flex; align-items:center; justify-content:center; }
+  .fl-main { flex:1; min-width:0; }
+  .fl-meta { font-size:12px; color:#98a1ad; margin-bottom:6px; }
+  .fl-meta .who { color:#2b4a75; font-weight:bold; font-size:13px; }
+  .fl-meta .lz { color:#c2571f; border:1px solid #e2c3ac; background:#faf3ec; border-radius:3px; padding:0 5px; font-size:11px; margin-left:6px; }
+  .fl-text { font-size:13px; line-height:1.8; word-break:break-all; white-space:pre-wrap; }
+  .fl-floor-no { flex:0 0 auto; color:#b6bdc6; font-size:12px; }
+  .foot { text-align:center; color:#a5adb8; font-size:11px; padding:14px 0 20px; }
+  /* 普通账号隐私锁提示（点击昵称/头像） */
+  #u-lock-tip { position:fixed; top:40%; left:50%; transform:translateX(-50%); background:#fff; border:1px solid #c9cfda; box-shadow:0 4px 16px rgba(40,60,90,.18); border-radius:6px; padding:14px 22px; font-size:13px; color:#2b4a75; z-index:50; display:none; }
+  .fl-av, .fl-meta .who { cursor:pointer; }
+  /* 回帖区（统一：所有详情页底部可回帖，无 NPC 自动回复） */
+  .reply-box { padding:14px 16px; }
+  .reply-box textarea { width:100%; box-sizing:border-box; min-height:70px; border:1px solid #c9cfda; border-radius:4px; padding:8px 10px; font-size:13px; font-family:inherit; outline:none; resize:vertical; }
+  .reply-box textarea:focus { border-color:#4a7ec0; }
+  .reply-box .btns { margin-top:10px; text-align:right; }
+  .reply-box button { padding:6px 22px; font-size:13px; border:1px solid #2b4a75; background:#2b4a75; color:#fff; border-radius:4px; cursor:pointer; }
+  .reply-box button:hover { background:#3a5a8c; }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="logo" onclick="location.href='cat_forum.html'">CAT论坛</div>
+    <div class="slogan">CAT一下～ 发现更大的兴趣世界</div>
+  </div>
+
+  <div class="wrap">
+    <div class="panel">
+      <div class="thread-hd">
+        <div class="tt">明神新版本真的拉完了，剧情还有bug，卡了半天过不了，大家都玩终觉之拓吧。</div>
+        <div class="tm">游戏 · 回复 12 · 浏览 6104</div>
+      </div>
+      <div id="floors"></div>
+    </div>
+
+    <div class="panel">
+      <div class="reply-box">
+        <textarea id="reply-text" placeholder="写下你的回复…" spellcheck="false"></textarea>
+        <div class="btns"><button id="reply-submit">回帖</button></div>
+      </div>
+    </div>
+
+    <div id="u-lock-tip">该账号已开启隐私保护，仅允许关注者查看主页</div>
+
+    <div class="foot">CAT论坛 · CAT一下～ 发现更大的兴趣世界 · 本站长期招募版主</div>
+  </div>
+
+<script>
+/* ============ 游戏板块整活帖·真香现场（非主线纯彩蛋；文案见 copy.md §12.11 帖子2；架空游戏名，无真实平台） ============ */
+var POSTS = [
+  { no: 0,  who: '今天也没睡醒',     when: '2天前',    text: '明神新版本真的拉完了，剧情还有bug，卡了半天过不了，大家都玩终觉之拓吧。', op: true },
+  { no: 1,  who: '熬夜冠军候选人',   when: '2天前',    text: '卧槽，我还以为是我搞错了，原来是bug吗' },
+  { no: 2,  who: '馒头密谋越狱',     when: '2天前',    text: '是BUG，修了一个上午才搞好' },
+  { no: 3,  who: '今天也没睡醒',     when: '2天前',    text: '明神真的是我见过最差的游戏，剧情也越来越拉，热度不够了消费一下角色，死了？我直接大手发力复活不就好了，无语，没活就别整了，不会再回游，号也准备出掉了。', op: true },
+  { no: 4,  who: '实习财神',         when: '2天前',    text: '楼主号多少出？' },
+  { no: 5,  who: '北溟有鱼',         when: '1天前',    text: '唉，开服玩家，还是希望明神能更好，但是现在这样，真的很难坚持下去了' },
+  { no: 6,  who: '过期青年',         when: '1天前',    text: '明神过年送两个五星自选  限定和常驻各一' },
+  { no: 7,  who: '月色如水',         when: '1天前',    text: '？？？？真的假的' },
+  { no: 8,  who: '惜橙',             when: '1天前',    text: '兄弟们真送啊，我将玩明神玩到关服' },
+  { no: 9,  who: '鸭力山大',         when: '1天前',    text: '我靠，官方居然大方了一回？？？？？' },
+  { no: 10, who: '今天也没睡醒',     when: '20小时前', text: '下回来了，还是明神最自在。', op: true },
+  { no: 11, who: '蒜了算了',         when: '18小时前', text: '笑死我了，《不会再回游》' },
+  { no: 12, who: '余笙',             when: '17小时前', text: '这下不得不回游了，明神其实是我最喜欢的游戏捏' }
+];
+function buildFloor(p) {
+  var fl = document.createElement('div');
+  fl.className = 'floor';
+  var av = document.createElement('div');
+  av.className = 'fl-av';
+  av.textContent = p.who.charAt(0);
+  fl.appendChild(av);
+  var main = document.createElement('div');
+  main.className = 'fl-main';
+  var meta = document.createElement('div');
+  meta.className = 'fl-meta';
+  var who = document.createElement('span');
+  who.className = 'who';
+  who.textContent = p.who;
+  meta.appendChild(who);
+  if (p.op) {
+    var lz = document.createElement('span');
+    lz.className = 'lz';
+    lz.textContent = '楼主';
+    meta.appendChild(lz);
+  }
+  var when = document.createElement('span');
+  when.textContent = ' · ' + p.when;
+  meta.appendChild(when);
+  main.appendChild(meta);
+  var text = document.createElement('div');
+  text.className = 'fl-text';
+  text.textContent = p.text;
+  main.appendChild(text);
+  fl.appendChild(main);
+  var no = document.createElement('div');
+  no.className = 'fl-floor-no';
+  no.textContent = p.no + 'L';
+  fl.appendChild(no);
+  return fl;
+}
+/* ===== 陌生人主页跳转：配置过主页的账号跳 cat_forum.html 个人主页；未配置弹隐私锁提示；"我"跳我的资料 ===== */
+var PROFILE_WHO = ['追浪的猫','青柠','SPHINee','阿浪','宇宙级大忙人','花妹','不想上班的猫','洛亦','拾光','柒柒','今天也没睡醒','雨葭','泠风','第六十六根草','汐子','影子','夏黎','白色的天','阿暮','暮雪233','版务组','十月初','道可道','Salt_25','贝壳一夏','咸味奥利奥','Agu_阿古','星期八再努力','风轻云淡','花开半夏','未若柳絮','青柠蓝','观点炸糊丸子','望海听风','墨染青衣','赴野观霜','小八先生','日落尤其温柔','咖啡不加糖','抢人头小能手','全公司最闲的忙人','奶茶续命选手','食堂干饭王','云端流浪汉','礼貌性拌凉粉','蚁想不到','人间凑数泡芙','鹿转乾坤','脚趾缝的哲学','悲伤成压缩包','常年待机'];
+function goProfile(po) {
+  try { localStorage.setItem('cat_forum_profile_open', po); } catch (e) {}
+  location.href = 'cat_forum.html#profile=' + encodeURIComponent(po);
+}
+function jumpProfile(who) {
+  if (who === forumNick()) { goProfile('ME'); return; }
+  if (PROFILE_WHO.indexOf(who) !== -1) { goProfile(who); return; }
+  var tip = document.getElementById('u-lock-tip');
+  tip.textContent = '该账号已开启隐私保护，仅允许关注者查看主页';
+  tip.style.display = 'block';
+  clearTimeout(jumpProfile._tm);
+  jumpProfile._tm = setTimeout(function () { tip.style.display = 'none'; }, 2000);
+}
+document.addEventListener('click', function (e) {
+  var t = e.target;
+  if (!t.closest) return;
+  var hit = t.closest('.who') || t.closest('.fl-av');
+  if (!hit) return;
+  var fl = t.closest('.floor');
+  var whoEl = fl ? fl.querySelector('.who') : null;
+  if (whoEl) jumpProfile(whoEl.textContent.trim());
+});
+(function render() {
+  var el = document.getElementById('floors');
+  POSTS.forEach(function (p) { el.appendChild(buildFloor(p)); });
+})();
+/* ===== 玩家回帖（统一机制：无 NPC 自动回复；localStorage 键 cat_forum_replies 按页名分帖持久化） ===== */
+function loadJSON(key, fb) { try { return JSON.parse(localStorage.getItem(key)) || fb; } catch (e) {} return fb; }
+var THREAD_KEY = 'cat_thread_patch.html';
+var REPLY_START = 13;   /* 种子楼层 0L~12L，玩家回复从 13L 起 */
+function forumNick() { try { var v = JSON.parse(localStorage.getItem('cat_profile')); if (v && v.nick) return v.nick; } catch (e) {} return '我'; }
+function fmtWhen(t) { var m = Math.floor((Date.now() - t) / 60000); if (m < 1) return '刚刚'; if (m < 60) return m + '分钟前'; var h = Math.floor(m / 60); if (h < 24) return h + '小时前'; var d = Math.floor(h / 24); if (d < 30) return Math.floor(d / 7) + '周前'; if (d < 365) return Math.floor(d / 30) + '个月前'; return Math.floor(d / 365) + '年前'; }
+function myReplies() { return loadJSON('cat_forum_replies', {})[THREAD_KEY] || []; }
+(function renderReplies() {
+  var el = document.getElementById('floors');
+  myReplies().forEach(function (p, i) {
+    el.appendChild(buildFloor({ no: REPLY_START + i, who: forumNick(), when: fmtWhen(p.t), text: p.text, op: false }));
+  });
+})();
+document.getElementById('reply-submit').addEventListener('click', function () {
+  var box = document.getElementById('reply-text');
+  var text = box.value.trim();
+  if (!text) { box.focus(); return; }
+  var all = loadJSON('cat_forum_replies', {});
+  var arr = all[THREAD_KEY] || [];
+  arr.push({ who: '我', text: text, t: Date.now() });
+  all[THREAD_KEY] = arr;
+  localStorage.setItem('cat_forum_replies', JSON.stringify(all));
+  box.value = '';
+  document.getElementById('floors').appendChild(buildFloor({ no: REPLY_START + arr.length - 1, who: forumNick(), when: fmtWhen(Date.now()), text: text, op: false }));
+});
+</script>
+</body>
+</html>

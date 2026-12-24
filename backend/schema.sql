@@ -24,7 +24,11 @@ CREATE TABLE atolls (
   image_path  VARCHAR(128) NOT NULL COMMENT '俯视图路径（占位）',
   lat         DECIMAL(6,2) NULL COMMENT '纬度数值；DR-107 为 NULL',
   lon         DECIMAL(6,2) NULL COMMENT '经度数值；DR-107 为 NULL',
-  is_target   TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '剧情目标档案 1/0'
+  is_target   TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '剧情目标档案 1/0',
+  short_axis  DECIMAL(4,1) NULL COMMENT '短轴 km（岸礁/台礁无潟湖构造时可较小）',
+  mouth       VARCHAR(32)  NULL COMMENT '口门：环礁 ×N（方位）；非环礁为 —',
+  lagoon_depth VARCHAR(16) NULL COMMENT '潟湖深：环礁/堡礁 Xm；台礁/岸礁为 —',
+  volunteer_id VARCHAR(64) NULL COMMENT '志愿者ID（架空代号）；DR-107 为 白色的天'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='环礁档案（rfmap.org 遗留数据）';
 
 -- ---------------------------------------------------------------------
@@ -72,3 +76,40 @@ VALUES
   ('DR-025', '落霞礁',   '堡礁', '低纬', 26.3,  5, 5.2, '低纬堡礁，晚霞观测点，志愿者较多',     '/assets/atolls/DR-025.jpg', 11.57, 114.21, 0),
   ('DR-026', '平顶礁',   '台礁', '低纬', 28.0,  9, 4.1, '平顶台礁，退潮时部分出露',             '/assets/atolls/DR-026.jpg', 10.29, 113.55, 0),
   ('DR-027', '孤星礁',   '环礁', '高纬', 21.3, 10, 7.6, '孤立高纬环礁，周边无其他礁盘',         '/assets/atolls/DR-027.jpg', 30.18, 125.73, 0);
+
+-- ---------------------------------------------------------------------
+-- 礁盘参数与志愿者ID（2026-12-23 统一详情：所有档案同结构；与 web/rfmap_admin.html 内联 REEF_PARAMS 逐字一致）
+-- 规则：短轴按类型比例派生；口门仅环礁（×N + 方位），非环礁 —；潟湖深环礁/堡礁 Xm，台礁/岸礁 —；
+--       志愿者ID 为架空代号，DR-107 保留"白色的天"作为自然暗线（copy.md §6）
+-- ---------------------------------------------------------------------
+UPDATE atolls SET short_axis=3.8, mouth='×1（东南）', lagoon_depth='18m', volunteer_id='白色的天',
+  description='新月形弯曲的礁环；潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），月牙里搭着桥，一眼能认；俯视图和卫星图上都是同一个特征，两边对得上，东南口门。' WHERE dr_code='DR-107';
+UPDATE atolls SET short_axis='2.8', mouth='×2（南）', lagoon_depth='17m', volunteer_id='lagoon_22' WHERE dr_code='DR-113';
+UPDATE atolls SET short_axis='4.1', mouth='×3（东北）', lagoon_depth='20m', volunteer_id='nautic_72' WHERE dr_code='DR-101';
+UPDATE atolls SET short_axis='0.8', mouth='—', lagoon_depth='—', volunteer_id='lagoon_89' WHERE dr_code='DR-001';
+UPDATE atolls SET short_axis='2.3', mouth='—', lagoon_depth='12m', volunteer_id='manta_74' WHERE dr_code='DR-002';
+UPDATE atolls SET short_axis='3.2', mouth='×1（东）', lagoon_depth='17m', volunteer_id='lagoon_72' WHERE dr_code='DR-003';
+UPDATE atolls SET short_axis='3.6', mouth='×3（北）', lagoon_depth='16m', volunteer_id='kelp_48' WHERE dr_code='DR-004';
+UPDATE atolls SET short_axis='0.6', mouth='—', lagoon_depth='—', volunteer_id='atlas_34' WHERE dr_code='DR-005';
+UPDATE atolls SET short_axis='1.3', mouth='—', lagoon_depth='—', volunteer_id='kelp_31' WHERE dr_code='DR-006';
+UPDATE atolls SET short_axis='4.4', mouth='×2（东南）', lagoon_depth='22m', volunteer_id='atlas_17' WHERE dr_code='DR-007';
+UPDATE atolls SET short_axis='2.6', mouth='—', lagoon_depth='13m', volunteer_id='sonde_82' WHERE dr_code='DR-008';
+UPDATE atolls SET short_axis='3.7', mouth='×3（东北）', lagoon_depth='19m', volunteer_id='atlas_80' WHERE dr_code='DR-009';
+UPDATE atolls SET short_axis='2', mouth='—', lagoon_depth='9m', volunteer_id='drifter_31' WHERE dr_code='DR-010';
+UPDATE atolls SET short_axis='4.6', mouth='×2（北）', lagoon_depth='21m', volunteer_id='nautic_33' WHERE dr_code='DR-011';
+UPDATE atolls SET short_axis='1.3', mouth='—', lagoon_depth='—', volunteer_id='drifter_91' WHERE dr_code='DR-012';
+UPDATE atolls SET short_axis='2.7', mouth='×3（东南）', lagoon_depth='19m', volunteer_id='nautic_16' WHERE dr_code='DR-013';
+UPDATE atolls SET short_axis='2.8', mouth='—', lagoon_depth='12m', volunteer_id='drifter_65' WHERE dr_code='DR-014';
+UPDATE atolls SET short_axis='3', mouth='×1（东）', lagoon_depth='16m', volunteer_id='nautic_79' WHERE dr_code='DR-015';
+UPDATE atolls SET short_axis='0.5', mouth='—', lagoon_depth='—', volunteer_id='drifter_48' WHERE dr_code='DR-016';
+UPDATE atolls SET short_axis='2.8', mouth='×1（东北）', lagoon_depth='14m', volunteer_id='nautic_50' WHERE dr_code='DR-017';
+UPDATE atolls SET short_axis='3.4', mouth='—', lagoon_depth='8m', volunteer_id='drifter_22' WHERE dr_code='DR-018';
+UPDATE atolls SET short_axis='1.5', mouth='—', lagoon_depth='—', volunteer_id='manta_24' WHERE dr_code='DR-019';
+UPDATE atolls SET short_axis='5.3', mouth='×3（西北）', lagoon_depth='15m', volunteer_id='lagoon_68' WHERE dr_code='DR-020';
+UPDATE atolls SET short_axis='3.6', mouth='—', lagoon_depth='11m', volunteer_id='manta_53' WHERE dr_code='DR-021';
+UPDATE atolls SET short_axis='2.3', mouth='×2（东）', lagoon_depth='17m', volunteer_id='lagoon_85' WHERE dr_code='DR-022';
+UPDATE atolls SET short_axis='0.3', mouth='—', lagoon_depth='—', volunteer_id='manta_82' WHERE dr_code='DR-023';
+UPDATE atolls SET short_axis='4.2', mouth='×1（南）', lagoon_depth='20m', volunteer_id='lagoon_13' WHERE dr_code='DR-024';
+UPDATE atolls SET short_axis='2.4', mouth='—', lagoon_depth='15m', volunteer_id='manta_10' WHERE dr_code='DR-025';
+UPDATE atolls SET short_axis='1.6', mouth='—', lagoon_depth='—', volunteer_id='lagoon_42' WHERE dr_code='DR-026';
+UPDATE atolls SET short_axis='4', mouth='×3（南）', lagoon_depth='21m', volunteer_id='manta_27' WHERE dr_code='DR-027';
