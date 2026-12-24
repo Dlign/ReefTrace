@@ -85,6 +85,19 @@
   #unreachable h1 { font-size:20px; color:#333; font-weight:normal; }
   #unreachable .host { font-size:13px; color:#5a6270; }
   #unreachable .code { font-size:12px; color:#8a9099; font-family:Consolas,monospace; }
+
+  /* 历史记录面板（2026-12-24 新增）：遮罩 + 居中卡片，词条蓝字可点、右侧灰色时间 */
+  #histview { position:absolute; inset:0; background:rgba(255,255,255,.92); z-index:40; display:flex; align-items:flex-start; justify-content:center; padding:64px 20px; }
+  .hist-panel { width:min(520px,92%); background:#fff; border:1px solid #d8dce2; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.18); padding:14px 18px 14px; }
+  .hist-head { display:flex; justify-content:space-between; align-items:center; font-size:15px; font-weight:bold; color:#333; border-bottom:1px solid #eef0f4; padding-bottom:10px; }
+  #hist-close { border:none; background:transparent; font-size:18px; line-height:1; color:#8a9099; cursor:pointer; padding:2px 6px; }
+  #hist-close:hover { color:#444; }
+  .hist-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 4px; border-bottom:1px dashed #f0f2f5; font-size:13px; }
+  .hist-row:last-child { border-bottom:none; }
+  .hist-word { color:#1a4fa0; cursor:pointer; word-break:break-all; }
+  .hist-word:hover { text-decoration:underline; }
+  .hist-time { color:#9aa2ad; font-size:12px; flex:0 0 auto; }
+  .hist-empty { text-align:center; color:#9aa2ad; font-size:13px; padding:26px 0; }
 </style>
 </head>
 <body>
@@ -104,7 +117,7 @@
         </button>
         <div class="popup" id="gear-menu" hidden>
           <div class="menu-item">新建标签页</div>
-          <div class="menu-item">历史记录</div>
+          <div class="menu-item" id="mi-history">历史记录</div>
           <div class="menu-item">下载</div>
           <div class="menu-item">打印</div>
           <div class="menu-item">设置</div>
@@ -167,6 +180,19 @@
       <h1>无法访问此网站</h1>
       <p class="host" id="unreach-host"></p>
       <p class="code">DNS_ADDRESS_NOT_FOUND</p>
+    </div>
+
+    <!-- 历史记录面板（2026-12-24 新增）：设置菜单"历史记录"打开；列出有效搜索词条（去重/时间倒序/localStorage 持久化），
+         点击词条重开对应结果页（go() 走原路由，浏览器 ← 后退可用）；× 或点击遮罩关闭 -->
+    <div id="histview" hidden>
+      <div class="hist-panel">
+        <div class="hist-head">
+          <span>历史记录</span>
+          <button id="hist-close" title="关闭">×</button>
+        </div>
+        <div id="hist-list"></div>
+        <div class="hist-empty" id="hist-empty" hidden>暂无搜索记录</div>
+      </div>
     </div>
   </div>
 
@@ -289,11 +315,15 @@ PAGE_ADDR['web/cat_thread_patch.html'] = 'cat-bbs.com/thread-551906.html';
 PAGE_ADDR['web/cat_thread_teamup.html'] = 'cat-bbs.com/thread-552334.html';
 PAGE_ADDR['web/cat_thread_pixel.html'] = 'cat-bbs.com/thread-552410.html';
 PAGE_ADDR['web/baike_cat.html'] = 'naturepedia.example/baike_cat';
-/* 2026-12-20 搜索流程 v3 新增百科词条页（同 naturepedia 仿真域回显） */
+/* 2026-12-20 搜索流程 v3 新增百科词条页（同 naturepedia 仿真域回显）；2026-12-24 白化组修订新增 6 页 */
 ['baike_warmsea', 'baike_biolight', 'baike_lagoon', 'baike_coral', 'baike_coralpolyp', 'baike_coralreef',
  'baike_albinism', 'baike_plantbleach', 'baike_warmcurrent', 'baike_coastline',
  'baike_equator', 'baike_lowlat', 'baike_noctiluca', 'baike_bluetear', 'baike_southmere', 'baike_ximi',
- 'baike_yongyu', 'baike_atollform', 'baike_darwin', 'baike_bleachcrisis', 'baike_haiguo'].forEach(function (n) {
+ 'baike_yongyu', 'baike_atollform', 'baike_darwin', 'baike_bleachcrisis', 'baike_haiguo',
+ 'baike_animalalbino', 'baike_albinophenomenon', 'baike_cornalbino', 'baike_albinoseedling',
+ 'baike_albinoredwood', 'baike_whitening',
+ 'baike_warmwater', 'baike_warmyang', 'baike_warmstream', 'baike_warmfish', 'baike_warmzone',
+ 'baike_seasurfacetemp', 'baike_shanshuo', 'baike_screenflicker', 'baike_reefrock', 'baike_coralatoll'].forEach(function (n) {
   PAGE_ADDR['web/' + n + '.html'] = 'naturepedia.example/' + n.replace('baike_', 'baike_');
 });
 
@@ -375,6 +405,8 @@ function render() {
 function go(input) {
   var e = resolve(input);
   if (!e) return;
+  /* 历史记录（2026-12-24）：地址栏关键词搜索且命中有效结果页才记录；网址输入与未命中（result_generic）不记录 */
+  if (e.kind === 'page' && !isUrl(input.trim()) && e.page !== 'web/result_generic.html') recordSearch(input.trim());
   hist = hist.slice(0, hi + 1);   /* 新导航截断前进栈 */
   hist.push(e);
   hi = hist.length - 1;
@@ -390,14 +422,17 @@ btnHome.addEventListener('click', function () {
   render();
 });
 
-/* 设置齿轮：点击开合下拉菜单（选项仅 UI 展示，无实际跳转） */
+/* 设置齿轮：点击开合下拉菜单（"历史记录"可点打开历史面板；其余选项仅 UI 展示，无实际跳转） */
 document.getElementById('btn-gear').addEventListener('click', function (e) {
   e.stopPropagation();
   avatarPop.hidden = true;
   gearMenu.hidden = !gearMenu.hidden;
 });
 gearMenu.addEventListener('click', function (e) {
-  if (e.target.classList.contains('menu-item')) gearMenu.hidden = true;   /* 点击选项后收起（无动作） */
+  var it = e.target.closest ? e.target.closest('.menu-item') : null;
+  if (!it) return;
+  gearMenu.hidden = true;   /* 点击选项后收起 */
+  if (it.id === 'mi-history') openHistory();
 });
 
 /* 用户头像：悬停弹出小窗（静态展示），移出关闭；朋友电脑访客态不绑定 */
@@ -416,6 +451,50 @@ document.addEventListener('mousedown', function (e) {
   if (!gearMenu.contains(e.target) && e.target.closest('#gear-wrap') === null) gearMenu.hidden = true;
   if (!avatarPop.contains(e.target) && e.target.closest('#avatar-wrap') === null) avatarPop.hidden = true;
 });
+
+/* ---------- 历史记录（2026-12-24 新增）：设置菜单"历史记录" → 面板列出有效搜索词条 ----------
+ * 记录范围：地址栏关键词搜索命中 SEARCH_MAP/SEARCH_GROUPS（进 SERP）的词 + SERP 内词云点击词；
+ * 未命中（result_generic.html）、网址输入、"无法访问"不记录；去重置顶、按时间倒序、上限 50、localStorage 持久化（spec §6 UI 状态键） */
+var HIST_KEY = 'browser_search_history';
+function loadSearchHist() { try { return JSON.parse(localStorage.getItem(HIST_KEY)) || []; } catch (e) {} return []; }
+function saveSearchHist(a) { try { localStorage.setItem(HIST_KEY, JSON.stringify(a)); } catch (e) {} }
+function recordSearch(word) {
+  var w = String(word || '').trim();
+  if (!w) return;
+  var arr = loadSearchHist().filter(function (x) { return x.q !== w; });
+  arr.unshift({ q: w, t: Date.now() });
+  if (arr.length > 50) arr.length = 50;
+  saveSearchHist(arr);
+}
+var histview = document.getElementById('histview');
+var histListEl = document.getElementById('hist-list');
+var histEmptyEl = document.getElementById('hist-empty');
+function fmtHistTime(t) {
+  var d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function openHistory() {
+  var arr = loadSearchHist();
+  histListEl.innerHTML = '';
+  arr.forEach(function (x) {
+    var row = document.createElement('div');
+    row.className = 'hist-row';
+    var w = document.createElement('span');
+    w.className = 'hist-word';
+    w.textContent = x.q;
+    w.addEventListener('click', function () { histview.hidden = true; go(x.q); });   /* 走原路由重开结果页，浏览器 ← 可后退 */
+    var tm = document.createElement('span');
+    tm.className = 'hist-time';
+    tm.textContent = fmtHistTime(x.t);
+    row.appendChild(w);
+    row.appendChild(tm);
+    histListEl.appendChild(row);
+  });
+  histEmptyEl.hidden = arr.length > 0;
+  histview.hidden = false;
+}
+document.getElementById('hist-close').addEventListener('click', function () { histview.hidden = true; });
+histview.addEventListener('mousedown', function (e) { if (e.target === histview) histview.hidden = true; });
 
 /* 起始页日历：当前真实日期（北京时间） */
 var calDate = document.getElementById('cal-date');
@@ -450,6 +529,12 @@ frame.addEventListener('load', function () {
        此前 rel 丢弃 hash 导致 render 重设 src 二次重载丢失主页请求，玩家 perceived 为"跳回首页"） */
     var rel = loc.pathname.replace(/^.*\/web\//, 'web/') + loc.search + loc.hash;
     var base = rel.split('?')[0].split('#')[0];
+    /* SERP 内词云点击同样计入历史记录（仅有效组 g 才记录；地址栏搜索走 go() 内记录，internalNav 不会进到这里，不重复） */
+    if (base === 'web/search_results.html') {
+      var ps = new URLSearchParams(loc.search);
+      var hq = ps.get('q'), hg = ps.get('g');
+      if (hq && SEARCH_GROUPS.some(function (x) { return x.id === hg; })) recordSearch(hq);
+    }
     hist = hist.slice(0, hi + 1);
     hist.push({ kind: 'page', address: PAGE_ADDR[base] || rel, page: rel });
     hi = hist.length - 1;

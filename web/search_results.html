@@ -3,16 +3,12 @@
 <head><meta charset="UTF-8"><title>百科搜索</title>
 <style>
   body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#fff; color:#333; }
-  /* 老式搜索引擎结果页：顶部搜索框 + 蓝色链接结果列表（多条结果，玩家自行筛选）
-   * 全部组用 cards 卡片流（百科卡/新闻/贴吧/知乎/视频/广告/词云）。
-   * 主线组（combo/bleach/warm/glow/coast/atoll/coral）原 entries 置顶结果转为 baike 卡（不加词条标签行），追加氛围卡片与词云；
-   * 卡片文案逐字取自 搜索流程设计.md（主线组置顶结果）与 搜索结果池_补充卷.md（意图9-16），copy.md §14 引用。 */
-  .top { padding:16px 24px 12px; border-bottom:1px solid #f0f0f0; }
-  .logo { font-size:20px; font-weight:bold; color:#4e6ef2; margin-right:14px; }
-  .sbox { display:inline-block; }
-  .sbox input { width:420px; height:32px; border:1px solid #c4c7ce; border-radius:4px 0 0 4px; padding:0 10px; font-size:14px; vertical-align:middle; outline:none; }
-  .sbox button { height:34px; border:1px solid #4e6ef2; background:#4e6ef2; color:#fff; font-size:14px; padding:0 18px; border-radius:0 4px 4px 0; cursor:pointer; vertical-align:middle; }
-  .stat { max-width:700px; margin:14px auto 0; padding:0 24px; font-size:12px; color:#999; }
+  /* 老式搜索引擎结果页：蓝色链接平铺结果列表（多条结果，玩家自行筛选）。
+   * 2026-12-24 样式修订：去掉页内顶部"百科"搜索栏与"搜索一下"按钮（不再嵌套搜索，搜索统一走浏览器地址栏）；
+   * baike 卡去边框/底色改平铺列表（参考 result_* 页）；来源/分类标签与摘要保留；命中词条蓝字可点，干扰卡普通文字。
+   * 主线组（combo/bleach/warm/glow/coast/atoll/coral）原 entries 置顶结果转为 baike 平铺条目，追加氛围条目与词云；
+   * 文案逐字取自 搜索流程设计.md（主线组置顶结果）与 搜索结果池_补充卷.md（意图9-16），copy.md §14 引用。 */
+  .stat { max-width:700px; margin:16px auto 0; padding:0 24px; font-size:12px; color:#999; }
   .res { max-width:700px; margin:0 auto; padding:4px 24px 30px; }
   .r { margin-bottom:24px; }
   .r h3 { margin:0 0 3px; font-size:16px; font-weight:normal; }
@@ -22,10 +18,8 @@
   .r .src span { color:#999; margin-left:8px; }
   .r .sn { font-size:13px; color:#555; line-height:1.7; margin-top:4px; }
   .none { font-size:13px; color:#666; padding:20px 0; }
-  /* 卡片样式（补充卷意图9-16） */
+  /* 平铺条目样式（补充卷意图9-16；baike 与普通条目同构，仅标题蓝字可点区分） */
   .nt { font-size:15px; color:#222; line-height:1.5; margin-bottom:3px; }
-  .r.baike { background:#f5f9ff; border:1px solid #d9e7fb; border-radius:4px; padding:10px 14px 8px; }
-  .r.baike h3 { font-weight:bold; }
   .r .tags { font-size:12px; color:#999; margin-top:5px; }
   .r.ad .nt { color:#555; font-size:14px; }
   .r.ad .src { color:#888; }
@@ -35,24 +29,26 @@
 </style>
 </head>
 <body>
-  <div class="top">
-    <span class="logo">百科</span>
-    <span class="sbox"><input id="q" type="text"><button onclick="dosearch()">搜索一下</button></span>
-  </div>
   <div class="stat" id="stat"></div>
   <div class="res" id="res"></div>
 <script>
 /* 假搜索引擎结果页（spec §9 数据驱动；主线组（combo/bleach/warm/glow/coast/atoll/coral）置顶结果文案逐字取自 搜索流程设计.md，copy.md §14 引用；
  * 意图9-16 组（equator/noct/southmere/atollform/crisis/island/haiguo/comms）卡片文案逐字取自 搜索结果池_补充卷.md；主线组追加的氛围卡片与词云沿用同一卡片结构。
- * 浏览器路由（browser.html）按关键词组转发 ?q=<原文>&g=<组id>；本页按组渲染多条结果/卡片，
+ * 浏览器路由（browser.html）按关键词组转发 ?q=<原文>&g=<组id>；本页按组渲染多条平铺结果，
  * 关键命中项可点击进入对应百科/论坛页；干扰项与关键项并列呈现，玩家自行筛选（半隐半现）。
- * 词云（相关搜索）不直接给答案，点击跳到对应搜索意图，起"换角度搜"引导作用。 */
+ * 词云（相关搜索）不直接给答案，点击跳到对应搜索意图，起"换角度搜"引导作用。
+ * 2026-12-24：页内不再嵌套搜索（顶部搜索栏/搜索一下按钮移除），再次搜索统一走浏览器地址栏；
+ * 无 g 直达 ?q= 时仍按页内路由表重定向，未命中兜底 result_generic 不变。
+ * 2026-12-24 白化组修订（词条正文源=假百科词条内容.md）：可点词条=动物白化/植物白化/白化（机器学习），
+ * 珊瑚白化不进白化组结果（入口=植物白化页底部相关词条 → science_bleach.html 主线科普页）。 */
 var GROUPS = {
   combo: [
     { type: 'baike', t: '环礁', src: '百科', link: 'baike_atoll.html',
       sn: '海洋中呈环状分布的珊瑚礁，礁体呈环状或马蹄状包围着一片浅水潟湖……' },
     { type: 'baike', t: '珊瑚礁', src: '百科', link: 'baike_coralreef.html',
       sn: '由造礁珊瑚骨骼长期堆积形成的海底礁体……根据形态可分为岸礁、堡礁、环礁……' },
+    { type: 'baike', t: '珊瑚环礁', src: '海洋地质学百科', link: 'baike_coralatoll.html',
+      sn: '珊瑚环礁是环礁的完整称呼，强调其由造礁珊瑚骨骼堆积形成的本质。环礁是珊瑚礁三大类型之一（岸礁、堡礁、环礁），呈环状或马蹄状包围潟湖……我国南溟诸岛以珊瑚环礁为主要礁体类型。' },
     { type: 'baike', t: '有没有那种专门看岛和环礁的网站？', src: '海岛爱好者论坛', link: 'cat_thread.html',
       sn: '……最近在研究珊瑚环礁，特别是有白化记录的那些，想找个能查全球环礁卫星图和现状的网站，有没有大佬推荐……\n楼主回帖："……主要想看南溟海那一带，听说有些环礁潟湖里夜里还能看到发光的藻，挺想去实地看一下现状……"' },
     { type: 'news', t: '南溟海环礁白化覆盖率创新高', src: '国家科学院', date: '2024-09-15',
@@ -65,12 +61,13 @@ var GROUPS = {
     { type: 'cloud', words: [['潟湖生态','atoll'],['暖水海洋地形','warm'],['南溟海环礁分布','southmere'],['珊瑚礁监测','coral'],['海洋升温监测','crisis']] }
   ],
   bleach: [
-    { type: 'baike', t: '白化病（albinism）', src: '医学百科', link: 'baike_albinism.html',
-      sn: '一种先天性皮肤病，患者皮肤、毛发、眼睛缺乏黑色素……遗传性疾病，与环境污染无关……' },
+    { type: 'baike', t: '动物白化', src: '生物学百科', link: 'baike_animalalbino.html',
+      sn: '动物白化是由黑色素合成异常导致的遗传现象，通常源于酪氨酸酶相关基因（如 TYR）突变，使皮肤、毛发或眼睛缺乏色素并呈白色，常见于爬行类、鸟类和哺乳类动物。' },
     { type: 'baike', t: '植物白化', src: '农业百科', link: 'baike_plantbleach.html',
       sn: '植物叶绿素缺失现象，常见于玉米、水稻幼苗……与基因突变有关……' },
-    { type: 'baike', t: '珊瑚白化（coral bleaching）', src: '海洋生物学百科', link: 'science_bleach.html',
-      sn: '珊瑚受环境压力（水温升高、盐度变化、光照过强、污染等）影响，排出体内共生虫黄藻，失去色彩而显露白色骨骼的现象。……白化初期珊瑚仍存活，但失去能量来源，礁体轮廓随之萎缩、缩小——南溟诸岛、东南亚海域、大堡环礁均是高发区。' },
+    { type: 'baike', t: '白化（机器学习）', src: '计算机科学百科', link: 'baike_whitening.html',
+      sn: '白化（Whitening）是一种数据预处理方法，通过线性变换使特征之间不相关并使所有特征方差为 1，常见形式包括 PCA 白化与 ZCA 白化。' },
+    /* 2026-12-24 二次修订：珊瑚白化不再出现在白化组结果中，入口收束到植物白化页底部相关词条（→ science_bleach.html 主线科普页） */
     { type: 'news', t: '2024年第四次全球珊瑚白化事件：南溟海重灾区', src: '环球视野', date: '2024-09-20',
       sn: '全球珊瑚礁监测网络宣布第四次全球性白化事件，南溟海珊瑚礁白化覆盖率……' },
     { type: 'news', t: '南溟海珊瑚白化监测报告：部分环礁潟湖白化超 60%', src: '国家科学院', date: '2024-09-12',
@@ -89,6 +86,18 @@ var GROUPS = {
       sn: '自低纬流向高纬的海流，如黑潮、墨西哥湾流……' },
     { type: 'baike', t: '暖水海域', src: '海洋学百科', link: 'baike_warmsea.html',
       sn: '海洋表层水温常年高于 20℃（部分定义以 26℃ 为界）的海域，主要分布在赤道附近、南北纬 30° 之间的低纬度区域。……我国南溟诸岛（约 N15°–N20°，最南至 N3° 附近）是典型暖水珊瑚礁海域。' },
+    { type: 'baike', t: '暖洋流', src: '海洋学百科', link: 'baike_warmstream.html',
+      sn: '暖洋流是指本身温度高于所流经海区海水温度的洋流，多发源于热带和亚热带海域。水温高、盐度大，浮游生物数量少，被认为是海洋中的"沙漠"。' },
+    { type: 'baike', t: '暖水水域', src: '海洋学百科', link: 'baike_warmwater.html',
+      sn: '海洋表层水温常年高于 20℃（部分定义以 26℃ 为界）的海域……我国南溟诸岛是典型暖水珊瑚礁海域。' },
+    { type: 'baike', t: '暖水区', src: '海洋学百科', link: 'baike_warmzone.html',
+      sn: '暖水区是海洋学上对表层水温高于 20℃ 的海域的通称，与"冷水区"相对。多用于描述渔场、生态区划及海洋气象。' },
+    { type: 'baike', t: '暖水鱼', src: '水族百科', link: 'baike_warmfish.html',
+      sn: '暖水鱼是生活在水温较高水域的鱼类统称，通常指热带、亚热带海域或淡水中适宜水温 20℃ 以上的鱼类。……许多暖水鱼是珊瑚礁特有物种，被称为"珊瑚鱼"。' },
+    { type: 'baike', t: '海洋表层水温', src: '海洋学百科', link: 'baike_seasurfacetemp.html',
+      sn: '海洋表层水温是指海洋表面 0–1 米深度的海水温度，是海洋学和气象学的重要参数。……28℃ 以上持续数周：珊瑚白化。' },
+    { type: 'baike', t: '暖洋洋', src: '汉语词典', link: 'baike_warmyang.html',
+      sn: '暖洋洋是汉语形容词，拼音为 nuǎn yáng yáng，意为温暖、舒适，属于 ABB 式状态形容词，可作谓语、定语和状语。' },
     { type: 'news', t: '赤道太平洋海温异常升高，厄尔尼诺预警升级', src: '气象局', date: '2024-07-15',
       sn: '赤道中东太平洋海表温度较常年偏高 1.8℃，已达强厄尔尼诺标准……' },
     { type: 'news', t: '我国低纬度海域盘点：南溟诸岛的纬度范围', src: '国家地理', date: '2024-05-22',
@@ -103,10 +112,16 @@ var GROUPS = {
     { type: 'cloud', words: [['赤道海域','equator'],['低纬度','equator'],['厄尔尼诺','equator'],['夜光藻','noct'],['珊瑚礁分布','coral']] }
   ],
   glow: [
+    { type: 'baike', t: '闪烁', src: '汉语词典', link: 'baike_shanshuo.html',
+      sn: '闪烁，拼音 shǎn shuò，汉语词语，基本含义包含光亮晃动不定、说话隐晦躲闪、物体变动不定及显露想法等。' },
+    { type: 'baike', t: '屏幕闪烁终极排查指南', src: '计算机科学百科', link: 'baike_screenflicker.html',
+      sn: '屏幕闪烁是手机、电脑、显示器使用中最常见的故障之一……排查应按"由软到硬、由易到难"的顺序进行：刷新率、驱动、线缆、显示器、电磁干扰逐层排查。' },
     { type: 'baike', t: '生物发光', src: '生物学百科', link: 'baike_biolight.html',
       sn: '生物体通过化学反应产生光的现象，见于萤火虫、深海鱼类、部分浮游生物……' },
     { type: 'baike', t: '发光藻', src: '海洋生物学百科', link: 'science_algae.html',
       sn: '发光藻是一类能发出微光的海洋浮游生物，退潮之后，岸边偶尔能看到一片一片的微光。……水温 26℃ 以上的暖水、珊瑚礁海域——满足这些条件的地方，夜里才容易见到"海火"。……夜间观之如白色光点在蓝色海水中喧嚣。' },
+    { type: 'baike', t: '海火', src: '民俗/古籍百科', link: 'baike_haiguo.html',
+      sn: '海火是海洋生物发光形成的自然现象，也被渔民称为"蓝眼泪"。……白色光点在蓝色海水中喧嚣、闪烁，与白化礁体的白色斑块共同构成"白日白化、夜间海火"的奇观。' },
     { type: 'news', t: '南溟海某潟湖夜光藻赤潮记录：夜间整片海面如梦似幻', src: '国家地理', date: '2024-08-10',
       sn: '科考队在南溟海某环礁潟湖夜间记录到夜光藻赤潮，采样显示水温 28.5℃……' },
     { type: 'news', t: '平洲岛蓝眼泪大爆发！4月至今已出现 20 余次', src: '南安日报', date: '2024-05-25',
@@ -135,6 +150,8 @@ var GROUPS = {
       sn: '陆地与海洋的交界线，受海蚀、潮汐、沉积作用影响……' },
     { type: 'baike', t: '潟湖', src: '海洋学百科', link: 'baike_lagoon.html',
       sn: '被沙嘴、珊瑚礁或环礁部分或完全围封的浅水海域……' },
+    { type: 'baike', t: '礁石', src: '海洋地质学百科', link: 'baike_reefrock.html',
+      sn: '礁石是江河海洋中接近水面的岩石，由生物礁体或火山岩体构成……当珊瑚白化死亡后，礁石结构逐渐松动，轮廓随之萎缩、缩小。我国南溟诸岛的礁石几乎全部为珊瑚礁。' },
     { type: 'baike', t: '环礁（atoll）', src: '海洋地质学百科', link: 'baike_atoll.html',
       sn: '环礁是海洋中呈环状分布的珊瑚礁，礁体呈环状或马蹄状包围着一片浅水潟湖，外围迎海，内圈抱水。……中部潟湖相对平静，水温受礁体环绕影响往往高于外海，故有"暖洋"之称。' },
     { type: 'news', t: '南溟海环礁潟湖生态调查：暖水"池塘"效应明显', src: '海洋报', date: '2024-07-25',
@@ -220,7 +237,7 @@ var GROUPS = {
   ],
   southmere: [
     { type: 'baike', t: '南溟诸岛', src: '地理百科', link: 'baike_southmere.html',
-      sn: '南溟海中岛、礁、沙、滩的总称，分东沙、西溟、中沙、南洲四大群岛。南溟诸岛以珊瑚环礁为主要礁体类型，是我国珊瑚礁分布最密集的区域。\n南溟诸岛纬度范围约 N3°-N20°，表层水温常年 25-30℃，是典型的暖水珊瑚礁海域。',
+      sn: '南溟海中岛、礁、沙、滩的总称，分东溟群岛、西溟群岛、中溟群岛、南洲群岛四大群岛。南溟诸岛以珊瑚环礁为主要礁体类型，是我国珊瑚礁分布最密集的区域。\n南溟诸岛纬度范围约 N3°-N20°，表层水温常年 25-30℃，是典型的暖水珊瑚礁海域。',
       tags: '地理 / 群岛 / 珊瑚礁', see: '西溟群岛 / 南洲群岛 / 环礁 / 珊瑚礁' },
     { type: 'baike', t: '西溟群岛', src: '地理百科', link: 'baike_ximi.html',
       sn: '南溟诸岛四大群岛之一，由宣德群岛、永乐群岛等组成，主要礁体为环礁。代表性环礁：永屿环礁、宣屿环礁、东屿环礁。',
@@ -366,8 +383,9 @@ function renderEntry(r) {
 function renderCard(c) {
   switch (c.type) {
     case 'baike':
-      return '<div class="r baike"><h3><a href="' + c.link + '">' + esc(c.t) + '</a></h3>' +
-        '<div class="src">' + esc(c.src) + '<span>baike.' + c.link.replace('.html', '').replace('baike_', '') + '</span></div>' +
+      /* 2026-12-24 白化组修订：无 link 的 baike 条目为不可点干扰摘要（标题普通文字），有 link 才蓝字可点 */
+      return '<div class="r baike"><h3>' + (c.link ? '<a href="' + c.link + '">' + esc(c.t) + '</a>' : esc(c.t)) + '</h3>' +
+        '<div class="src">' + esc(c.src) + (c.link ? '<span>baike.' + c.link.replace('.html', '').replace('baike_', '') + '</span>' : '') + '</div>' +
         '<div class="sn">' + esc(c.sn).replace(/\n/g, '<br>') + '</div>' +
         (c.tags ? '<div class="tags">词条标签：' + esc(c.tags) + '</div>' : '') +
         (c.see ? '<div class="tags">相关词条：' + esc(c.see) + '</div>' : '') +
@@ -399,6 +417,24 @@ function renderCard(c) {
   }
   return '';
 }
+/* 相关性排序（2026-12-24 三次修订）：精确命中标题 > 标题含查询词 > 查询词含标题 > 其余（保持原序）；
+ * 可点词条优先于不可点干扰项；主线防剧透规则不依赖排序（白化组无珊瑚白化条目，靠数据保证） */
+function relSort(list, q) {
+  if (!q) return list;
+  var nq = q.replace(/\s+/g, '');
+  if (!nq) return list;
+  var scored = list.map(function (c, i) {
+    var tt = String(c.t || c.bar || '').replace(/\s+/g, '');
+    var s = 0;
+    if (tt && tt === nq) s = 100;
+    else if (tt && tt.indexOf(nq) > -1) s = 80;
+    else if (tt && tt.length >= 2 && nq.indexOf(tt) > -1) s = 60;
+    if (c.link) s += 5;
+    return { c: c, s: s, i: i };
+  });
+  scored.sort(function (a, b) { return b.s - a.s || a.i - b.i; });
+  return scored.map(function (x) { return x.c; });
+}
 function render(q, list) {
   var stat = document.getElementById('stat');
   var res = document.getElementById('res');
@@ -410,7 +446,7 @@ function render(q, list) {
     return;
   }
   var html = '';
-  list.forEach(function (r) {
+  relSort(list, q).forEach(function (r) {
     html += r.type ? renderCard(r) : renderEntry(r);
   });
   res.innerHTML = html;
@@ -439,16 +475,8 @@ function localGroup(key) {
   for (var i = 0; i < MATCH.length; i++) if (MATCH[i][0].test(key)) return MATCH[i][1];
   return null;
 }
-function dosearch() {
-  var v = document.getElementById('q').value.trim();
-  if (!v) return;
-  var g = localGroup(v.replace(/\s+/g, ''));
-  location.href = g ? 'search_results.html?q=' + encodeURIComponent(v) + '&g=' + g : 'result_generic.html';
-}
-document.getElementById('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') dosearch(); });
 var qp = new URLSearchParams(location.search);
 var q = qp.get('q') || '';
-document.getElementById('q').value = q;
 document.title = q ? q + ' - 百科搜索' : '百科搜索';
 var g = qp.get('g');
 if (!GROUPS[g] && q) {

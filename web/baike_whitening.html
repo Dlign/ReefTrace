@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>白化（机器学习） - 计算机科学百科</title>
+<style>
+  body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#f7f9fa; color:#333; }
+  .head { background:#2b4a6b; color:#fff; padding:14px 20px; font-size:15px; }
+  .head small { display:block; font-weight:normal; opacity:.8; margin-top:2px; font-size:12px; }
+  .wrap { max-width:660px; margin:20px auto; background:#fff; border:1px solid #e3e7ec; border-radius:6px; padding:24px 28px 28px; }
+  h1 { font-size:20px; font-weight:bold; margin-bottom:4px; }
+  .meta { font-size:12px; color:#98a1ad; margin-bottom:16px; }
+  p { font-size:14px; line-height:1.8; margin-bottom:12px; color:#475061; }
+  ul, ol { margin:0 0 12px 22px; padding:0; }
+  li { font-size:14px; line-height:1.8; color:#475061; margin-bottom:4px; }
+  .back { margin-top:20px; }
+  .back button { padding:5px 14px; font-size:12px; border:1px solid #c9cfda; background:#f6f7f9; border-radius:4px; cursor:pointer; color:#444; }
+  .back button:hover { background:#e9edf2; }
+</style>
+</head>
+<body>
+  <div class="head">计算机科学百科 · 机器学习<small>本词条由 百科计划 编辑维护，内容仅供参考</small></div>
+  <div class="wrap">
+    <h1>白化（Whitening）</h1>
+    <div class="meta">机器学习 · 数据预处理 · 词条</div>
+    <p>白化是一种数据预处理方法，通过线性变换使特征之间不相关并使所有特征方差为 1，常见形式包括 PCA 白化与 ZCA 白化。</p>
+    <p><strong>白化的核心概念</strong></p>
+    <p>白化（Whitening）是一种线性变换，目标是：</p>
+    <ul>
+      <li>消除特征之间的相关性</li>
+      <li>使所有特征具有相同的方差（通常为 1）</li>
+    </ul>
+    <p>这能减少输入数据冗余，提高模型训练效率。</p>
+    <p><strong>为什么需要白化</strong></p>
+    <p>在图像或高维数据中，相邻像素或特征常高度相关，导致冗余信息。白化能让模型更容易学习有效特征，常用于深度学习、信号处理等领域。</p>
+    <p><strong>白化的主要步骤</strong></p>
+    <ol>
+      <li>零均值化（中心化）：减去每维均值。</li>
+      <li>计算协方差矩阵</li>
+      <li>特征值分解（EVD）或奇异值分解（SVD）</li>
+      <li>去相关（投影到特征向量空间）</li>
+      <li>缩放（除以特征值平方根）使方差为 1。</li>
+    </ol>
+    <div class="back"><button onclick="history.back()">← 返回上一页</button></div>
+  </div>
+</body>
+</html>

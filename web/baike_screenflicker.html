@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>屏幕闪烁终极排查指南 - 计算机科学百科</title>
+<style>
+  body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#f7f9fa; color:#333; }
+  .head { background:#2b4a6b; color:#fff; padding:14px 20px; font-size:15px; }
+  .head small { display:block; font-weight:normal; opacity:.8; margin-top:2px; font-size:12px; }
+  .wrap { max-width:660px; margin:20px auto; background:#fff; border:1px solid #e3e7ec; border-radius:6px; padding:24px 28px 28px; }
+  h1 { font-size:20px; font-weight:bold; margin-bottom:4px; }
+  .meta { font-size:12px; color:#98a1ad; margin-bottom:16px; }
+  p { font-size:14px; line-height:1.8; margin-bottom:12px; color:#475061; }
+  ol, ul { margin:0 0 12px 22px; padding:0; }
+  li { font-size:14px; line-height:1.8; color:#475061; margin-bottom:4px; }
+  .back { margin-top:20px; }
+  .back button { padding:5px 14px; font-size:12px; border:1px solid #c9cfda; background:#f6f7f9; border-radius:4px; cursor:pointer; color:#444; }
+  .back button:hover { background:#e9edf2; }
+</style>
+</head>
+<body>
+  <div class="head">计算机科学百科 · 硬件维护<small>本词条由 百科计划 编辑维护，内容仅供参考</small></div>
+  <div class="wrap">
+    <h1>屏幕闪烁终极排查指南</h1>
+    <div class="meta">硬件 · 显示故障排查 · 词条</div>
+    <p>屏幕闪烁是手机、电脑、显示器使用中最常见的故障之一，表现包括画面抖动、横纹滚动、忽明忽暗、局部闪白等。排查应按"由软到硬、由易到难"的顺序进行。</p>
+    <p><strong>一、软件与系统层面</strong></p>
+    <ol>
+      <li><strong>刷新率不匹配</strong>：显示器刷新率与显卡输出不一致是常见原因。在系统显示设置中将刷新率调整为显示器原生值（通常 60Hz / 120Hz / 144Hz）。</li>
+      <li><strong>驱动异常</strong>：显卡驱动损坏或版本不兼容会导致画面闪烁。进入设备管理器卸载显卡驱动后重启，让系统重新安装，或到显卡厂商官网下载最新驱动。</li>
+      <li><strong>系统兼容性问题</strong>：部分 Windows 更新后出现闪屏，可回滚更新或在"高级显示设置"中关闭"启用硬件加速 GPU 计划"测试。</li>
+      <li><strong>第三方软件冲突</strong>：截屏软件、色彩管理工具、远程桌面软件可能 hook 显示层，逐个退出排查。</li>
+      <li><strong>病毒或恶意程序</strong>：某些挖矿木马会劫持 GPU 导致闪烁，用安全软件全盘扫描。</li>
+    </ol>
+    <p><strong>二、硬件线缆层面</strong></p>
+    <ol>
+      <li><strong>线缆松动或老化</strong>：HDMI / DP / VGA 线接触不良会造成画面闪黑或横纹。重新插拔两端，更换已知良好的线材测试。</li>
+      <li><strong>线材规格不足</strong>：高分辨率高刷新率下使用低规格线（如用 HDMI 1.4 跑 4K@60Hz）会导致信号不稳定，需更换认证的高带宽线材。</li>
+      <li><strong>接口氧化或损坏</strong>：检查显卡和显示器接口针脚是否弯曲、氧化，必要时用无水酒精清洁。</li>
+      <li><strong>供电不稳</strong>：显示器电源适配器老化或市电波动会导致背光闪烁，更换原装电源测试。</li>
+    </ol>
+    <p><strong>三、硬件设备层面</strong></p>
+    <ol>
+      <li><strong>显示器故障</strong>：背光灯管老化、电源板电容鼓包、T-CON 板异常都会引起闪烁。若更换设备后故障依旧，多为显示器本身问题，需送修。</li>
+      <li><strong>显卡故障</strong>：显卡显存损坏、GPU 焊点虚焊、散热失效导致过热，都可能引发花屏或闪烁。可用 FurMark 等压力测试软件验证。</li>
+      <li><strong>手机屏幕排线</strong>：手机摔落后闪屏多为内屏排线松动或内屏损坏，需拆机重新扣合排线或更换屏幕总成。</li>
+      <li><strong>OLED 烧屏与频闪</strong>：OLED 屏幕在低亮度下使用 PWM 调光会频闪，敏感人群可开启"DC 调光"或"防闪烁"模式。</li>
+    </ol>
+    <p><strong>四、环境干扰层面</strong></p>
+    <ol>
+      <li><strong>电磁干扰</strong>：显示器附近的大功率电器（音箱、变压器、微波炉）会干扰显示信号，移开干扰源测试。</li>
+      <li><strong>市电不稳</strong>：电压波动大的环境建议使用稳压电源或 UPS。</li>
+    </ol>
+    <p><strong>排查顺序建议</strong></p>
+    <p>先软件后硬件，先线缆后设备，先外围后核心。多数屏幕闪烁可通过重插线缆、更新驱动、调整刷新率解决；若上述均无效，基本可判定为硬件故障，需专业维修。</p>
+    <div class="back"><button onclick="history.back()">← 返回上一页</button></div>
+  </div>
+</body>
+</html>

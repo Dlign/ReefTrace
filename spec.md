@@ -77,7 +77,7 @@
 | 输入关键词 | 结果页 | 备注 |
 |---|---|---|
 | 珊瑚环礁 / 环礁+珊瑚/白化/发光/南海/网站/地图 组合 | search_results.html?g=combo | SERP：环礁+珊瑚礁+**论坛老帖**（论坛由此进，帖正文 copy.md §2 不改、命中由摘要层满足） |
-| 白化 / 白化病 / 植物白化 / 珊瑚白化 | search_results.html?g=bleach | SERP：白化病+植物白化（干扰）+珊瑚白化（关键） |
+| 白化 / 白化病 / 植物白化 / 珊瑚白化 | search_results.html?g=bleach | SERP：动物白化+植物白化+白化（机器学习）可点，珊瑚白化与白化病不出现在结果中（2026-12-24 二次修订，词条正文源=假百科词条内容.md；珊瑚白化入口=植物白化页底部相关词条 → science_bleach.html 科普页，主线线索不动） |
 | 暖水/海水暖/暖洋/水温暖/暖流/赤道海水 | search_results.html?g=warm | SERP：暖流（干扰）+暖水海域（关键） |
 | 海发光/海里发光/海火/蓝眼泪/夜光/闪烁 | search_results.html?g=glow | SERP：生物发光（干扰）+发光藻（关键） |
 | 海岸线 / 海岸 地形 | search_results.html?g=coast | SERP：仅海岸线（干扰，不出环礁） |
@@ -89,8 +89,10 @@
 | 无人机四号/山上信号差/手机不开机/失联 | result_generic.html | 真实但无关（不返回"找不到"） |
 | 其他 | result_generic.html | 相关结果有限 |
 
-（2026-12-20 搜索流程 v3：上表取代旧"环礁/发光藻/珊瑚白化"直连词条行为；SERP=web/search_results.html 老式搜索风格数据驱动页（GROUPS 数据，关键项+干扰项并列、顶部可再次搜索）；页面间相关词条互链；旧 result_atoll/result_algae/result_bleach 文件保留但不再由路由触达。）
+（2026-12-20 搜索流程 v3：上表取代旧"环礁/发光藻/珊瑚白化"直连词条行为；SERP=web/search_results.html 老式搜索风格数据驱动页（GROUPS 数据，关键项+干扰项并列、平铺列表样式）；页面间相关词条互链；旧 result_atoll/result_algae/result_bleach 文件保留但不再由路由触达。2026-12-24 样式修订：页内顶部"百科"搜索栏/输入框/"搜索一下"按钮移除（不再嵌套搜索，再次搜索统一走浏览器地址栏）；baike 卡去边框/底色改平铺列表（参考 result_* 页）；来源/分类标签与摘要保留；命中词条标题蓝字可点进词条页，干扰氛围卡标题普通文字不可点；页内路由表与未命中兜底不变。）
 - 2026-12-21 补充卷扩展（文案源=搜索结果池_补充卷.md，架空化按架空化对照表，搜索引擎名统一"百科"）：新增 8 组意图路由——equator（赤道/低纬度/南北纬30/热带海域）、noct（夜光藻/蓝眼泪）、southmere（南溟/西溟/南洲群岛/永屿/宣屿/东屿环礁/南屿暗礁）、atollform（形成/成因/达尔文/沉降/火山岛/岸礁/堡礁）、crisis（白化+原因/恢复/后果/监测/危机/事件/2024/礁）、island（海岛/无人岛/珊瑚岛）、haiguo（海火）、comms（海岛/海上/出海/远海/远洋+信号/通信/手机/失联/求救、卫星电话）；组合优先级 combo>crisis>bleach>noct>warm>equator>haiguo>glow>coast>comms>southmere>island>atollform>atoll>coral，末尾 GENERIC_PAT 干扰兜底不变；SERP 卡片升级七类（baike/news/tieba/zhihu/video/ad/cloud），词云不直接给答案词、可点击跳对应意图；新建 11 词条页（赤道/低纬度/夜光藻/蓝眼泪/南溟诸岛/西溟群岛/永屿环礁/环礁的形成/达尔文沉降理论/珊瑚白化危机/海火，正文逐字取自补充卷）；架空化修订搜索页面层全部地名/媒体名（南溟海/南溟诸岛/平洲岛/马屿/大堡环礁等），地图/rfmap/论坛帖正文/主线冻结不动；主卷 8 意图即本表七组+干扰兜底，无独立主卷文件。
+- 2026-12-24 白化组二次修订（词条正文源=假百科词条内容.md）：bleach 组可点词条=动物白化/植物白化/白化（机器学习），珊瑚白化与白化病均不出现在结果中（珊瑚白化摘要条目移除，入口=植物白化页底部相关词条）；新增 6 词条页（baike_animalalbino/baike_albinophenomenon/baike_cornalbino/baike_albinoseedling/baike_albinoredwood/baike_whitening，正文逐字取自源文档），baike_albinism 白化病正文更新、baike_plantbleach 植物白化加底部相关词条（玉米白化/白化苗/白化红杉/珊瑚白化）；"珊瑚白化"链接指向现有 science_bleach.html 科普页（水温升高/礁体缩小/白化死亡主线线索一字不动）；相关词条均真实可跳转，无对应页的词不出现链接位；renderCard 支持无 link 不可点条目；PAGE_ADDR 同步 6 页。其他组（combo/crisis/warm/glow 等）与主线页面不动。
+- 2026-12-24 三次修订（假百科词条全量落地，映射清单经用户确认；内容源=假百科词条内容.md）："暖水海洋"词条移除；南溟诸岛四大群岛统一架空名"东溟群岛、西溟群岛、中溟群岛、南洲群岛"（baike_southmere 正文 + southmere 组摘要）；新增 10 词条页（暖水水域/暖洋洋/暖洋流/暖水鱼/暖水区/海洋表层水温/闪烁/屏幕闪烁终极排查指南/礁石/珊瑚环礁）并补齐 13 词条页正文至文档全文（暖流/暖水海域/海火/夜光藻/蓝眼泪/珊瑚/珊瑚虫/珊瑚礁/环礁/潟湖/海岸线/南溟海 geo 页；相关词条按文档修订，无对应页的词纯文字不可点）；SERP 扩充：combo+珊瑚环礁、warm+6 词条、glow+闪烁/屏幕闪烁指南/海火、atoll+礁石；新增 relSort 相关性排序（精确命中>标题含词>查询含标题>原序，可点优先），"白化"映射与珊瑚白化防剧透规则不变；蓝眼泪页"厦洲海滨、惠女湾"按用户指示改为架空地名"月屿海滨、汐澜湾"（源文档同步）；海岸线词条页经相关词条进入珊瑚族线索层（SERP 层 coast 组仍不直接出现环礁词条）；未命中兜底 result_generic 与浏览器历史记录机制不变。
 
 ### 2.2 浏览器地址栏路由（附表2，起始页无书签）
 
@@ -115,6 +117,7 @@
 - CAT论坛老帖只能从"环礁"族词条的搜索结果进入；地址栏输 cat-bbs.com 可进论坛逛海洋栏目翻旧帖。
 - rfmap.org 不放入任何入口，必须通过搜索/老帖发现。
 - 地址栏可以自由输入任意网址，只有预设的域名会解析。
+- 历史记录（2026-12-24 新增）：浏览器设置菜单"历史记录"可点打开面板，列出搜索过的有效词条（去重、时间倒序、localStorage.browser_search_history 持久化、上限 50）；记录范围=地址栏关键词搜索命中附表1/附表2词条（进 SERP 或精确词结果页）与 SERP 内词云点击词；未命中（result_generic.html）、网址输入、"无法访问"不记录；点击历史词条经原路由重开对应结果页，浏览器 ← 可后退，× 或点击遮罩关闭面板。
 - 扩展性：关键词映射（§2.1）与地址栏路由（§2.2）均为数据表驱动（词/URL → 目标页），后续新增词条或域名/路径只加表项，不改 browser.html 的路由逻辑；未命中兜底（result_generic.html、rfmap_404.html、"无法访问"演出）保持通用（见 §9）。
 
 ---
@@ -361,6 +364,7 @@ UI 状态键（非主线冻结键）：cchat_history / cchat_unread_map / cchat_
 - cat_forum_posts / cat_forum_replies / cat_forum_profile_open / cat_forum_view_open（2026-12-24 修订）：论坛玩家帖子（{id,title,text,cat,t,replies[]}）、各详情页玩家回帖（按页名分帖，通用页为 view:dN）、详情页跳转个人主页请求（'ME'=我的资料）、通用详情页选帖 的 UI 持久化键；发帖/回帖均无 NPC 自动回复；旧键 cat_thread_replies / cat_thread_npc_done（含 NPC 接话与早期测试数据）废弃并清理（web 页面内局部交互，不入主线）。
 - cat_profile（2026-12-24 新增）：CAT论坛"我的"个人资料 UI 状态键（JSON：nick 昵称 / gender 性别 / sign 签名 / avatar 头像 DataURL）。默认值：昵称 AxxxWT、性别 —、签名"江上之清风，山间之明月"、头像占位（昵称首字）；编辑资料（昵称/性别 男·女·保密·—/签名）与头像上传成功后写入，刷新/重开保留，清除该键恢复默认。头像仅允许 PNG/JPG（FileReader→DataURL，canvas 压缩至最长边 200px JPEG，防 localStorage 过大），非 PNG/JPG 提示"仅支持 PNG/JPG 图片"，取消/失败不覆盖原头像。昵称变更同步论坛内"我"的发帖/回帖显示名（cat_forum.html 列表与新帖楼层、cat_thread.html 14L 起玩家回帖仅展示层映射，老帖 0L~13L 与其他联系人冻结不动）。
 - 沈亦然日常历史聊天彩蛋（2026-12-21 新增，copy.md §15）：IRURI_SEED（5 组 37 条日常，g 分组标签无时间戳，复用白昼渲染机制）自愈式前置注入 `cchat_history.friend`（剥离带 g 旧种子重注；主线消息与玩家手发消息无 g 永不误删）；N1 触发后主线消息经 receiveMessage 追加接续在日常历史之后（不覆盖不清空）；非主线阶段（`cchatFriendTriggered` 未置位）玩家发消息 → 预设回复轮换「在呢/等会，忙/1」（1.5s 延迟+投递前二次校验主线状态），主线已触发按原流程无自动回复；N1 触发条件（rfmap 登录失败/注册关闭）、白昼记录、朋友圈、签名、备注均不动。
+- browser_search_history（2026-12-24 新增）：游戏内浏览器历史记录 UI 状态键（JSON 数组 [{q:搜索词,t:时间戳}]，去重置顶、按时间倒序、上限 50）；记录范围=地址栏关键词搜索命中 SEARCH_MAP/SEARCH_GROUPS 的词与 SERP 词云点击词；未命中词（result_generic）、网址输入、"无法访问"不记录；设置菜单"历史记录"面板读取展示，点击词条重开对应结果页；清除该键即清空历史。
 - 其余联系人档案补全（2026-12-21 新增，copy.md §16）：FRIENDS 补全 饭搭子(id=meal，备注许帆/昵称不想早八/签名能坐着绝不站着)、家人(id=family，备注妈/昵称平安是福/签名知足常乐)，新增 白阿姨(id=baiyi，备注白阿姨/昵称静待花开/无签名，置于白昼正下方)；MOMENTS 旧占位动态（m2/m3）替换为 §16 正式 6 条（许帆 2/5/8 天前、妈 1/4/7 天前，daysAgo 精确值并入全局时间线排序）；XUFAN_SEED/MOM_SEED/BAIYI_SEED 三组自愈式种子注入 cchat_history（g 分组标签，同白昼机制）；白阿姨朋友圈空态（renderPersonalSpace 无卡片时显示「暂无朋友圈」占位）；PRESET_REPLIES 池泛化（friend 沿用主线门控 + meal/family/baiyi 恒彩蛋回复 1.5s；白昼不在池内维持仅显示已发送）；三人均不参与主线 N1/N2/N3、不影响 YY 远程与 Kali 指引；白昼/沈亦然现有聊天、签名、朋友圈一字不动。
 
 以上均为主线键，名称与语义冻结，不改名、不复用；后续增量内容的持久化键另起，见 §9 第5条与待确认#15。（2026-12-08 新增的 adminCoordErrorTriggered / cchatMailNotified / oceanMailSent 三键为主线键，一并冻结。）
