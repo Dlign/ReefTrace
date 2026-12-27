@@ -387,6 +387,7 @@ function render() {
     unreach.hidden = true;
     addr.value = '';
     frame.removeAttribute('src');
+    saveRoute();
     return;
   }
   startpage.hidden = true;
@@ -400,6 +401,7 @@ function render() {
     unreachHost.textContent = '找不到 ' + e.host + ' 的服务器。';
     frame.removeAttribute('src');
   }
+  saveRoute();
 }
 
 function go(input) {
@@ -542,10 +544,34 @@ frame.addEventListener('load', function () {
   } catch (e) { /* 跨源时忽略 */ }
 });
 
-/* 初始：起始页 */
-hist.push({ kind: 'start' });
-hi = 0;
-render();
+/* ---------- 路由持久化（2026-12-26 窗口状态保持修复）：历史栈+指针写入 localStorage ----------
+ * 外层窗口 iframe 因切软件/最小化恢复/壳层刷新等原因被重载或重建时，按上次页面还原（如 rfmap_admin.html），不再回起始页；
+ * 每次渲染（go/前进/后退/主页/站内跳转）都会保存。朋友电脑（env=friend）不持久化：远程会话销毁重载 iframe
+ * 后仍按既有约定回起始页（friendpc.html"彻底销毁"），且与主角桌面共用 file:// 存储、防串档 */
+var ROUTE_KEY = 'browser_route';
+function saveRoute() {
+  if (FRIEND_ENV) return;
+  try {
+    var h = hist.slice(-30);
+    localStorage.setItem(ROUTE_KEY, JSON.stringify({ hist: h, hi: Math.min(hi, h.length - 1) }));
+  } catch (e) {}
+}
+/* 初始路由：有存档则按上次页面还原，否则起始页 */
+(function initRoute() {
+  var saved = null;
+  if (!FRIEND_ENV) { try { saved = JSON.parse(localStorage.getItem(ROUTE_KEY)); } catch (e) {} }
+  if (saved && Array.isArray(saved.hist) && saved.hist.length) {
+    hist = saved.hist.filter(function (e) { return e && (e.kind === 'start' || e.kind === 'page' || e.kind === 'unreachable'); });
+    if (hist.length) {
+      hi = Math.min(Math.max(0, saved.hi | 0), hist.length - 1);
+      render();
+      return;
+    }
+  }
+  hist.push({ kind: 'start' });
+  hi = 0;
+  render();
+})();
 </script>
 </body>
 </html>

@@ -6,6 +6,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const mysql = require('mysql2/promise');
 
 const app = express();
@@ -13,6 +14,10 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
+
+/* 环礁图片静态托管（2026-12-27，image_url 双链路）：项目根 assets/ 暴露为 /assets，
+ * http://localhost:3000/assets/atolls/DR-001青螺礁.png 可访问（api.md §1.3 image_url） */
+app.use('/assets', express.static(path.join(__dirname, '..', 'assets')));
 
 /* 连接池：复用连接，进程退出时由 mysql2 自行回收 */
 const pool = mysql.createPool({

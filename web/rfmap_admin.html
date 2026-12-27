@@ -45,6 +45,97 @@
   .dot.dim { animation:none; opacity:.12; box-shadow:none; transform:none; }
   @keyframes sonar { 0%,100% { opacity:.5; transform:scale(1); } 50% { opacity:1; transform:scale(1.3); } }
 
+  /* ---------- 标签页导航（2026-12-27 用户需求：档案库 / 生态风险看板 / 志愿者贡献榜）----------
+   * body[data-view] 控制三视图显隐，切换只切 display 不销毁 DOM（筛选值/登录态/滚动不丢）；默认 archive */
+  #adminTabs { display:flex; padding:0 24px; background:#0e1620; border-bottom:1px solid #1f2c38; }
+  .atab { font-family:inherit; font-size:12px; letter-spacing:2px; color:#5a6f66; background:transparent; border:none; border-bottom:2px solid transparent; padding:11px 18px 9px; cursor:pointer; }
+  .atab:hover { color:#8fa89b; }
+  .atab.on { color:#57d9a3; border-bottom-color:#57d9a3; }
+  body[data-view="archive"] #dash, body[data-view="archive"] #volBoard { display:none; }
+  body[data-view="dash"] .toolbar, body[data-view="dash"] #grid, body[data-view="dash"] #volBoard { display:none; }
+  body[data-view="vol"] #dash, body[data-view="vol"] .toolbar, body[data-view="vol"] #grid { display:none; }
+  #volBoard { max-width:1100px; margin:0 auto; padding:14px 24px 40px; }
+  .vol-head { display:flex; align-items:baseline; gap:12px; padding:0 2px 10px; }
+  .vol-head .dt { font-size:12px; color:#57d9a3; letter-spacing:2px; }
+  .vol-head .ds { font-size:10px; color:#3f5a50; letter-spacing:1px; margin-left:auto; }
+  .vol-table { border:1px solid #26343e; background:#0f1720; }
+  .vr { display:flex; align-items:center; gap:10px; padding:8px 14px; font-size:12px; border-bottom:1px dashed #1c2730; }
+  .vr:last-child { border-bottom:none; }
+  .vr-h { color:#3f5a50; font-size:10px; letter-spacing:1px; background:#0c141c; border-bottom:1px solid #22303a; }
+  .vr .vi { width:26px; color:#3f5a50; text-align:right; flex:0 0 auto; }
+  .vr .vn { flex:1; color:#c8d6cf; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .vr .vc { flex:.9; color:#8fa89b; text-align:center; flex:0 0 110px; }
+  .vr .vs { color:#8fa89b; text-align:center; flex:0 0 110px; }
+  .vr-h .vn, .vr-h .vc, .vr-h .vs { color:#3f5a50; }
+  .vr.top1 .vi { color:#e8b64c; }
+  .vr.top2 .vi, .vr.top3 .vi { color:#57d9a3; }
+  .vol-note { font-size:10px; color:#3f5a50; letter-spacing:1px; padding:8px 2px 0; }
+
+  /* ---------- 生态风险监测数据看板（2026-12-27 用户需求）----------
+   * 位置：声呐点图下方、筛选栏上方；纯前端固定配置渲染（无 API 新字段，双链路天然一致）；
+   * 风格延续深海极客风：细线框、低饱和青绿/琥珀/红点缀、等宽字体，旧式监测系统看板感，不做商业大屏 */
+  #dash { max-width:1100px; margin:0 auto; padding:14px 24px 2px; }
+  .dash-head { display:flex; align-items:baseline; gap:12px; padding:0 2px 8px; }
+  .dash-head .dt { font-size:12px; color:#57d9a3; letter-spacing:2px; }
+  .dash-head .ds { font-size:10px; color:#3f5a50; letter-spacing:1px; margin-left:auto; }
+  .dash-grid { display:grid; grid-template-columns:4.4fr 4fr 4fr; gap:12px; }
+  .dash-card { background:#0f1720; border:1px solid #26343e; padding:10px 12px 12px; min-width:0; }
+  .dc-head { display:flex; align-items:center; gap:8px; font-size:11px; color:#8fa89b; letter-spacing:1px; padding-bottom:8px; border-bottom:1px dashed #22303a; margin-bottom:9px; }
+  .dc-head::before { content:"▪"; color:#3fae7a; font-size:9px; }
+  .dc-chip { margin-left:auto; font-size:9px; padding:1px 7px; border:1px solid #2a4a3c; color:#3fae7a; letter-spacing:1px; white-space:nowrap; }
+  .dc-chip.warn { color:#e8b64c; border-color:#5a4a2c; }
+  .dc-chip.red { color:#e05a4c; border-color:#5a3a34; }
+  /* 核心指标概览卡 */
+  #dashKpi { grid-column:1 / -1; }
+  .kpi-row { display:flex; gap:12px; }
+  .kpi { flex:1; border:1px solid #22303a; background:#0c141c; padding:9px 12px 8px; }
+  .kpi .kv { font-size:21px; color:#d7e4dc; line-height:1.1; }
+  .kpi .kv small { font-size:11px; color:#5a6f66; margin-left:3px; font-weight:normal; }
+  .kpi .kk { font-size:10px; color:#5a6f66; letter-spacing:1px; margin-top:5px; }
+  .kpi.warn .kv { color:#e8b64c; }
+  .kpi.red .kv { color:#e05a4c; }
+  /* 综合风险排行 Top 10 */
+  #dashRank { grid-row:span 2; }
+  .rk-row { display:flex; align-items:center; gap:7px; padding:4px 0; font-size:11px; border-bottom:1px dashed #1c2730; }
+  .rk-row:last-child { border-bottom:none; }
+  .rk-i { width:16px; color:#3f5a50; text-align:right; flex:0 0 auto; }
+  .rk-code { color:#8fa89b; width:52px; flex:0 0 auto; }
+  .rk-name { color:#c8d6cf; width:58px; flex:0 0 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rk-bar { flex:1; height:4px; background:#16202a; }
+  .rk-bar i { display:block; height:100%; background:#3fae7a; }
+  .rk-row.warn .rk-bar i { background:#e8b64c; }
+  .rk-row.extreme .rk-bar i { background:#e05a4c; }
+  .rk-risk { width:26px; text-align:right; color:#8fa89b; flex:0 0 auto; }
+  .rk-tags { display:flex; gap:4px; flex:0 0 auto; }
+  .rk-tag { font-size:9px; padding:0 5px; border:1px solid #2a3a44; color:#6f8279; letter-spacing:1px; white-space:nowrap; }
+  .rk-row.warn .rk-tag { color:#e8b64c; border-color:#5a4a2c; }
+  .rk-row.extreme .rk-tag { color:#ff7a68; border-color:#6a3a32; }
+  .rk-row.extreme .rk-code, .rk-row.extreme .rk-name, .rk-row.extreme .rk-risk { color:#f0d9a0; }
+  .rk-note { font-size:10px; color:#e88a7a; padding:3px 0 1px 23px; letter-spacing:1px; }
+  /* 图表卡（原生 SVG） */
+  .dash-svg { width:100%; display:block; }
+  .mini-stats { display:flex; gap:10px; margin-top:8px; }
+  .ms { flex:1; border:1px solid #1c2730; background:#0c141c; padding:5px 8px 4px; }
+  .ms .mv { font-size:13px; color:#d7e4dc; }
+  .ms .mv small { font-size:9px; color:#5a6f66; margin-left:2px; }
+  .ms .mk { font-size:9px; color:#5a6f66; letter-spacing:1px; margin-top:2px; }
+  .ms.warm .mv { color:#e8b64c; }
+  .ms.red .mv { color:#e05a4c; }
+  .elev-line { font-size:10px; color:#6f8279; margin-top:8px; letter-spacing:1px; }
+  .elev-line b { color:#8fa89b; font-weight:normal; }
+  /* 地貌变化简报：三列时间轴小卡片 */
+  .geo-cols { display:flex; gap:8px; }
+  .geo-col { flex:1; border:1px solid #1c2730; background:#0c141c; padding:7px 9px 8px; }
+  .geo-col .gy { font-size:11px; color:#57d9a3; letter-spacing:1px; padding-bottom:4px; margin-bottom:5px; border-bottom:1px dashed #22303a; }
+  .geo-col:last-child .gy { color:#e8b64c; }
+  .geo-col .gl { font-size:10px; color:#7d9187; line-height:1.75; }
+  /* 环境与档案杂项 */
+  .misc-list { font-size:11px; }
+  .misc-list .mi { display:flex; padding:3.5px 0; border-bottom:1px dashed #1c2730; }
+  .misc-list .mi:last-child { border-bottom:none; }
+  .misc-list .mi .k { width:88px; flex:0 0 auto; color:#5a6f66; }
+  .misc-list .mi .v { flex:1; color:#c8d6cf; }
+
   /* ---------- 筛选工具条 ---------- */
   .toolbar { display:flex; align-items:center; gap:14px; padding:13px 24px; background:#0e1620; border-bottom:1px solid #1f2c38; flex-wrap:wrap; }
   .toolbar label { font-size:12px; color:#5a6f66; }
@@ -69,6 +160,10 @@
   @keyframes scanBlink { 0%,100% { opacity:.25; } 50% { opacity:.95; } }
   .card .ph .code { position:relative; z-index:2; display:flex; align-items:center; justify-content:center; height:100%; color:rgba(220,235,228,.85); font-size:17px; letter-spacing:2px; text-shadow:0 1px 4px rgba(0,0,0,.5); }
   .card.target .ph .code { color:#f0d9a0; }
+  /* 环礁实拍图（2026-12-27 image_url 双链路）：有图铺满封面，SCANNING/噪点/准星装饰叠加其上；
+   * 无图或加载失败 → 不再显示 DR 编号大字封面，降级为"图片数据丢失"占位 */
+  .card .ph .ph-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  .card .ph .code.miss { font-size:12px; color:#4a5a55; text-shadow:none; letter-spacing:2px; }
   .card .meta { padding:10px 12px 12px; border-top:1px solid #26343e; }
   .card .meta .t { font-size:13px; color:#d7e4dc; margin-bottom:6px; }
   .card .meta .row { font-size:11px; color:#6f8279; line-height:1.7; }
@@ -89,6 +184,11 @@
   #detail .d-row .v { color:#d7e4dc; flex:1; word-break:break-all; }
   #detail .d-sec { margin:10px 0 6px; color:#3fae7a; font-size:12px; letter-spacing:1px; }
   #detail .v.null { color:#ff6b57; font-weight:bold; letter-spacing:1px; }
+  /* 详情弹窗图片区（2026-12-27）：名称上方固定高度；无图/加载失败降级"图片数据丢失"占位 */
+  #detail .d-img { position:relative; height:150px; margin:0 0 12px; background:#0a1219; border:1px solid #1f2c38; overflow:hidden; }
+  #detail .d-img img { width:100%; height:100%; object-fit:cover; display:block; }
+  #detail .d-img.no-img img { display:none; }
+  #detail .d-img.no-img::after { content:"图片数据丢失"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#4a5a55; font-size:12px; letter-spacing:2px; }
 
   /* 【复制坐标】按钮（老式终端风） */
   #copyCoordBtn { margin-top:10px; padding:6px 14px; font-size:12px; font-family:inherit; color:#57d9a3; background:transparent; border:1px solid #3fae7a; border-radius:0; cursor:pointer; letter-spacing:1px; }
@@ -115,7 +215,7 @@
   #errBox .e-foot button:hover { background:#2a1a18; }
 </style>
 </head>
-<body>
+<body data-view="archive">
   <header>
     <span class="logo">deepreefmap</span>
     <span class="logo-sub">礁石印迹 · 数据后台</span>
@@ -147,6 +247,19 @@
     </svg>
     <div id="dots"></div>
   </div>
+
+  <!-- 标签页导航（2026-12-27）：档案库 / 生态风险看板 / 志愿者贡献榜；默认档案库，切视图不丢筛选/登录态 -->
+  <nav id="adminTabs">
+    <button class="atab on" data-view="archive">档案库</button>
+    <button class="atab" data-view="dash">生态风险看板</button>
+    <button class="atab" data-view="vol">志愿者贡献榜</button>
+  </nav>
+
+  <!-- 生态风险监测数据看板（2026-12-27 用户需求）：纯前端固定配置渲染，无 API 新字段；文案 copy.md §6 看板小节 -->
+  <section id="dash"></section>
+
+  <!-- 志愿者贡献榜（2026-12-27 用户需求）：岛数由 30 条档案实时统计（排除白色的天），航次/活跃为固定演出配置 -->
+  <section id="volBoard"></section>
 
   <div class="toolbar">
     <label>岛屿类型 <select id="fType">
@@ -199,38 +312,40 @@ if (!FRIEND_ENV && localStorage.getItem('adminLoggedIn') !== 'true') {
   location.replace('rfmap_login.html');
 }
 
-/* ---------- 内置兜底数据（公网环境 / fetch 失败时使用；与 backend/schema.sql 种子数据一致） ---------- */
+/* ---------- 内置兜底数据（公网环境 / fetch 失败时使用；与 backend/schema.sql 种子数据一致） ----------
+ * image_url（2026-12-27）：与 schema.sql 种子逐字一致——assets/atolls/ 实际 24 张文件按 DR 编号回填，
+ * 无图 6 条（DR-015/020/022~024/101）为 null；渲染经 atollImgUrl() 双链路解析，不硬编码完整图片路径 */
 var mockData = [
-  { dr_code:'DR-107', name:'月牙礁',   type:'环礁', lat_zone:'低纬', temp:27.9, years:8,  length:6.2, description:'新月形弯曲的礁环；潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），月牙里搭着桥，一眼能认；俯视图和卫星图上都是同一个特征，两边对得上，东南口门。', image_path:'/assets/atolls/DR-107.jpg', lat:null,  lon:null,  is_target:1 },
-  { dr_code:'DR-113', name:'环珠外礁', type:'环礁', lat_zone:'低纬', temp:26.4, years:6,  length:5.1, description:'圆形闭合环礁，潟湖全空，无连接带，形态完整但单调', image_path:'/assets/atolls/DR-113.jpg', lat:11.83, lon:117.42, is_target:1 },
-  { dr_code:'DR-101', name:'澜心礁',   type:'环礁', lat_zone:'低纬', temp:26.8, years:7,  length:7.8, description:'椭圆形环礁，弯曲不明显，潟湖开阔，无沙洲连接带', image_path:'/assets/atolls/DR-101.jpg', lat:13.05, lon:116.78, is_target:1 },
-  { dr_code:'DR-001', name:'青螺礁',   type:'岸礁', lat_zone:'低纬', temp:28.2, years:3,  length:2.1, description:'贴岸窄条状岸礁，随岸线延伸', image_path:'/assets/atolls/DR-001.jpg', lat:12.10, lon:114.32, is_target:0 },
-  { dr_code:'DR-002', name:'白鞍礁',   type:'堡礁', lat_zone:'低纬', temp:27.4, years:6,  length:4.8, description:'离岸堡礁，与主岛间有宽阔水道', image_path:'/assets/atolls/DR-002.jpg', lat:10.55, lon:115.20, is_target:0 },
-  { dr_code:'DR-003', name:'双帆礁',   type:'环礁', lat_zone:'低纬', temp:24.6, years:8,  length:5.5, description:'双峰突起环礁，水温偏低，观测期生物量少', image_path:'/assets/atolls/DR-003.jpg', lat:9.88,  lon:113.90, is_target:0 },
-  { dr_code:'DR-004', name:'铁锚礁',   type:'环礁', lat_zone:'中纬', temp:25.1, years:9,  length:6.4, description:'中纬度环礁，冬季水温骤降，白化记录稀疏', image_path:'/assets/atolls/DR-004.jpg', lat:26.42, lon:121.77, is_target:0 },
-  { dr_code:'DR-005', name:'鹭洲',     type:'岸礁', lat_zone:'中纬', temp:22.8, years:2,  length:1.9, description:'小型岸礁，数据仅覆盖两个航次', image_path:'/assets/atolls/DR-005.jpg', lat:24.10, lon:119.65, is_target:0 },
-  { dr_code:'DR-006', name:'沉星台礁', type:'台礁', lat_zone:'低纬', temp:29.1, years:5,  length:3.2, description:'独立台礁，无潟湖构造', image_path:'/assets/atolls/DR-006.jpg', lat:8.72,  lon:112.45, is_target:0 },
-  { dr_code:'DR-007', name:'灰沙洲',   type:'环礁', lat_zone:'高纬', temp:19.5, years:12, length:7.0, description:'高纬度冷水环礁，几乎无活珊瑚覆盖', image_path:'/assets/atolls/DR-007.jpg', lat:33.60, lon:128.10, is_target:0 },
-  { dr_code:'DR-008', name:'燕尾礁',   type:'堡礁', lat_zone:'低纬', temp:26.7, years:7,  length:5.9, description:'分叉堡礁，两翼呈燕尾状展开', image_path:'/assets/atolls/DR-008.jpg', lat:11.24, lon:116.05, is_target:0 },
-  { dr_code:'DR-009', name:'半月礁',   type:'环礁', lat_zone:'低纬', temp:25.3, years:10, length:6.1, description:'弧形环礁，水温未达暖水阈值，历史观测断续', image_path:'/assets/atolls/DR-009.jpg', lat:10.02, lon:114.88, is_target:0 },
-  { dr_code:'DR-010', name:'蓝湾礁',   type:'堡礁', lat_zone:'中纬', temp:23.9, years:4,  length:4.4, description:'港湾内侧堡礁，泥沙影响显著', image_path:'/assets/atolls/DR-010.jpg', lat:25.33, lon:120.44, is_target:0 },
-  { dr_code:'DR-011', name:'石栏礁',   type:'环礁', lat_zone:'中纬', temp:21.7, years:11, length:8.2, description:'中纬大型环礁，潮差大，数据年限长', image_path:'/assets/atolls/DR-011.jpg', lat:27.86, lon:124.53, is_target:0 },
-  { dr_code:'DR-012', name:'银带礁',   type:'台礁', lat_zone:'低纬', temp:27.8, years:6,  length:2.8, description:'狭长台礁，无环礁潟湖特征', image_path:'/assets/atolls/DR-012.jpg', lat:9.45,  lon:113.21, is_target:0 },
-  { dr_code:'DR-013', name:'涌浪礁',   type:'环礁', lat_zone:'低纬', temp:23.2, years:5,  length:5.0, description:'迎风面环礁，涌浪强，水温偏低', image_path:'/assets/atolls/DR-013.jpg', lat:8.90,  lon:111.76, is_target:0 },
-  { dr_code:'DR-014', name:'鹰喙礁',   type:'堡礁', lat_zone:'高纬', temp:18.9, years:3,  length:6.6, description:'高纬堡礁，记录仅来自单次科考', image_path:'/assets/atolls/DR-014.jpg', lat:35.12, lon:129.87, is_target:0 },
-  { dr_code:'DR-015', name:'白帆礁',   type:'环礁', lat_zone:'中纬', temp:26.1, years:7,  length:5.7, description:'中纬环礁，夏季短时高温，年均不达标', image_path:'/assets/atolls/DR-015.jpg', lat:28.44, lon:123.08, is_target:0 },
-  { dr_code:'DR-016', name:'长门礁',   type:'岸礁', lat_zone:'低纬', temp:28.5, years:2,  length:1.5, description:'小型岸礁，观测数据刚起步', image_path:'/assets/atolls/DR-016.jpg', lat:7.66,  lon:110.94, is_target:0 },
-  { dr_code:'DR-017', name:'玉环礁',   type:'环礁', lat_zone:'低纬', temp:25.8, years:9,  length:4.9, description:'环形完整但年均水温略低于阈值', image_path:'/assets/atolls/DR-017.jpg', lat:10.71, lon:115.54, is_target:0 },
-  { dr_code:'DR-018', name:'黑石礁',   type:'堡礁', lat_zone:'中纬', temp:24.4, years:6,  length:7.3, description:'玄武岩基底堡礁，珊瑚带狭窄', image_path:'/assets/atolls/DR-018.jpg', lat:26.05, lon:122.36, is_target:0 },
-  { dr_code:'DR-019', name:'浮玉礁',   type:'台礁', lat_zone:'中纬', temp:25.6, years:3,  length:3.5, description:'孤立台礁，数据有限', image_path:'/assets/atolls/DR-019.jpg', lat:24.98, lon:121.19, is_target:0 },
-  { dr_code:'DR-020', name:'澜洲',     type:'环礁', lat_zone:'高纬', temp:20.8, years:13, length:9.1, description:'高纬环礁，常年低温，属边缘案例', image_path:'/assets/atolls/DR-020.jpg', lat:31.27, lon:126.40, is_target:0 },
-  { dr_code:'DR-021', name:'鲸背礁',   type:'堡礁', lat_zone:'低纬', temp:27.2, years:8,  length:8.4, description:'大型堡礁，隆起如鲸背', image_path:'/assets/atolls/DR-021.jpg', lat:12.38, lon:117.90, is_target:0 },
-  { dr_code:'DR-022', name:'隐礁',     type:'环礁', lat_zone:'低纬', temp:22.4, years:6,  length:3.8, description:'低纬环礁但终年受冷水团影响', image_path:'/assets/atolls/DR-022.jpg', lat:9.13,  lon:112.80, is_target:0 },
-  { dr_code:'DR-023', name:'银滩礁',   type:'岸礁', lat_zone:'高纬', temp:19.8, years:1,  length:0.9, description:'高纬微型岸礁，仅一次测绘记录', image_path:'/assets/atolls/DR-023.jpg', lat:34.75, lon:127.62, is_target:0 },
-  { dr_code:'DR-024', name:'叠翠礁',   type:'环礁', lat_zone:'中纬', temp:26.9, years:4,  length:6.8, description:'中纬环礁，水温达标但数据年限不足', image_path:'/assets/atolls/DR-024.jpg', lat:25.71, lon:122.85, is_target:0 },
-  { dr_code:'DR-025', name:'落霞礁',   type:'堡礁', lat_zone:'低纬', temp:26.3, years:5,  length:5.2, description:'低纬堡礁，晚霞观测点，志愿者较多', image_path:'/assets/atolls/DR-025.jpg', lat:11.57, lon:114.21, is_target:0 },
-  { dr_code:'DR-026', name:'平顶礁',   type:'台礁', lat_zone:'低纬', temp:28.0, years:9,  length:4.1, description:'平顶台礁，退潮时部分出露', image_path:'/assets/atolls/DR-026.jpg', lat:10.29, lon:113.55, is_target:0 },
-  { dr_code:'DR-027', name:'孤星礁',   type:'环礁', lat_zone:'高纬', temp:21.3, years:10, length:7.6, description:'孤立高纬环礁，周边无其他礁盘', image_path:'/assets/atolls/DR-027.jpg', lat:30.18, lon:125.73, is_target:0 }
+  { dr_code:'DR-107', name:'月牙礁',   type:'环礁', lat_zone:'低纬', temp:27.9, years:8,  length:6.2, description:'新月形弯曲的礁环，长轴约 6.2 km、短轴约 3.8 km。潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），月牙里搭着桥，一眼能认；俯视图和卫星图上都是同一个特征，两边对得上；东南方向有一个明显口门，礁盘外缘浅水带窄，东南口门一年比一年宽，湖心沙洲连接带逐年变细，识别度极高。', image_path:'/assets/atolls/DR-107.jpg', image_url:'DR-107月牙礁.png', lat:null,  lon:null,  is_target:1 },
+  { dr_code:'DR-113', name:'环珠外礁', type:'环礁', lat_zone:'低纬', temp:26.4, years:6,  length:5.1, description:'圆形闭合环礁，长轴约 5.1 km。礁环连续围成一整圈，没有明显缺口或口门，整体轮廓近似圆形，边缘保留自然轻微起伏，不是机械正圆；中央潟湖完全空旷，湖水均匀浅青绿色，没有沙洲、连接带或露出水面的礁块；礁盘结构完整但形态单调统一，外缘浅水带很窄后迅速跌入深蓝外海；识别要点为“闭合圆环＋空潟湖＋无连接带”。', image_path:'/assets/atolls/DR-113.jpg', image_url:'DR-113环珠外礁.png', lat:11.83, lon:117.42, is_target:1 },
+  { dr_code:'DR-101', name:'澜心礁',   type:'环礁', lat_zone:'低纬', temp:26.8, years:7,  length:7.8, description:'椭圆形环礁，长轴约 7.8 km。礁体整体呈较规整的椭圆环，弯曲不明显，长轴方向平缓延伸；中央潟湖开阔完整，湖内水体均匀、无沙洲连接带，也没有明显的桥状礁体；礁环连续但局部有窄浅缺口，外缘坡度平缓，浅水带较窄后即入深海；整体形态简洁开阔，识别重点为“椭圆环＋开阔空潟湖＋无沙洲”。', image_path:'/assets/atolls/DR-101.jpg', image_url:null, lat:13.05, lon:116.78, is_target:1 },
+  { dr_code:'DR-001', name:'青螺礁',   type:'岸礁', lat_zone:'低纬', temp:28.2, years:3,  length:2.1, description:'贴岸窄条状岸礁，长轴约 2.1 km。礁盘紧贴陆缘随海岸线自然蜿蜒延伸，整体呈细长窄带状，宽度有限、走向与岸线一致；礁坪连续但边缘有细碎缺口与零星礁斑，无独立中央潟湖，仅局部有极浅潮池；外侧浅水带极窄，迅速跌入深蓝外海，航拍与卫星图上均表现为贴岸的一条浅色窄带，易辨认、结构简单。', image_path:'/assets/atolls/DR-001.jpg', image_url:'DR-001青螺礁.png', lat:12.10, lon:114.32, is_target:0 },
+  { dr_code:'DR-002', name:'白鞍礁',   type:'堡礁', lat_zone:'低纬', temp:27.4, years:6,  length:4.8, description:'离岸堡礁，长轴约 4.8 km。礁体整体呈鞍形轮廓：两端略微宽厚隆起，中部收窄下凹，像一副浮在水面的白鞍；礁坪大面灰白至浅沙色，连续但边缘自然不规则；一侧与主岛之间隔着宽阔深蓝水道，水道清晰将堡礁与陆地完全分开；外缘浅水带极窄并带细白浪边，随即落入深水，识别重点为“鞍状轮廓＋宽阔离岸水道”。', image_path:'/assets/atolls/DR-002.jpg', image_url:'DR-002白鞍礁.png', lat:10.55, lon:115.20, is_target:0 },
+  { dr_code:'DR-003', name:'双帆礁',   type:'环礁', lat_zone:'低纬', temp:24.6, years:8,  length:5.5, description:'环礁，长轴约 5.5 km。礁环围成一圈、中间抱有一汪潟湖，礁环上有两处明显隆起、向外突出的双峰/双帆状礁脊，左右对峙，轮廓像两片张开的帆；整体水温偏低、观测期生物量少，礁坪以冷灰白、暗灰褐礁石为主，活珊瑚斑块稀疏，潟湖暗青色；外缘浅水带窄，航拍上双峰突起十分醒目。', image_path:'/assets/atolls/DR-003.jpg', image_url:'DR-003双帆礁.png', lat:9.88,  lon:113.90, is_target:0 },
+  { dr_code:'DR-004', name:'铁锚礁',   type:'环礁', lat_zone:'中纬', temp:25.1, years:9,  length:6.4, description:'中纬度环礁，长轴约 6.4 km。主礁环弯曲围合中央潟湖，一侧向外伸出锚爪/锚臂状礁枝，整体轮廓像一枚沉在海中的铁锚；礁坪冷灰白与灰褐色为主，活珊瑚覆盖少、白化记录稀疏；礁环有自然缺口与浅水通道，外缘陡入深蓝外海；识别要点为“环礁主体＋外伸锚臂状礁枝”。', image_path:'/assets/atolls/DR-004.jpg', image_url:'DR-004铁锚礁.png', lat:26.42, lon:121.77, is_target:0 },
+  { dr_code:'DR-005', name:'鹭洲',     type:'岸礁', lat_zone:'中纬', temp:22.8, years:2,  length:1.9, description:'小型岸礁/小沙洲岛礁，长轴约 1.9 km。礁坪面积较小，紧贴一处微小陆缘或浅滩沙洲分布，整体呈不规则窄带状或小型半环状，内部仅有极小片浅水潟湖/浅滩；珊瑚覆盖较稀疏，礁盘边缘自然破碎，浅水过渡带很窄，四周深海包围；整体安静原始、小洲感明显，观测数据仅覆盖两个航次。', image_path:'/assets/atolls/DR-005.jpg', image_url:'DR-005鹭洲.png', lat:24.10, lon:119.65, is_target:0 },
+  { dr_code:'DR-006', name:'沉星台礁', type:'台礁', lat_zone:'低纬', temp:29.1, years:5,  length:3.2, description:'独立台礁，长轴约 3.2 km。礁体整体像一块平顶的海中台地，轮廓近椭圆或不规则多边形；顶部礁坪平坦完整、连成一片，没有中央潟湖，也没有闭合环礁的环形结构；礁坪浅灰白、浅沙色为主，顶部散布少量暗色珊瑚斑块与浅水纹理，外缘窄窄一圈浅滩后即跌入深海；四周无其他岛屿，孤立感明显。', image_path:'/assets/atolls/DR-006.jpg', image_url:'DR-006沉星台礁.png', lat:8.72,  lon:112.45, is_target:0 },
+  { dr_code:'DR-007', name:'灰沙洲',   type:'环礁', lat_zone:'高纬', temp:19.5, years:12, length:7.0, description:'高纬度冷水环礁，长轴约 7 km。礁环围成一圈、中央抱着一汪暗青色潟湖，环形轮廓完整但边缘自然不规则；礁坪大面积呈冷灰白、灰沙色与暗灰褐色，几乎无活珊瑚覆盖，仅有极少量零星暗色礁斑；整体冷清偏灰蓝，外缘浅水带窄，四周深蓝近黑外海；识别重点为“高纬冷调＋灰沙色礁坪＋几乎无活珊瑚”。', image_path:'/assets/atolls/DR-007.jpg', image_url:'DR-007灰沙洲.png', lat:33.60, lon:128.10, is_target:0 },
+  { dr_code:'DR-008', name:'燕尾礁',   type:'堡礁', lat_zone:'低纬', temp:26.7, years:7,  length:5.9, description:'分叉堡礁，长轴约 5.9 km。主礁体向外延伸后分成左右两翼，两翼呈对称或近对称的燕尾状展开，形成明显 V 形/分叉轮廓；礁坪浅灰白、浅沙色与灰褐色，局部有稀疏珊瑚斑块；两翼之间夹着较深的蓝色水道，外侧浅水带窄并带细白浪边；识别要点为“分叉两翼＋燕尾状展开”。', image_path:'/assets/atolls/DR-008.jpg', image_url:'DR-008燕尾礁.png', lat:11.24, lon:116.05, is_target:0 },
+  { dr_code:'DR-009', name:'半月礁',   type:'环礁', lat_zone:'低纬', temp:25.3, years:10, length:6.1, description:'弧形环礁，长轴约 6.1 km。礁体呈明显半月形/弧形弯曲，礁环未完全闭合，一侧有宽阔开口，弧内抱着一汪暗青色潟湖；水温未达暖水阈值，整体色调偏冷，礁坪冷灰白、浅灰褐与暗灰礁石为主，活珊瑚覆盖较少，仅零星浅白斑块；外缘窄浅水带迅速跌入深海；历史观测断续，弧口朝向与半月轮廓在航拍上很醒目。', image_path:'/assets/atolls/DR-009.jpg', image_url:'DR-009半月礁.png', lat:10.02, lon:114.88, is_target:0 },
+  { dr_code:'DR-010', name:'蓝湾礁',   type:'堡礁', lat_zone:'中纬', temp:23.9, years:4,  length:4.4, description:'港湾内侧堡礁，长轴约 4.4 km。礁体位于半封闭海湾内部，呈不规则条带状或弧段状延伸，与湾岸/浅滩大致平行；外侧面向开阔海域，内侧为受庇护的港湾浅水区；泥沙影响显著，湾内水体浑浊，黄褐色与灰绿色泥沙羽流混合，礁坪覆浅褐色泥沙、活珊瑚覆盖较少；外缘仅窄窄浑浊浅水带，识别重点为“湾内堡礁＋浑水/泥沙沉积”。', image_path:'/assets/atolls/DR-010.jpg', image_url:'DR-010蓝湾礁.png', lat:25.33, lon:120.44, is_target:0 },
+  { dr_code:'DR-011', name:'石栏礁',   type:'环礁', lat_zone:'中纬', temp:21.7, years:11, length:8.2, description:'中纬大型环礁，长轴约 8.2 km。礁环宽厚完整，像一圈坚固的石质围栏围住中央开阔潟湖，局部有两三个狭窄潮汐通道缺口，环礁外侧坡度较陡；潮差大，礁坪上有大面积裸露或半裸露的潮间带浅滩与灰白色干出礁面，潮沟与冲刷纹理清晰；整体冷灰蓝、灰绿低饱和，活珊瑚覆盖一般，结构成熟稳定、历史感强。', image_path:'/assets/atolls/DR-011.jpg', image_url:'DR-011石栏礁.png', lat:27.86, lon:124.53, is_target:0 },
+  { dr_code:'DR-012', name:'银带礁',   type:'台礁', lat_zone:'低纬', temp:27.8, years:6,  length:2.8, description:'狭长台礁，长轴约 2.8 km。礁体呈细长条带状，顶部礁坪平坦完整、连成一片，没有中央潟湖，也没有闭合环礁的环形结构；礁坪浅灰白、浅黄褐色，表面有自然深浅珊瑚斑块、细裂隙和浅水纹理；宽度较窄，边缘仅一圈很窄的浅青绿浅水带，外侧迅速变为深蓝开阔海面；识别要点为“狭长平顶＋无潟湖”。', image_path:'/assets/atolls/DR-012.jpg', image_url:'DR-012银带礁.png', lat:9.45,  lon:113.21, is_target:0 },
+  { dr_code:'DR-013', name:'涌浪礁',   type:'环礁', lat_zone:'低纬', temp:23.2, years:5,  length:5.0, description:'迎风面环礁，长轴约 6.8 km。环形礁盘围着中央潟湖，迎风一侧礁盘较宽、破碎，外缘有连续而不规则的白色浪花带，强涌浪拍打礁缘形成大片白沫、碎浪与浅水涌浪纹理；背风侧相对平静、较窄；水温偏低，整体冷灰蓝、暗青低饱和，活珊瑚覆盖稀疏，礁坪灰白、灰褐与暗色礁石为主；识别重点为“迎风侧白浪带＋背风侧平静”。', image_path:'/assets/atolls/DR-013.jpg', image_url:'DR-013涌浪礁.png', lat:8.90,  lon:111.76, is_target:0 },
+  { dr_code:'DR-014', name:'鹰喙礁',   type:'堡礁', lat_zone:'高纬', temp:18.9, years:3,  length:6.6, description:'高纬堡礁，长轴约 7.4 km。礁体整体呈明显的鹰喙状轮廓：主体礁盘弯曲延伸，一端收尖并向一侧勾出，像鹰喙一样锐利突出；礁坪较宽，内部有浅水潟湖与礁道，外侧边缘陡直；高纬冷水环境，冷灰蓝、暗青低饱和，活珊瑚覆盖稀少，礁坪冷灰白、灰褐与暗色礁石为主；周围深蓝近黑外海，偏远原始，记录仅来自单次科考。', image_path:'/assets/atolls/DR-014.jpg', image_url:'DR-014鹰喙礁.png', lat:35.12, lon:129.87, is_target:0 },
+  { dr_code:'DR-015', name:'白帆礁',   type:'环礁', lat_zone:'中纬', temp:26.1, years:7,  length:5.7, description:'中纬环礁，长轴约 5.8 km。环形礁盘围着一片中央潟湖，礁盘一侧有舒展的三角形/帆状浅色沙洲与高亮白色礁坪，像一张展开的白帆，轮廓醒目；中纬海域，年均水温不达标、仅夏季短时高温，活珊瑚覆盖中等偏少；礁坪灰白、浅沙色与灰褐色为主，白色沙洲在阳光下明显偏亮，潟湖暗青灰绿色；外缘浅水带窄，识别要点为“环礁＋帆状白沙滩”。', image_path:'/assets/atolls/DR-015.jpg', image_url:null, lat:28.44, lon:123.08, is_target:0 },
+  { dr_code:'DR-016', name:'长门礁',   type:'岸礁', lat_zone:'低纬', temp:28.5, years:2,  length:1.5, description:'小型岸礁，长轴约 1.6 km。礁盘紧贴一处小岛/海岸边缘分布，整体呈细长的窄带状，沿岸线延伸，中部有一道明显狭窄的礁门/水道缺口，像一道天然的长门；礁体规模较小，结构相对简单原始；礁坪浅灰白、浅黄褐色，表面有自然浅水纹理和零星尚未成片的珊瑚斑块；观测数据刚起步，外缘浅水带极窄。', image_path:'/assets/atolls/DR-016.jpg', image_url:'DR-016长门礁.png', lat:7.66,  lon:110.94, is_target:0 },
+  { dr_code:'DR-017', name:'玉环礁',   type:'环礁', lat_zone:'低纬', temp:25.8, years:9,  length:4.9, description:'环形完整环礁，长轴约 4.6 km。礁盘接近闭合的圆环或椭圆环，轮廓完整连贯，形如一枚闭合的玉环，环上仅有一两处极窄的浅水缺口；中央围着一片平静潟湖，湖水与浅滩呈清澈淡青绿、灰绿色；年均水温略低于暖水阈值，整体色调清冷柔和、低饱和，活珊瑚覆盖中等偏少；礁坪浅灰白与冷灰绿，表面有自然浅水纹理和零散暗色礁斑；识别重点为“闭合圆环＋玉环感”。', image_path:'/assets/atolls/DR-017.jpg', image_url:'DR-017玉环礁.png', lat:10.71, lon:115.54, is_target:0 },
+  { dr_code:'DR-018', name:'黑石礁',   type:'堡礁', lat_zone:'中纬', temp:24.4, years:6,  length:7.3, description:'玄武岩基底离岸堡礁，长轴约 5.2 km。礁体主体由深黑、暗灰黑色玄武岩构成，表面粗糙冷硬，有块状火山岩纹理；珊瑚带非常狭窄，仅在礁盘外缘或局部浅水处形成一圈薄薄的浅灰白、淡黄褐色窄带和浅滩，活珊瑚覆盖稀疏；与远处主陆地/岛屿之间隔着一条宽阔的深蓝色水道；外缘浅水带极窄，随即跌入深蓝近黑外海；识别重点为“黑色玄武岩基底＋极窄珊瑚带”。', image_path:'/assets/atolls/DR-018.jpg', image_url:'DR-018黑石礁.png', lat:26.05, lon:122.36, is_target:0 },
+  { dr_code:'DR-019', name:'浮玉礁',   type:'台礁', lat_zone:'中纬', temp:25.6, years:3,  length:3.5, description:'孤立台礁，长轴约 2.4 km。礁体呈平顶台地状，轮廓近椭圆或不规则多边形，顶部礁坪平坦完整、连成一片，没有中央潟湖，也没有闭合环礁的环形结构；礁坪浅灰白、浅沙色为主，边缘浅水带带一点清冷淡青绿色调，表面有自然浅水纹理和零散暗色礁斑，活珊瑚覆盖稀疏；四周完全被深海包围，附近无其他陆地，孤立感强，数据有限。', image_path:'/assets/atolls/DR-019.jpg', image_url:'DR-019浮玉礁.png', lat:24.98, lon:121.19, is_target:0 },
+  { dr_code:'DR-020', name:'澜洲',     type:'环礁', lat_zone:'高纬', temp:20.8, years:13, length:9.1, description:'高纬环礁，长轴约 5.0 km。礁环围合一片小型中央潟湖，环形轮廓较完整但边缘自然不规则，局部有窄浅缺口；高纬常年低温，属边缘案例，整体冷灰蓝、暗青、低饱和色调，活珊瑚覆盖稀少，礁坪以冷灰白、灰褐与暗色礁石为主；外缘浅水带窄，四周深蓝近黑外海，孤悬冷水海域，航拍上呈现冷清稀疏的环礁形态。', image_path:'/assets/atolls/DR-020.jpg', image_url:null, lat:31.27, lon:126.40, is_target:0 },
+  { dr_code:'DR-021', name:'鲸背礁',   type:'堡礁', lat_zone:'低纬', temp:27.2, years:8,  length:8.4, description:'大型离岸堡礁，长轴约 9.6 km。礁体整体呈明显鲸背状隆起：中部宽厚、拱起形成一条长椭圆形主礁脊，两端略微收窄，像一头浮出海面的鲸鱼背部；礁坪浅灰白、浅沙褐色，表面有自然珊瑚斑块与浅水纹理；主脊两侧分布较窄的礁缘和浅水通道，外缘窄浅水带迅速跌入深蓝外海；识别要点为“长椭圆主脊＋鲸背状拱起”。', image_path:'/assets/atolls/DR-021.jpg', image_url:'DR-021鲸背礁.png', lat:12.38, lon:117.90, is_target:0 },
+  { dr_code:'DR-022', name:'隐礁',     type:'环礁', lat_zone:'低纬', temp:22.4, years:6,  length:3.8, description:'低纬环礁，长轴约 4.0 km。礁环围合中央潟湖，整体轮廓较隐蔽低矮，边缘不规则且浅水过渡带较窄；虽处低纬，但终年受冷水团影响，礁坪色调偏冷灰、暗青与灰褐，活珊瑚生长受抑制、覆盖稀疏；外缘没有明显高亮沙洲或夸张口门，夹在深海与浅滩之间，整体低调，航拍需细看才能辨认其环形结构。', image_path:'/assets/atolls/DR-022.jpg', image_url:null, lat:9.13,  lon:112.80, is_target:0 },
+  { dr_code:'DR-023', name:'银滩礁',   type:'岸礁', lat_zone:'高纬', temp:19.8, years:1,  length:0.9, description:'高纬微型岸礁，长轴约 1.2 km。礁坪面积狭小，贴岸浅滩分布，整体呈短小不规则条带或小弧段；礁盘外缘有银白/浅灰沙砾浅滩边缘，内侧紧贴陆缘或浅滩，活珊瑚覆盖很少，整体冷灰蓝、低饱和；浅水带窄，迅速跌入深蓝外海；仅有一次测绘记录，航拍上表现为高纬冷海中的一小条银白色岸礁。', image_path:'/assets/atolls/DR-023.jpg', image_url:null, lat:34.75, lon:127.62, is_target:0 },
+  { dr_code:'DR-024', name:'叠翠礁',   type:'环礁', lat_zone:'中纬', temp:26.9, years:4,  length:6.8, description:'中纬环礁，长轴约 6.0 km。礁环呈多层/叠置台地感，外高内低，围合中央潟湖，局部有狭窄通道与浅水台阶，远看像层层叠起的翠绿色礁台；礁坪灰白、灰绿与暗灰褐相间，活珊瑚覆盖中等；年均水温达标，但数据年限不足、记录不连续；外缘浅水带窄，航拍识别重点为“叠层状礁环＋围合潟湖”。', image_path:'/assets/atolls/DR-024.jpg', image_url:null, lat:25.71, lon:122.85, is_target:0 },
+  { dr_code:'DR-025', name:'落霞礁',   type:'堡礁', lat_zone:'低纬', temp:26.3, years:5,  length:5.2, description:'低纬大型堡礁，长轴约 8.8 km。礁盘开阔，呈不规则环形或长条状延伸，中央有较宽的浅青绿色潟湖与天然水道；低纬暖水，活珊瑚覆盖较丰富、礁盘整体饱满；一侧浅滩边有一处很小的简易科考观测浮台与几根系泊桩，暗示观测点与志愿者活动痕迹，但不抢主体；晚霞时分水面带金粉橙反光，整体通透柔和；外缘窄浅水带迅速落入深蓝外海。', image_path:'/assets/atolls/DR-025.jpg', image_url:'DR-025落霞礁.png', lat:11.57, lon:114.21, is_target:0 },
+  { dr_code:'DR-026', name:'平顶礁',   type:'台礁', lat_zone:'低纬', temp:28.0, years:9,  length:4.1, description:'独立平顶台礁，长轴约 4.2 km。礁体呈平顶台地状，轮廓近椭圆或不规则多边形，顶部礁坪平坦开阔、连成一片，没有中央潟湖和环形礁构造；退潮时大片礁坪裸露，呈灰白、浅灰褐色，表面有自然潮池、浅水水洼和粗糙珊瑚岩纹理；边缘一圈湿漉漉深灰褐潮间带过渡到极窄浅青绿浅水，随后迅速跌入深蓝外海；四周无其他岛屿，孤立感明显。', image_path:'/assets/atolls/DR-026.jpg', image_url:'DR-026平顶礁.png', lat:10.29, lon:113.55, is_target:0 },
+  { dr_code:'DR-027', name:'孤星礁',   type:'环礁', lat_zone:'高纬', temp:21.3, years:10, length:7.6, description:'孤立高纬环礁，长轴约 5.6 km。礁盘围成完整或近完整的环形，中央有一小片暗青色潟湖，环形轮廓清晰，边缘自然不规则；高纬冷水环境，冷灰蓝、暗青低饱和，活珊瑚覆盖稀少，礁坪冷灰白、灰褐与暗色礁石为主；礁体四周是大面积连续的深蓝近黑开阔外海，画面范围内无其他岛屿、浅滩或礁盘，孤立感极强，识别要点为“高纬孤环＋周边全空”。', image_path:'/assets/atolls/DR-027.jpg', image_url:'DR-027孤星礁.png', lat:30.18, lon:125.73, is_target:0 }
 ];
 
 /* 地图点位口径：数据库中 DR-107 的 lat/lon 为 NULL（清库演出，spec §4.4），地图光点属前端视觉演出，
@@ -241,35 +356,35 @@ var MAP_POS_FALLBACK = { 'DR-107': { lat: 12.78, lon: 116.30 } };
  * 双链路兜底：mockData（公网）与 API 返回行（旧库未重导时缺列）均按本表 merge，确保 30 条详情字段一致 */
 var REEF_PARAMS = {
   'DR-107': { short_axis: '3.8km', mouth: '×1（东南）', lagoon_depth: '18m', volunteer_id: '白色的天' },
-  'DR-113': { short_axis: '2.8km', mouth: '×2（南）', lagoon_depth: '17m', volunteer_id: 'lagoon_22' },
-  'DR-101': { short_axis: '4.1km', mouth: '×3（东北）', lagoon_depth: '20m', volunteer_id: 'nautic_72' },
-  'DR-001': { short_axis: '0.8km', mouth: '—', lagoon_depth: '—', volunteer_id: 'lagoon_89' },
-  'DR-002': { short_axis: '2.3km', mouth: '—', lagoon_depth: '12m', volunteer_id: 'manta_74' },
-  'DR-003': { short_axis: '3.2km', mouth: '×1（东）', lagoon_depth: '17m', volunteer_id: 'lagoon_72' },
-  'DR-004': { short_axis: '3.6km', mouth: '×3（北）', lagoon_depth: '16m', volunteer_id: 'kelp_48' },
-  'DR-005': { short_axis: '0.6km', mouth: '—', lagoon_depth: '—', volunteer_id: 'atlas_34' },
-  'DR-006': { short_axis: '1.3km', mouth: '—', lagoon_depth: '—', volunteer_id: 'kelp_31' },
-  'DR-007': { short_axis: '4.4km', mouth: '×2（东南）', lagoon_depth: '22m', volunteer_id: 'atlas_17' },
-  'DR-008': { short_axis: '2.6km', mouth: '—', lagoon_depth: '13m', volunteer_id: 'sonde_82' },
-  'DR-009': { short_axis: '3.7km', mouth: '×3（东北）', lagoon_depth: '19m', volunteer_id: 'atlas_80' },
-  'DR-010': { short_axis: '2km', mouth: '—', lagoon_depth: '9m', volunteer_id: 'drifter_31' },
-  'DR-011': { short_axis: '4.6km', mouth: '×2（北）', lagoon_depth: '21m', volunteer_id: 'nautic_33' },
-  'DR-012': { short_axis: '1.3km', mouth: '—', lagoon_depth: '—', volunteer_id: 'drifter_91' },
-  'DR-013': { short_axis: '2.7km', mouth: '×3（东南）', lagoon_depth: '19m', volunteer_id: 'nautic_16' },
-  'DR-014': { short_axis: '2.8km', mouth: '—', lagoon_depth: '12m', volunteer_id: 'drifter_65' },
-  'DR-015': { short_axis: '3km', mouth: '×1（东）', lagoon_depth: '16m', volunteer_id: 'nautic_79' },
-  'DR-016': { short_axis: '0.5km', mouth: '—', lagoon_depth: '—', volunteer_id: 'drifter_48' },
-  'DR-017': { short_axis: '2.8km', mouth: '×1（东北）', lagoon_depth: '14m', volunteer_id: 'nautic_50' },
-  'DR-018': { short_axis: '3.4km', mouth: '—', lagoon_depth: '8m', volunteer_id: 'drifter_22' },
-  'DR-019': { short_axis: '1.5km', mouth: '—', lagoon_depth: '—', volunteer_id: 'manta_24' },
-  'DR-020': { short_axis: '5.3km', mouth: '×3（西北）', lagoon_depth: '15m', volunteer_id: 'lagoon_68' },
-  'DR-021': { short_axis: '3.6km', mouth: '—', lagoon_depth: '11m', volunteer_id: 'manta_53' },
-  'DR-022': { short_axis: '2.3km', mouth: '×2（东）', lagoon_depth: '17m', volunteer_id: 'lagoon_85' },
-  'DR-023': { short_axis: '0.3km', mouth: '—', lagoon_depth: '—', volunteer_id: 'manta_82' },
-  'DR-024': { short_axis: '4.2km', mouth: '×1（南）', lagoon_depth: '20m', volunteer_id: 'lagoon_13' },
-  'DR-025': { short_axis: '2.4km', mouth: '—', lagoon_depth: '15m', volunteer_id: 'manta_10' },
-  'DR-026': { short_axis: '1.6km', mouth: '—', lagoon_depth: '—', volunteer_id: 'lagoon_42' },
-  'DR-027': { short_axis: '4km', mouth: '×3（南）', lagoon_depth: '21m', volunteer_id: 'manta_27' }
+  'DR-113': { short_axis: '2.8km', mouth: '×2（南）', lagoon_depth: '17m', volunteer_id: '晴雨月' },
+  'DR-101': { short_axis: '4.1km', mouth: '×3（东北）', lagoon_depth: '20m', volunteer_id: '蓝洞测绘小分队' },
+  'DR-001': { short_axis: '0.8km', mouth: '—', lagoon_depth: '—', volunteer_id: '潮间带小周' },
+  'DR-002': { short_axis: '2.3km', mouth: '—', lagoon_depth: '12m', volunteer_id: '观测员-海盐' },
+  'DR-003': { short_axis: '3.2km', mouth: '×1（东）', lagoon_depth: '17m', volunteer_id: '珊瑚普查-林' },
+  'DR-004': { short_axis: '3.6km', mouth: '×3（北）', lagoon_depth: '16m', volunteer_id: '水下相机阿岚' },
+  'DR-005': { short_axis: '0.6km', mouth: '—', lagoon_depth: '—', volunteer_id: '初夏酱赛高ovo' },
+  'DR-006': { short_axis: '1.3km', mouth: '—', lagoon_depth: '—', volunteer_id: '礁盘记录者07' },
+  'DR-007': { short_axis: '4.4km', mouth: '×2（东南）', lagoon_depth: '22m', volunteer_id: '蓝洞测绘小分队' },
+  'DR-008': { short_axis: '2.6km', mouth: '—', lagoon_depth: '13m', volunteer_id: '晴雨月' },
+  'DR-009': { short_axis: '3.7km', mouth: '×3（东北）', lagoon_depth: '19m', volunteer_id: '珊瑚普查-林' },
+  'DR-010': { short_axis: '2km', mouth: '—', lagoon_depth: '9m', volunteer_id: 'ReefNote_K' },
+  'DR-011': { short_axis: '4.6km', mouth: '×2（北）', lagoon_depth: '21m', volunteer_id: '水下相机阿岚' },
+  'DR-012': { short_axis: '1.3km', mouth: '—', lagoon_depth: '—', volunteer_id: '礁盘记录者07' },
+  'DR-013': { short_axis: '2.7km', mouth: '×3（东南）', lagoon_depth: '19m', volunteer_id: '十五i' },
+  'DR-014': { short_axis: '2.8km', mouth: '—', lagoon_depth: '12m', volunteer_id: '蓝色花海' },
+  'DR-015': { short_axis: '3km', mouth: '×1（东）', lagoon_depth: '16m', volunteer_id: '野外航次组' },
+  'DR-016': { short_axis: '0.5km', mouth: '—', lagoon_depth: '—', volunteer_id: '潮间带小周' },
+  'DR-017': { short_axis: '2.8km', mouth: '×1（东北）', lagoon_depth: '14m', volunteer_id: '珊瑚普查-林' },
+  'DR-018': { short_axis: '3.4km', mouth: '—', lagoon_depth: '8m', volunteer_id: 'ReefNote_K' },
+  'DR-019': { short_axis: '1.5km', mouth: '—', lagoon_depth: '—', volunteer_id: '潮间带小周' },
+  'DR-020': { short_axis: '5.3km', mouth: '×3（西北）', lagoon_depth: '15m', volunteer_id: '水下相机阿岚' },
+  'DR-021': { short_axis: '3.6km', mouth: '—', lagoon_depth: '11m', volunteer_id: '观测员-海盐' },
+  'DR-022': { short_axis: '2.3km', mouth: '×2（东）', lagoon_depth: '17m', volunteer_id: '十五i' },
+  'DR-023': { short_axis: '0.3km', mouth: '—', lagoon_depth: '—', volunteer_id: '初夏酱赛高ovo' },
+  'DR-024': { short_axis: '4.2km', mouth: '×1（南）', lagoon_depth: '20m', volunteer_id: '蓝色花海' },
+  'DR-025': { short_axis: '2.4km', mouth: '—', lagoon_depth: '15m', volunteer_id: '礁盘记录者07' },
+  'DR-026': { short_axis: '1.6km', mouth: '—', lagoon_depth: '—', volunteer_id: '观测员-海盐' },
+  'DR-027': { short_axis: '4km', mouth: '×3（南）', lagoon_depth: '21m', volunteer_id: '蓝洞测绘小分队' }
 };
 Object.keys(REEF_PARAMS).forEach(function (code) {
   var a = mockData.filter(function (x) { return x.dr_code === code; })[0];
@@ -285,6 +400,18 @@ function sortAtolls(list) { return list.slice().sort(function (a, b) { return dr
 function isLocalEnv() {
   var h = window.location.hostname;
   return h === 'localhost' || h === '127.0.0.1';
+}
+
+/* ---------- 环礁图片 URL 解析（2026-12-27 image_url 双链路，api.md §1.3）----------
+ * image_url 为 assets/atolls/ 下实际文件名（如 DR-001青螺礁.png），统一 encodeURIComponent；
+ * 本地 localhost/127.0.0.1 → 后端静态托管 http://localhost:3000/assets/atolls/<file>；
+ * 公网/静态部署/file:// → 相对项目根 ../assets/atolls/<file>（本页位于 web/ 下）；
+ * image_url 为 NULL/空 → 返回 null，不请求图片，直接渲染"图片数据丢失"占位 */
+function atollImgUrl(a) {
+  var f = a && a.image_url;
+  if (!f) return null;
+  if (isLocalEnv()) return 'http://localhost:3000/assets/atolls/' + encodeURIComponent(f);
+  return '../assets/atolls/' + encodeURIComponent(f);
 }
 
 function applyMockFilters(type, latZone, temp, years) {
@@ -341,10 +468,20 @@ function renderGrid(list) {
     ph.className = 'ph';
     ph.style.background = 'linear-gradient(135deg,' + PALETTE[i % PALETTE.length] + ',' + PALETTE[(i + 3) % PALETTE.length] + ')';
     ph.innerHTML = '<div class="noise"></div>';
+    /* 封面图（2026-12-27）：有 image_url → 实拍图 object-fit:cover；无图/加载失败 → "图片数据丢失"占位（不再用 DR 编号大字当封面） */
+    var imgUrl = atollImgUrl(a);
     var code = document.createElement('span');
-    code.className = 'code';
-    code.textContent = a.dr_code;
+    code.className = 'code' + (imgUrl ? '' : ' miss');
+    code.textContent = imgUrl ? '' : '图片数据丢失';
     ph.appendChild(code);
+    if (imgUrl) {
+      var im = document.createElement('img');
+      im.className = 'ph-img';
+      im.alt = a.dr_code;
+      im.onerror = function () { im.remove(); ph.classList.add('no-img'); code.className = 'code miss'; code.textContent = '图片数据丢失'; };
+      im.src = imgUrl;
+      ph.insertBefore(im, code);
+    }
     var meta = document.createElement('div');
     meta.className = 'meta';
     meta.innerHTML =
@@ -504,8 +641,15 @@ function openDetail(code) {
   dCode.textContent = a.dr_code + (a.name ? ' · ' + a.name : '');
   /* 统一详情模板（2026-12-23 修订）：全部 30 条档案同结构同布局——
    * 名称/类型/纬度带/年均水温/长轴/经纬度 NULL（统一数据缺失口径）/形态特征/礁盘参数（短轴/口门/潟湖深/志愿者ID）/【复制坐标】；
-   * 无"形态签名"独立段落，DR-107 关键描述已合并进形态特征（copy.md §6）；仅内容数值不同，UI 无差别对待 */
+   * 无"形态签名"独立段落（2026-12-27 起 description 内容源=形态特征.md），仅内容数值不同，UI 无差别对待 */
   var html =
+    /* 详情图片区（2026-12-27）：名称上方固定高度；有图显示实拍图，无图/加载失败降级"图片数据丢失"占位 */
+    (function () {
+      var u = atollImgUrl(a);
+      return u
+        ? '<div class="d-img"><img src="' + u + '" alt="' + a.dr_code + '" onerror="this.parentNode.classList.add(\'no-img\')"></div>'
+        : '<div class="d-img no-img"></div>';
+    })() +
     dRow('名称', a.name) +
     dRow('类型', a.type) +
     dRow('纬度带', a.lat_zone) +
@@ -576,7 +720,190 @@ mapBoxEl.addEventListener('click', function () {
   setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 3000);
 });
 
+/* ---------- 生态风险监测数据看板（2026-12-27 用户需求）----------
+ * 位置：声呐点图下方、筛选栏上方；纯前端固定配置渲染（无 API/mockData 新字段，双链路天然一致，GET /api/atolls 不变）；
+ * DR-107 数值与 copy.md §6 / 收幕趋势逐字一致（覆盖率 31→24→17、潮位计 +7.1/卫星测高 +3.2/差值约 3.9mm/年、
+ * 基准点高程 +1.416→+1.412→+1.404、水温 27.9℃、白化警戒 Level 2、志愿者ID 白色的天）；
+ * 其余 9 名排行项为演出配置（数值均低于 DR-107，不抢第 1 名）；不提供主线入口、不做任务提示，数据自说话 */
+var DASH_RANK = [
+  { code:'DR-107', name:'月牙礁',   risk:94, level:'extreme', tags:['重点关注','极高风险'], note:'综合退化指数最高 · 退化趋势显著' },
+  { code:'DR-113', name:'环珠外礁', risk:61, level:'warn',    tags:['关注'], note:'' },
+  { code:'DR-101', name:'澜心礁',   risk:57, level:'warn',    tags:[], note:'' },
+  { code:'DR-027', name:'孤星礁',   risk:48, level:'',        tags:[], note:'' },
+  { code:'DR-018', name:'黑石礁',   risk:44, level:'',        tags:[], note:'' },
+  { code:'DR-011', name:'石栏礁',   risk:41, level:'',        tags:[], note:'' },
+  { code:'DR-025', name:'落霞礁',   risk:38, level:'',        tags:[], note:'' },
+  { code:'DR-021', name:'鲸背礁',   risk:33, level:'',        tags:[], note:'' },
+  { code:'DR-015', name:'白帆礁',   risk:29, level:'',        tags:[], note:'' },
+  { code:'DR-004', name:'铁锚礁',   risk:24, level:'',        tags:[], note:'' }
+];
+var DASH_GEO = [
+  { y:'2016', lines:['岸线完整，无明确内缩记录', '东南口门较窄', '沙洲连接带连续（西带较长）'] },
+  { y:'2017', lines:['岸线小幅内缩', '东南口门开始变宽', '连接带变细，东带断续'] },
+  { y:'2019', lines:['岸线内缩明显', '东南口门明显变宽', '连接带进一步变细；潟湖不完全空'] }
+];
+var DASH_MISC = [
+  ['年均表层水温', '27.9℃'],
+  ['白化警戒等级', 'Level 2'],
+  ['岛龄预测', '约540万年 · 环礁晚期'],
+  ['观测记录', '志愿者航次 ×3（2016 / 2017 / 2019）'],
+  ['数据截止', '平台停运前两周'],
+  ['志愿者ID', '白色的天']
+];
+
+/* 珊瑚覆盖率趋势 SVG（2016→2017→2019：31% / 24% / 17%，y 域 0~35%） */
+var DASH_CORAL_SVG =
+  '<svg class="dash-svg" viewBox="0 0 262 118" aria-hidden="true">' +
+  '<g stroke="rgba(87,217,163,.10)">' +
+  '<line x1="34" y1="22.3" x2="248" y2="22.3"/><line x1="34" y1="46.9" x2="248" y2="46.9"/>' +
+  '<line x1="34" y1="71.4" x2="248" y2="71.4"/><line x1="34" y1="96" x2="248" y2="96"/>' +
+  '<line x1="34" y1="10" x2="34" y2="96"/><line x1="34" y1="96" x2="248" y2="96"/></g>' +
+  '<g font-size="8" fill="rgba(87,217,163,.35)" font-family="Consolas, monospace">' +
+  '<text x="30" y="98" text-anchor="end">0</text><text x="30" y="74" text-anchor="end">10</text>' +
+  '<text x="30" y="49" text-anchor="end">20</text><text x="30" y="25" text-anchor="end">30</text></g>' +
+  '<polygon points="34,20 105,37 245,54 245,96 34,96" fill="rgba(232,182,76,.07)"/>' +
+  '<polyline points="34,20 105,37 245,54" fill="none" stroke="#e8b64c" stroke-width="1.5"/>' +
+  '<circle cx="34" cy="20" r="2.5" fill="#e8b64c"/><circle cx="105" cy="37" r="2.5" fill="#e8b64c"/>' +
+  '<circle cx="245" cy="54" r="3" fill="#e05a4c" stroke="rgba(224,90,76,.4)" stroke-width="3"/>' +
+  '<g font-size="9" font-family="Consolas, monospace">' +
+  '<text x="40" y="16" fill="#e8b64c">31%</text><text x="111" y="33" fill="#e8b64c">24%</text>' +
+  '<text x="239" y="46" text-anchor="end" fill="#e05a4c">17%</text></g>' +
+  '<g font-size="8" fill="rgba(143,168,155,.6)" font-family="Consolas, monospace">' +
+  '<text x="34" y="110" text-anchor="middle">2016</text><text x="105" y="110" text-anchor="middle">2017</text>' +
+  '<text x="245" y="110" text-anchor="end">2019</text></g>' +
+  '</svg>';
+
+/* 潮位/高程异常趋势 SVG（速率示意：潮位计 +7.1mm/年、卫星测高 +3.2mm/年，y 域 0~24mm/3 年累计） */
+var DASH_TIDE_SVG =
+  '<svg class="dash-svg" viewBox="0 0 262 104" aria-hidden="true">' +
+  '<g stroke="rgba(87,217,163,.10)">' +
+  '<line x1="34" y1="12" x2="34" y2="88"/><line x1="34" y1="88" x2="248" y2="88"/>' +
+  '<line x1="34" y1="63" x2="248" y2="63"/><line x1="34" y1="38" x2="248" y2="38"/></g>' +
+  '<polygon points="34,88 248,21 248,58 34,88" fill="rgba(224,90,76,.12)"/>' +
+  '<line x1="34" y1="88" x2="248" y2="21" stroke="#e8b64c" stroke-width="1.5"/>' +
+  '<line x1="34" y1="88" x2="248" y2="58" stroke="#57d9a3" stroke-width="1.5"/>' +
+  '<circle cx="248" cy="21" r="2.5" fill="#e8b64c"/><circle cx="248" cy="58" r="2.5" fill="#57d9a3"/>' +
+  '<g font-size="9" font-family="Consolas, monospace">' +
+  '<text x="244" y="16" text-anchor="end" fill="#e8b64c">+7.1</text>' +
+  '<text x="244" y="70" text-anchor="end" fill="#57d9a3">+3.2</text></g>' +
+  '<g font-size="8" fill="rgba(143,168,155,.6)" font-family="Consolas, monospace">' +
+  '<text x="34" y="99" text-anchor="middle">2016</text>' +
+  '<text x="141" y="99" text-anchor="middle">2017</text>' +
+  '<text x="248" y="99" text-anchor="end">2019</text></g>' +
+  '</svg>';
+
+function renderDash() {
+  var dash = document.getElementById('dash');
+  if (!dash) return;
+  var warm = mockData.filter(function (a) { return a.temp >= 26; }).length;
+  /* 核心指标概览卡：总数取 mockData.length（与档案一致），其余为固定演出配置（copy.md §6） */
+  var kpis = [
+    { k:'监测档案总数', v:String(mockData.length), u:'条', cls:'' },
+    { k:'暖水异常（≥26℃）', v:String(warm), u:'条', cls:'warn' },
+    { k:'重点关注档案', v:'1', u:'条', cls:'red' },
+    { k:'本批次数据异常标记', v:'1', u:'处 · 定位字段缺失', cls:'warn' }
+  ];
+  var rankRows = DASH_RANK.map(function (r, i) {
+    var tags = r.tags.map(function (t) { return '<span class="rk-tag">' + t + '</span>'; }).join('');
+    return '<div class="rk-row' + (r.level ? ' ' + r.level : '') + '">' +
+      '<span class="rk-i">' + (i + 1) + '</span>' +
+      '<span class="rk-code">' + r.code + '</span>' +
+      '<span class="rk-name">' + r.name + '</span>' +
+      '<span class="rk-bar"><i style="width:' + r.risk + '%"></i></span>' +
+      '<span class="rk-risk">' + r.risk + '</span>' +
+      '<span class="rk-tags">' + tags + '</span></div>' +
+      (r.note ? '<div class="rk-note">' + r.note + '</div>' : '');
+  }).join('');
+  var geoCols = DASH_GEO.map(function (g) {
+    return '<div class="geo-col"><div class="gy">' + g.y + '</div>' +
+      g.lines.map(function (l) { return '<div class="gl">' + l + '</div>'; }).join('') + '</div>';
+  }).join('');
+  var miscRows = DASH_MISC.map(function (m) {
+    return '<div class="mi"><span class="k">' + m[0] + '</span><span class="v">' + m[1] + '</span></div>';
+  }).join('');
+
+  dash.innerHTML =
+    '<div class="dash-head"><span class="dt">ECO-RISK MONITORING · 生态风险监测概览</span>' +
+    '<span class="ds">DATA WINDOW: 2016–2019 · READ-ONLY ARCHIVE</span></div>' +
+    '<div class="dash-grid">' +
+    '<div class="dash-card" id="dashKpi"><div class="kpi-row">' +
+    kpis.map(function (x) {
+      return '<div class="kpi' + (x.cls ? ' ' + x.cls : '') + '"><div class="kv">' + x.v + '<small>' + x.u + '</small></div><div class="kk">' + x.k + '</div></div>';
+    }).join('') + '</div></div>' +
+    '<div class="dash-card" id="dashRank"><div class="dc-head">综合风险排行 TOP 10<span class="dc-chip red">重点关注 1</span></div>' + rankRows + '</div>' +
+    '<div class="dash-card" id="dashCoral"><div class="dc-head">活珊瑚覆盖率趋势 · 重点档案<span class="dc-chip warn">白化警戒 LEVEL 2</span></div>' + DASH_CORAL_SVG + '</div>' +
+    '<div class="dash-card" id="dashTide"><div class="dc-head">潮位 / 高程异常趋势<span class="dc-chip">RELATIVE SEA LEVEL</span></div>' + DASH_TIDE_SVG +
+    '<div class="mini-stats">' +
+    '<div class="ms warm"><div class="mv">+7.1<small>mm/年</small></div><div class="mk">潮位计 · 相对海平面</div></div>' +
+    '<div class="ms"><div class="mv">+3.2<small>mm/年</small></div><div class="mk">卫星测高</div></div>' +
+    '<div class="ms red"><div class="mv">≈3.9<small>mm/年</small></div><div class="mk">差值</div></div></div>' +
+    '<div class="elev-line">基准点高程 <b>+1.416 → +1.412 → +1.404</b>（2016 / 2017 / 2019）</div></div>' +
+    '<div class="dash-card" id="dashGeo"><div class="dc-head">地貌变化简报 · 重点档案<span class="dc-chip warn">时段对比</span></div><div class="geo-cols">' + geoCols + '</div></div>' +
+    '<div class="dash-card" id="dashMisc"><div class="dc-head">环境与档案<span class="dc-chip">METADATA</span></div><div class="misc-list">' + miscRows + '</div></div>' +
+    '</div>';
+}
+
+/* ---------- 标签页切换（2026-12-27 用户需求：档案库 / 生态风险看板 / 志愿者贡献榜）----------
+ * body[data-view] + CSS 控制三视图显隐；只切 display 不销毁 DOM——筛选值/卡片墙/登录态/滚动均保留；
+ * 默认 archive（档案库），无 localStorage 键（纯 UI 演出，刷新回默认档案库） */
+var adminTabsEl = document.getElementById('adminTabs');
+adminTabsEl.addEventListener('click', function (e) {
+  var btn = e.target.closest('.atab');
+  if (!btn) return;
+  document.body.dataset.view = btn.dataset.view;
+  adminTabsEl.querySelectorAll('.atab').forEach(function (b) { b.classList.toggle('on', b === btn); });
+});
+
+/* ---------- 志愿者贡献榜（2026-12-27 用户需求）----------
+ * 岛屿数由 mockData volunteer_id 实时统计（与档案天然一致，排除 DR-107"白色的天"——白色只留在档案中不上榜）；
+ * 观测航次为固定演出配置（VOL_ACTIVITY，架空数值）；2026-12-27 用户修订：去掉"最近活跃"列，仅保留 排名/志愿者ID/贡献岛屿/观测航次；
+ * 排序：贡献岛屿数 desc → 观测航次 desc，取 Top 8 */
+var VOL_ACTIVITY = {
+  '水下相机阿岚':     { trips: 14 },
+  '潮间带小周':       { trips: 12 },
+  '观测员-海盐':      { trips: 11 },
+  '珊瑚普查-林':      { trips: 11 },
+  '礁盘记录者07':     { trips: 10 },
+  '蓝洞测绘小分队':   { trips: 9 },
+  '晴雨月':           { trips: 8 },
+  'ReefNote_K':       { trips: 7 },
+  '十五i':            { trips: 6 },
+  '蓝色花海':         { trips: 5 },
+  '初夏酱赛高ovo':    { trips: 5 },
+  '野外航次组':       { trips: 3 }
+};
+function renderVolBoard() {
+  var board = document.getElementById('volBoard');
+  if (!board) return;
+  var count = {};
+  mockData.forEach(function (a) {
+    var v = a.volunteer_id || (REEF_PARAMS[a.dr_code] || {}).volunteer_id;
+    if (!v || v === '白色的天') return;   /* 白色的天只留在 DR-107 档案中，不进贡献榜 */
+    count[v] = (count[v] || 0) + 1;
+  });
+  var rows = Object.keys(count).map(function (v) {
+    return { id: v, islands: count[v], trips: (VOL_ACTIVITY[v] || {}).trips || 0 };
+  }).sort(function (a, b) { return (b.islands - a.islands) || (b.trips - a.trips); }).slice(0, 8);
+  var html = rows.map(function (r, i) {
+    return '<div class="vr' + (i < 3 ? ' top' + (i + 1) : '') + '">' +
+      '<span class="vi">' + (i + 1) + '</span>' +
+      '<span class="vn">' + r.id + '</span>' +
+      '<span class="vc">' + r.islands + ' 座</span>' +
+      '<span class="vs">' + r.trips + ' 航次</span></div>';
+  }).join('');
+  board.innerHTML =
+    '<div class="vol-head"><span class="dt">VOLUNTEER CONTRIBUTION · 志愿者贡献榜</span>' +
+    '<span class="ds">SOURCE: 30 ARCHIVED ATOLLS · READ-ONLY</span></div>' +
+    '<div class="vol-table">' +
+    '<div class="vr vr-h"><span class="vi">#</span><span class="vn">志愿者ID</span>' +
+    '<span class="vc">贡献岛屿</span><span class="vs">观测航次</span></div>' +
+    html + '</div>' +
+    '<div class="vol-note">按贡献岛屿数排序，同数按观测航次；统计范围不含内部清库档案 · TOP 8</div>';
+}
+
 /* ---------- 初始加载 ---------- */
+renderDash();
+renderVolBoard();
 loadGrid();
 </script>
 </body>

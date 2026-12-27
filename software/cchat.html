@@ -1497,6 +1497,12 @@ window.addEventListener('message', function (e) {
     switchTab('mail');
     if (d.mailId) highlightMailItem(d.mailId);
   }
+  if (d.type === 'cchat-mail-refresh') {   /* 壳直投新邮件（2026-12-27"旧信箱提醒"）后同步内存列表/角标/视图 */
+    try { var fresh = JSON.parse(localStorage.getItem('cchat_mail_inbox')); if (fresh) mailStore = fresh; } catch (e) {}
+    updateMailBadge();
+    if (mailMode === 'inbox' && !mailView.hidden) renderMail();
+    syncMailUnread();
+  }
 });
 
 /* 就绪握手：告知桌面壳（壳回推 cchat-open-chat） */
@@ -1638,6 +1644,19 @@ MAIL_PRESETS.forEach(function (p) {
 });
 /* 回信/旧存档补 ts（无 ts 的条目按旧 time 字符串换算；回信按到达时刻计） */
 mailStore.forEach(function (m) { if (!m.ts) m.ts = (m.id === 'mail-wabbit' || m.id === 'mail-pixel') ? presetTs(m.id) : parseMailTs(m.time); });
+/* "旧信箱提醒"时间迁移（2026-12-27 用户修订）：旧存档为静态"刚刚"标签 + 置顶用未来 ts；
+ * 统一改为实际接收时间（fmtMailTs 格式）——删除静态标签，ts 异常（晚于当前时刻）固化为迁移时刻并持久化，刷新不变 */
+(function () {
+  var changed = false;
+  mailStore.forEach(function (m) {
+    if (m.id === 'mail-oldfriend' && (m.time != null || m.ts > Date.now())) {
+      delete m.time;
+      if (m.ts > Date.now()) m.ts = Date.now();
+      changed = true;
+    }
+  });
+  if (changed) persistMail();
+})();
 function persistMail() { localStorage.setItem('cchat_mail_inbox', JSON.stringify(mailStore)); }
 persistMail();
 
@@ -1724,7 +1743,7 @@ function renderMail() {
       from.textContent = m.from;
       var time = document.createElement('span');
       time.className = 'mi-time';
-      time.textContent = fmtMailTs(m.ts);
+      time.textContent = m.time || fmtMailTs(m.ts);   /* m.time 静态标签仅预置邮件使用（昨天 21:14/3天前）；其余按 ts 实际时间显示 */
       l1.appendChild(from); l1.appendChild(time);
       var sub = document.createElement('div');
       sub.className = 'mi-subject' + (m.read ? '' : ' unread');
@@ -1742,7 +1761,7 @@ function renderMail() {
     wrap.innerHTML = '<button class="mail-back" id="mail-back">‹ 返回收件箱</button>' +
       '<div class="md-subject"></div><div class="md-meta"></div>';
     wrap.querySelector('.md-subject').textContent = m.subject;
-    wrap.querySelector('.md-meta').textContent = m.from + ' · ' + fmtMailTs(m.ts);
+    wrap.querySelector('.md-meta').textContent = m.from + ' · ' + (m.time || fmtMailTs(m.ts));
     var body = document.createElement('div');
     body.className = 'mail-detail-body';
     body.textContent = m.body;

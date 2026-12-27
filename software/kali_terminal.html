@@ -16,7 +16,6 @@
   .redir{ color:#d8c34a; }   /* 301 */
   .deny { color:#d97a5a; }   /* 403 */
   .miss { color:#888; }      /* 404 */
-  .hl   { color:#7ec8e3; }   /* 关键行 /u/sign */
   .dim  { color:#777; }
   .inprompt { color:#d8d8d8; }
   /* 输入行：提示符 + 镜像文本 + 闪烁块状光标 */
@@ -203,7 +202,7 @@ var SCAN_LINES = [
   { rest: '403 -      0B - /uploads',          c: 'deny' },
   { rest: '200 -      0B - /data',             c: 'ok' },
   { rest: '200 -    1KB - /CHANGELOG.txt',     c: 'ok' },
-  { rest: '200 -      3KB - /u/sign',          c: 'hl' }
+  { rest: '200 -      3KB - /u/sign',          c: 'ok' }
 ];
 var scanQueue = [];
 var scanTimer = null;

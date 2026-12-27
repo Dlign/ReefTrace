@@ -7,5 +7,8 @@ Thumbs.db
 *.zip
 .env
 node_modules/
+.screenshots/
+.tmp_shot/
+.tmp/
 .trae/html-share-package*
 .trae-html-share-packages/

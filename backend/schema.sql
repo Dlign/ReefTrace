@@ -5,6 +5,11 @@
 -- 口径：DR-107 的 lat / lon 必须为 NULL（清库清掉一半的演出，spec §4.4）；
 --       四维筛选（type=环礁 AND lat_zone=低纬 AND temp>=26 AND years>=5）
 --       恰好剩 DR-107 / DR-113 / DR-101 三条。
+-- image_url（2026-12-27 新增可空列）：存 assets/atolls/ 下实际文件名（按目录扫描回填，
+--       如 DR-001青螺礁.png）；目录中无对应文件的档案保持 NULL（数据缺失演出，
+--       前端渲染"图片数据丢失"占位），不编造路径。
+-- description（2026-12-27 同步）：30 条形态特征逐字取自 形态特征.md（唯一内容源，
+--       spec.md/copy.md 仅存索引，防止多处复制漂移）；web/rfmap_admin.html mockData 同步同文。
 -- =====================================================================
 
 CREATE DATABASE IF NOT EXISTS reeftrace_db DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
@@ -20,96 +25,128 @@ CREATE TABLE atolls (
   temp        DECIMAL(4,1) NOT NULL COMMENT '年均表层水温 ℃',
   years       INT          NOT NULL COMMENT '数据覆盖年数，>=5 视为有多年数据',
   length      DECIMAL(4,1) NOT NULL COMMENT '长轴 km',
-  description VARCHAR(255) NOT NULL COMMENT '形态特征描述',
+  description VARCHAR(255) NOT NULL COMMENT '形态特征描述（内容源=形态特征.md）',
   image_path  VARCHAR(128) NOT NULL COMMENT '俯视图路径（占位）',
+  image_url   VARCHAR(128) NULL COMMENT '环礁实拍图文件名（相对 assets/atolls/，如 DR-001青螺礁.png）；无图为 NULL（2026-12-27 新增）',
   lat         DECIMAL(6,2) NULL COMMENT '纬度数值；DR-107 为 NULL',
   lon         DECIMAL(6,2) NULL COMMENT '经度数值；DR-107 为 NULL',
   is_target   TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '剧情目标档案 1/0',
   short_axis  DECIMAL(4,1) NULL COMMENT '短轴 km（岸礁/台礁无潟湖构造时可较小）',
   mouth       VARCHAR(32)  NULL COMMENT '口门：环礁 ×N（方位）；非环礁为 —',
   lagoon_depth VARCHAR(16) NULL COMMENT '潟湖深：环礁/堡礁 Xm；台礁/岸礁为 —',
-  volunteer_id VARCHAR(64) NULL COMMENT '志愿者ID（架空代号）；DR-107 为 白色的天'
+  volunteer_id VARCHAR(64) NULL COMMENT '志愿者ID（架空网名/笔名风格，可跨岛复用，1人负责2~4岛）；DR-107 固定为 白色的天（仅此一条）'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='环礁档案（rfmap.org 遗留数据）';
 
 -- ---------------------------------------------------------------------
 -- 种子数据（30 条）
+-- image_url 回填依据 assets/atolls/ 目录实际文件（24 张）：
+--   有图：DR-001~014、016~019、021、025~027（22 条干扰）+ DR-107、DR-113（2 条目标）；
+--   无图（NULL）：DR-015、DR-020、DR-022~024（5 条干扰）+ DR-101（目标）；目录中不存在对应文件，不编造路径
 -- ---------------------------------------------------------------------
 INSERT INTO atolls
-  (dr_code, name, type, lat_zone, temp, years, length, description, image_path, lat, lon, is_target)
+  (dr_code, name, type, lat_zone, temp, years, length, description, image_path, image_url, lat, lon, is_target)
 VALUES
   -- ===== 3 条剧情目标档案（spec 附表3；数值以 copy.md §6 为准）=====
   ('DR-107', '月牙礁', '环礁', '低纬', 27.9, 8, 6.2,
-   '新月形弯曲的礁环；潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），东南口门',
-   '/assets/atolls/DR-107.jpg', NULL, NULL, 1),
+   '新月形弯曲的礁环，长轴约 6.2 km、短轴约 3.8 km。潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），月牙里搭着桥，一眼能认；俯视图和卫星图上都是同一个特征，两边对得上；东南方向有一个明显口门，礁盘外缘浅水带窄，东南口门一年比一年宽，湖心沙洲连接带逐年变细，识别度极高。',
+   '/assets/atolls/DR-107.jpg', 'DR-107月牙礁.png', NULL, NULL, 1),
   ('DR-113', '环珠外礁', '环礁', '低纬', 26.4, 6, 5.1,
-   '圆形闭合环礁，潟湖全空，无连接带，形态完整但单调',
-   '/assets/atolls/DR-113.jpg', 11.83, 117.42, 1),
+   '圆形闭合环礁，长轴约 5.1 km。礁环连续围成一整圈，没有明显缺口或口门，整体轮廓近似圆形，边缘保留自然轻微起伏，不是机械正圆；中央潟湖完全空旷，湖水均匀浅青绿色，没有沙洲、连接带或露出水面的礁块；礁盘结构完整但形态单调统一，外缘浅水带很窄后迅速跌入深蓝外海；识别要点为“闭合圆环＋空潟湖＋无连接带”。',
+   '/assets/atolls/DR-113.jpg', 'DR-113环珠外礁.png', 11.83, 117.42, 1),
   ('DR-101', '澜心礁', '环礁', '低纬', 26.8, 7, 7.8,
-   '椭圆形环礁，弯曲不明显，潟湖开阔，无沙洲连接带',
-   '/assets/atolls/DR-101.jpg', 13.05, 116.78, 1),
+   '椭圆形环礁，长轴约 7.8 km。礁体整体呈较规整的椭圆环，弯曲不明显，长轴方向平缓延伸；中央潟湖开阔完整，湖内水体均匀、无沙洲连接带，也没有明显的桥状礁体；礁环连续但局部有窄浅缺口，外缘坡度平缓，浅水带较窄后即入深海；整体形态简洁开阔，识别重点为“椭圆环＋开阔空潟湖＋无沙洲”。',
+   '/assets/atolls/DR-101.jpg', NULL, 13.05, 116.78, 1),
 
   -- ===== 27 条干扰档案（各维度打散，确保无一条能同时通过四维筛选）=====
-  ('DR-001', '青螺礁',   '岸礁', '低纬', 28.2,  3, 2.1, '贴岸窄条状岸礁，随岸线延伸',           '/assets/atolls/DR-001.jpg', 12.10, 114.32, 0),
-  ('DR-002', '白鞍礁',   '堡礁', '低纬', 27.4,  6, 4.8, '离岸堡礁，与主岛间有宽阔水道',         '/assets/atolls/DR-002.jpg', 10.55, 115.20, 0),
-  ('DR-003', '双帆礁',   '环礁', '低纬', 24.6,  8, 5.5, '双峰突起环礁，水温偏低，观测期生物量少', '/assets/atolls/DR-003.jpg',  9.88, 113.90, 0),
-  ('DR-004', '铁锚礁',   '环礁', '中纬', 25.1,  9, 6.4, '中纬度环礁，冬季水温骤降，白化记录稀疏', '/assets/atolls/DR-004.jpg', 26.42, 121.77, 0),
-  ('DR-005', '鹭洲',     '岸礁', '中纬', 22.8,  2, 1.9, '小型岸礁，数据仅覆盖两个航次',         '/assets/atolls/DR-005.jpg', 24.10, 119.65, 0),
-  ('DR-006', '沉星台礁', '台礁', '低纬', 29.1,  5, 3.2, '独立台礁，无潟湖构造',                 '/assets/atolls/DR-006.jpg',  8.72, 112.45, 0),
-  ('DR-007', '灰沙洲',   '环礁', '高纬', 19.5, 12, 7.0, '高纬度冷水环礁，几乎无活珊瑚覆盖',     '/assets/atolls/DR-007.jpg', 33.60, 128.10, 0),
-  ('DR-008', '燕尾礁',   '堡礁', '低纬', 26.7,  7, 5.9, '分叉堡礁，两翼呈燕尾状展开',           '/assets/atolls/DR-008.jpg', 11.24, 116.05, 0),
-  ('DR-009', '半月礁',   '环礁', '低纬', 25.3, 10, 6.1, '弧形环礁，水温未达暖水阈值，历史观测断续', '/assets/atolls/DR-009.jpg', 10.02, 114.88, 0),
-  ('DR-010', '蓝湾礁',   '堡礁', '中纬', 23.9,  4, 4.4, '港湾内侧堡礁，泥沙影响显著',           '/assets/atolls/DR-010.jpg', 25.33, 120.44, 0),
-  ('DR-011', '石栏礁',   '环礁', '中纬', 21.7, 11, 8.2, '中纬大型环礁，潮差大，数据年限长',     '/assets/atolls/DR-011.jpg', 27.86, 124.53, 0),
-  ('DR-012', '银带礁',   '台礁', '低纬', 27.8,  6, 2.8, '狭长台礁，无环礁潟湖特征',             '/assets/atolls/DR-012.jpg',  9.45, 113.21, 0),
-  ('DR-013', '涌浪礁',   '环礁', '低纬', 23.2,  5, 5.0, '迎风面环礁，涌浪强，水温偏低',         '/assets/atolls/DR-013.jpg',  8.90, 111.76, 0),
-  ('DR-014', '鹰喙礁',   '堡礁', '高纬', 18.9,  3, 6.6, '高纬堡礁，记录仅来自单次科考',         '/assets/atolls/DR-014.jpg', 35.12, 129.87, 0),
-  ('DR-015', '白帆礁',   '环礁', '中纬', 26.1,  7, 5.7, '中纬环礁，夏季短时高温，年均不达标',   '/assets/atolls/DR-015.jpg', 28.44, 123.08, 0),
-  ('DR-016', '长门礁',   '岸礁', '低纬', 28.5,  2, 1.5, '小型岸礁，观测数据刚起步',             '/assets/atolls/DR-016.jpg',  7.66, 110.94, 0),
-  ('DR-017', '玉环礁',   '环礁', '低纬', 25.8,  9, 4.9, '环形完整但年均水温略低于阈值',         '/assets/atolls/DR-017.jpg', 10.71, 115.54, 0),
-  ('DR-018', '黑石礁',   '堡礁', '中纬', 24.4,  6, 7.3, '玄武岩基底堡礁，珊瑚带狭窄',           '/assets/atolls/DR-018.jpg', 26.05, 122.36, 0),
-  ('DR-019', '浮玉礁',   '台礁', '中纬', 25.6,  3, 3.5, '孤立台礁，数据有限',                   '/assets/atolls/DR-019.jpg', 24.98, 121.19, 0),
-  ('DR-020', '澜洲',     '环礁', '高纬', 20.8, 13, 9.1, '高纬环礁，常年低温，属边缘案例',       '/assets/atolls/DR-020.jpg', 31.27, 126.40, 0),
-  ('DR-021', '鲸背礁',   '堡礁', '低纬', 27.2,  8, 8.4, '大型堡礁，隆起如鲸背',                 '/assets/atolls/DR-021.jpg', 12.38, 117.90, 0),
-  ('DR-022', '隐礁',     '环礁', '低纬', 22.4,  6, 3.8, '低纬环礁但终年受冷水团影响',           '/assets/atolls/DR-022.jpg',  9.13, 112.80, 0),
-  ('DR-023', '银滩礁',   '岸礁', '高纬', 19.8,  1, 0.9, '高纬微型岸礁，仅一次测绘记录',         '/assets/atolls/DR-023.jpg', 34.75, 127.62, 0),
-  ('DR-024', '叠翠礁',   '环礁', '中纬', 26.9,  4, 6.8, '中纬环礁，水温达标但数据年限不足',     '/assets/atolls/DR-024.jpg', 25.71, 122.85, 0),
-  ('DR-025', '落霞礁',   '堡礁', '低纬', 26.3,  5, 5.2, '低纬堡礁，晚霞观测点，志愿者较多',     '/assets/atolls/DR-025.jpg', 11.57, 114.21, 0),
-  ('DR-026', '平顶礁',   '台礁', '低纬', 28.0,  9, 4.1, '平顶台礁，退潮时部分出露',             '/assets/atolls/DR-026.jpg', 10.29, 113.55, 0),
-  ('DR-027', '孤星礁',   '环礁', '高纬', 21.3, 10, 7.6, '孤立高纬环礁，周边无其他礁盘',         '/assets/atolls/DR-027.jpg', 30.18, 125.73, 0);
+  ('DR-001', '青螺礁',   '岸礁', '低纬', 28.2,  3, 2.1, '贴岸窄条状岸礁，长轴约 2.1 km。礁盘紧贴陆缘随海岸线自然蜿蜒延伸，整体呈细长窄带状，宽度有限、走向与岸线一致；礁坪连续但边缘有细碎缺口与零星礁斑，无独立中央潟湖，仅局部有极浅潮池；外侧浅水带极窄，迅速跌入深蓝外海，航拍与卫星图上均表现为贴岸的一条浅色窄带，易辨认、结构简单。',
+   '/assets/atolls/DR-001.jpg', 'DR-001青螺礁.png', 12.10, 114.32, 0),
+  ('DR-002', '白鞍礁',   '堡礁', '低纬', 27.4,  6, 4.8, '离岸堡礁，长轴约 4.8 km。礁体整体呈鞍形轮廓：两端略微宽厚隆起，中部收窄下凹，像一副浮在水面的白鞍；礁坪大面灰白至浅沙色，连续但边缘自然不规则；一侧与主岛之间隔着宽阔深蓝水道，水道清晰将堡礁与陆地完全分开；外缘浅水带极窄并带细白浪边，随即落入深水，识别重点为“鞍状轮廓＋宽阔离岸水道”。',
+   '/assets/atolls/DR-002.jpg', 'DR-002白鞍礁.png', 10.55, 115.20, 0),
+  ('DR-003', '双帆礁',   '环礁', '低纬', 24.6,  8, 5.5, '环礁，长轴约 5.5 km。礁环围成一圈、中间抱有一汪潟湖，礁环上有两处明显隆起、向外突出的双峰/双帆状礁脊，左右对峙，轮廓像两片张开的帆；整体水温偏低、观测期生物量少，礁坪以冷灰白、暗灰褐礁石为主，活珊瑚斑块稀疏，潟湖暗青色；外缘浅水带窄，航拍上双峰突起十分醒目。',
+   '/assets/atolls/DR-003.jpg', 'DR-003双帆礁.png',  9.88, 113.90, 0),
+  ('DR-004', '铁锚礁',   '环礁', '中纬', 25.1,  9, 6.4, '中纬度环礁，长轴约 6.4 km。主礁环弯曲围合中央潟湖，一侧向外伸出锚爪/锚臂状礁枝，整体轮廓像一枚沉在海中的铁锚；礁坪冷灰白与灰褐色为主，活珊瑚覆盖少、白化记录稀疏；礁环有自然缺口与浅水通道，外缘陡入深蓝外海；识别要点为“环礁主体＋外伸锚臂状礁枝”。',
+   '/assets/atolls/DR-004.jpg', 'DR-004铁锚礁.png', 26.42, 121.77, 0),
+  ('DR-005', '鹭洲',     '岸礁', '中纬', 22.8,  2, 1.9, '小型岸礁/小沙洲岛礁，长轴约 1.9 km。礁坪面积较小，紧贴一处微小陆缘或浅滩沙洲分布，整体呈不规则窄带状或小型半环状，内部仅有极小片浅水潟湖/浅滩；珊瑚覆盖较稀疏，礁盘边缘自然破碎，浅水过渡带很窄，四周深海包围；整体安静原始、小洲感明显，观测数据仅覆盖两个航次。',
+   '/assets/atolls/DR-005.jpg', 'DR-005鹭洲.png', 24.10, 119.65, 0),
+  ('DR-006', '沉星台礁', '台礁', '低纬', 29.1,  5, 3.2, '独立台礁，长轴约 3.2 km。礁体整体像一块平顶的海中台地，轮廓近椭圆或不规则多边形；顶部礁坪平坦完整、连成一片，没有中央潟湖，也没有闭合环礁的环形结构；礁坪浅灰白、浅沙色为主，顶部散布少量暗色珊瑚斑块与浅水纹理，外缘窄窄一圈浅滩后即跌入深海；四周无其他岛屿，孤立感明显。',
+   '/assets/atolls/DR-006.jpg', 'DR-006沉星台礁.png',  8.72, 112.45, 0),
+  ('DR-007', '灰沙洲',   '环礁', '高纬', 19.5, 12, 7.0, '高纬度冷水环礁，长轴约 7 km。礁环围成一圈、中央抱着一汪暗青色潟湖，环形轮廓完整但边缘自然不规则；礁坪大面积呈冷灰白、灰沙色与暗灰褐色，几乎无活珊瑚覆盖，仅有极少量零星暗色礁斑；整体冷清偏灰蓝，外缘浅水带窄，四周深蓝近黑外海；识别重点为“高纬冷调＋灰沙色礁坪＋几乎无活珊瑚”。',
+   '/assets/atolls/DR-007.jpg', 'DR-007灰沙洲.png', 33.60, 128.10, 0),
+  ('DR-008', '燕尾礁',   '堡礁', '低纬', 26.7,  7, 5.9, '分叉堡礁，长轴约 5.9 km。主礁体向外延伸后分成左右两翼，两翼呈对称或近对称的燕尾状展开，形成明显 V 形/分叉轮廓；礁坪浅灰白、浅沙色与灰褐色，局部有稀疏珊瑚斑块；两翼之间夹着较深的蓝色水道，外侧浅水带窄并带细白浪边；识别要点为“分叉两翼＋燕尾状展开”。',
+   '/assets/atolls/DR-008.jpg', 'DR-008燕尾礁.png', 11.24, 116.05, 0),
+  ('DR-009', '半月礁',   '环礁', '低纬', 25.3, 10, 6.1, '弧形环礁，长轴约 6.1 km。礁体呈明显半月形/弧形弯曲，礁环未完全闭合，一侧有宽阔开口，弧内抱着一汪暗青色潟湖；水温未达暖水阈值，整体色调偏冷，礁坪冷灰白、浅灰褐与暗灰礁石为主，活珊瑚覆盖较少，仅零星浅白斑块；外缘窄浅水带迅速跌入深海；历史观测断续，弧口朝向与半月轮廓在航拍上很醒目。',
+   '/assets/atolls/DR-009.jpg', 'DR-009半月礁.png', 10.02, 114.88, 0),
+  ('DR-010', '蓝湾礁',   '堡礁', '中纬', 23.9,  4, 4.4, '港湾内侧堡礁，长轴约 4.4 km。礁体位于半封闭海湾内部，呈不规则条带状或弧段状延伸，与湾岸/浅滩大致平行；外侧面向开阔海域，内侧为受庇护的港湾浅水区；泥沙影响显著，湾内水体浑浊，黄褐色与灰绿色泥沙羽流混合，礁坪覆浅褐色泥沙、活珊瑚覆盖较少；外缘仅窄窄浑浊浅水带，识别重点为“湾内堡礁＋浑水/泥沙沉积”。',
+   '/assets/atolls/DR-010.jpg', 'DR-010蓝湾礁.png', 25.33, 120.44, 0),
+  ('DR-011', '石栏礁',   '环礁', '中纬', 21.7, 11, 8.2, '中纬大型环礁，长轴约 8.2 km。礁环宽厚完整，像一圈坚固的石质围栏围住中央开阔潟湖，局部有两三个狭窄潮汐通道缺口，环礁外侧坡度较陡；潮差大，礁坪上有大面积裸露或半裸露的潮间带浅滩与灰白色干出礁面，潮沟与冲刷纹理清晰；整体冷灰蓝、灰绿低饱和，活珊瑚覆盖一般，结构成熟稳定、历史感强。',
+   '/assets/atolls/DR-011.jpg', 'DR-011石栏礁.png', 27.86, 124.53, 0),
+  ('DR-012', '银带礁',   '台礁', '低纬', 27.8,  6, 2.8, '狭长台礁，长轴约 2.8 km。礁体呈细长条带状，顶部礁坪平坦完整、连成一片，没有中央潟湖，也没有闭合环礁的环形结构；礁坪浅灰白、浅黄褐色，表面有自然深浅珊瑚斑块、细裂隙和浅水纹理；宽度较窄，边缘仅一圈很窄的浅青绿浅水带，外侧迅速变为深蓝开阔海面；识别要点为“狭长平顶＋无潟湖”。',
+   '/assets/atolls/DR-012.jpg', 'DR-012银带礁.png',  9.45, 113.21, 0),
+  ('DR-013', '涌浪礁',   '环礁', '低纬', 23.2,  5, 5.0, '迎风面环礁，长轴约 6.8 km。环形礁盘围着中央潟湖，迎风一侧礁盘较宽、破碎，外缘有连续而不规则的白色浪花带，强涌浪拍打礁缘形成大片白沫、碎浪与浅水涌浪纹理；背风侧相对平静、较窄；水温偏低，整体冷灰蓝、暗青低饱和，活珊瑚覆盖稀疏，礁坪灰白、灰褐与暗色礁石为主；识别重点为“迎风侧白浪带＋背风侧平静”。',
+   '/assets/atolls/DR-013.jpg', 'DR-013涌浪礁.png',  8.90, 111.76, 0),
+  ('DR-014', '鹰喙礁',   '堡礁', '高纬', 18.9,  3, 6.6, '高纬堡礁，长轴约 7.4 km。礁体整体呈明显的鹰喙状轮廓：主体礁盘弯曲延伸，一端收尖并向一侧勾出，像鹰喙一样锐利突出；礁坪较宽，内部有浅水潟湖与礁道，外侧边缘陡直；高纬冷水环境，冷灰蓝、暗青低饱和，活珊瑚覆盖稀少，礁坪冷灰白、灰褐与暗色礁石为主；周围深蓝近黑外海，偏远原始，记录仅来自单次科考。',
+   '/assets/atolls/DR-014.jpg', 'DR-014鹰喙礁.png', 35.12, 129.87, 0),
+  ('DR-015', '白帆礁',   '环礁', '中纬', 26.1,  7, 5.7, '中纬环礁，长轴约 5.8 km。环形礁盘围着一片中央潟湖，礁盘一侧有舒展的三角形/帆状浅色沙洲与高亮白色礁坪，像一张展开的白帆，轮廓醒目；中纬海域，年均水温不达标、仅夏季短时高温，活珊瑚覆盖中等偏少；礁坪灰白、浅沙色与灰褐色为主，白色沙洲在阳光下明显偏亮，潟湖暗青灰绿色；外缘浅水带窄，识别要点为“环礁＋帆状白沙滩”。',
+   '/assets/atolls/DR-015.jpg', NULL, 28.44, 123.08, 0),
+  ('DR-016', '长门礁',   '岸礁', '低纬', 28.5,  2, 1.5, '小型岸礁，长轴约 1.6 km。礁盘紧贴一处小岛/海岸边缘分布，整体呈细长的窄带状，沿岸线延伸，中部有一道明显狭窄的礁门/水道缺口，像一道天然的长门；礁体规模较小，结构相对简单原始；礁坪浅灰白、浅黄褐色，表面有自然浅水纹理和零星尚未成片的珊瑚斑块；观测数据刚起步，外缘浅水带极窄。',
+   '/assets/atolls/DR-016.jpg', 'DR-016长门礁.png',  7.66, 110.94, 0),
+  ('DR-017', '玉环礁',   '环礁', '低纬', 25.8,  9, 4.9, '环形完整环礁，长轴约 4.6 km。礁盘接近闭合的圆环或椭圆环，轮廓完整连贯，形如一枚闭合的玉环，环上仅有一两处极窄的浅水缺口；中央围着一片平静潟湖，湖水与浅滩呈清澈淡青绿、灰绿色；年均水温略低于暖水阈值，整体色调清冷柔和、低饱和，活珊瑚覆盖中等偏少；礁坪浅灰白与冷灰绿，表面有自然浅水纹理和零散暗色礁斑；识别重点为“闭合圆环＋玉环感”。',
+   '/assets/atolls/DR-017.jpg', 'DR-017玉环礁.png', 10.71, 115.54, 0),
+  ('DR-018', '黑石礁',   '堡礁', '中纬', 24.4,  6, 7.3, '玄武岩基底离岸堡礁，长轴约 5.2 km。礁体主体由深黑、暗灰黑色玄武岩构成，表面粗糙冷硬，有块状火山岩纹理；珊瑚带非常狭窄，仅在礁盘外缘或局部浅水处形成一圈薄薄的浅灰白、淡黄褐色窄带和浅滩，活珊瑚覆盖稀疏；与远处主陆地/岛屿之间隔着一条宽阔的深蓝色水道；外缘浅水带极窄，随即跌入深蓝近黑外海；识别重点为“黑色玄武岩基底＋极窄珊瑚带”。',
+   '/assets/atolls/DR-018.jpg', 'DR-018黑石礁.png', 26.05, 122.36, 0),
+  ('DR-019', '浮玉礁',   '台礁', '中纬', 25.6,  3, 3.5, '孤立台礁，长轴约 2.4 km。礁体呈平顶台地状，轮廓近椭圆或不规则多边形，顶部礁坪平坦完整、连成一片，没有中央潟湖，也没有闭合环礁的环形结构；礁坪浅灰白、浅沙色为主，边缘浅水带带一点清冷淡青绿色调，表面有自然浅水纹理和零散暗色礁斑，活珊瑚覆盖稀疏；四周完全被深海包围，附近无其他陆地，孤立感强，数据有限。',
+   '/assets/atolls/DR-019.jpg', 'DR-019浮玉礁.png', 24.98, 121.19, 0),
+  ('DR-020', '澜洲',     '环礁', '高纬', 20.8, 13, 9.1, '高纬环礁，长轴约 5.0 km。礁环围合一片小型中央潟湖，环形轮廓较完整但边缘自然不规则，局部有窄浅缺口；高纬常年低温，属边缘案例，整体冷灰蓝、暗青、低饱和色调，活珊瑚覆盖稀少，礁坪以冷灰白、灰褐与暗色礁石为主；外缘浅水带窄，四周深蓝近黑外海，孤悬冷水海域，航拍上呈现冷清稀疏的环礁形态。',
+   '/assets/atolls/DR-020.jpg', NULL, 31.27, 126.40, 0),
+  ('DR-021', '鲸背礁',   '堡礁', '低纬', 27.2,  8, 8.4, '大型离岸堡礁，长轴约 9.6 km。礁体整体呈明显鲸背状隆起：中部宽厚、拱起形成一条长椭圆形主礁脊，两端略微收窄，像一头浮出海面的鲸鱼背部；礁坪浅灰白、浅沙褐色，表面有自然珊瑚斑块与浅水纹理；主脊两侧分布较窄的礁缘和浅水通道，外缘窄浅水带迅速跌入深蓝外海；识别要点为“长椭圆主脊＋鲸背状拱起”。',
+   '/assets/atolls/DR-021.jpg', 'DR-021鲸背礁.png', 12.38, 117.90, 0),
+  ('DR-022', '隐礁',     '环礁', '低纬', 22.4,  6, 3.8, '低纬环礁，长轴约 4.0 km。礁环围合中央潟湖，整体轮廓较隐蔽低矮，边缘不规则且浅水过渡带较窄；虽处低纬，但终年受冷水团影响，礁坪色调偏冷灰、暗青与灰褐，活珊瑚生长受抑制、覆盖稀疏；外缘没有明显高亮沙洲或夸张口门，夹在深海与浅滩之间，整体低调，航拍需细看才能辨认其环形结构。',
+   '/assets/atolls/DR-022.jpg', NULL,  9.13, 112.80, 0),
+  ('DR-023', '银滩礁',   '岸礁', '高纬', 19.8,  1, 0.9, '高纬微型岸礁，长轴约 1.2 km。礁坪面积狭小，贴岸浅滩分布，整体呈短小不规则条带或小弧段；礁盘外缘有银白/浅灰沙砾浅滩边缘，内侧紧贴陆缘或浅滩，活珊瑚覆盖很少，整体冷灰蓝、低饱和；浅水带窄，迅速跌入深蓝外海；仅有一次测绘记录，航拍上表现为高纬冷海中的一小条银白色岸礁。',
+   '/assets/atolls/DR-023.jpg', NULL, 34.75, 127.62, 0),
+  ('DR-024', '叠翠礁',   '环礁', '中纬', 26.9,  4, 6.8, '中纬环礁，长轴约 6.0 km。礁环呈多层/叠置台地感，外高内低，围合中央潟湖，局部有狭窄通道与浅水台阶，远看像层层叠起的翠绿色礁台；礁坪灰白、灰绿与暗灰褐相间，活珊瑚覆盖中等；年均水温达标，但数据年限不足、记录不连续；外缘浅水带窄，航拍识别重点为“叠层状礁环＋围合潟湖”。',
+   '/assets/atolls/DR-024.jpg', NULL, 25.71, 122.85, 0),
+  ('DR-025', '落霞礁',   '堡礁', '低纬', 26.3,  5, 5.2, '低纬大型堡礁，长轴约 8.8 km。礁盘开阔，呈不规则环形或长条状延伸，中央有较宽的浅青绿色潟湖与天然水道；低纬暖水，活珊瑚覆盖较丰富、礁盘整体饱满；一侧浅滩边有一处很小的简易科考观测浮台与几根系泊桩，暗示观测点与志愿者活动痕迹，但不抢主体；晚霞时分水面带金粉橙反光，整体通透柔和；外缘窄浅水带迅速落入深蓝外海。',
+   '/assets/atolls/DR-025.jpg', 'DR-025落霞礁.png', 11.57, 114.21, 0),
+  ('DR-026', '平顶礁',   '台礁', '低纬', 28.0,  9, 4.1, '独立平顶台礁，长轴约 4.2 km。礁体呈平顶台地状，轮廓近椭圆或不规则多边形，顶部礁坪平坦开阔、连成一片，没有中央潟湖和环形礁构造；退潮时大片礁坪裸露，呈灰白、浅灰褐色，表面有自然潮池、浅水水洼和粗糙珊瑚岩纹理；边缘一圈湿漉漉深灰褐潮间带过渡到极窄浅青绿浅水，随后迅速跌入深蓝外海；四周无其他岛屿，孤立感明显。',
+   '/assets/atolls/DR-026.jpg', 'DR-026平顶礁.png', 10.29, 113.55, 0),
+  ('DR-027', '孤星礁',   '环礁', '高纬', 21.3, 10, 7.6, '孤立高纬环礁，长轴约 5.6 km。礁盘围成完整或近完整的环形，中央有一小片暗青色潟湖，环形轮廓清晰，边缘自然不规则；高纬冷水环境，冷灰蓝、暗青低饱和，活珊瑚覆盖稀少，礁坪冷灰白、灰褐与暗色礁石为主；礁体四周是大面积连续的深蓝近黑开阔外海，画面范围内无其他岛屿、浅滩或礁盘，孤立感极强，识别要点为“高纬孤环＋周边全空”。',
+   '/assets/atolls/DR-027.jpg', 'DR-027孤星礁.png', 30.18, 125.73, 0);
 
 -- ---------------------------------------------------------------------
 -- 礁盘参数与志愿者ID（2026-12-23 统一详情：所有档案同结构；与 web/rfmap_admin.html 内联 REEF_PARAMS 逐字一致）
 -- 规则：短轴按类型比例派生；口门仅环礁（×N + 方位），非环礁 —；潟湖深环礁/堡礁 Xm，台礁/岸礁 —；
 --       志愿者ID 为架空代号，DR-107 保留"白色的天"作为自然暗线（copy.md §6）
+--       DR-107 description 同步形态特征.md 新月形/沙洲带/东南口门描述（含逐年变化主线特征）
 -- ---------------------------------------------------------------------
 UPDATE atolls SET short_axis=3.8, mouth='×1（东南）', lagoon_depth='18m', volunteer_id='白色的天',
-  description='新月形弯曲的礁环；潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），月牙里搭着桥，一眼能认；俯视图和卫星图上都是同一个特征，两边对得上，东南口门。' WHERE dr_code='DR-107';
-UPDATE atolls SET short_axis='2.8', mouth='×2（南）', lagoon_depth='17m', volunteer_id='lagoon_22' WHERE dr_code='DR-113';
-UPDATE atolls SET short_axis='4.1', mouth='×3（东北）', lagoon_depth='20m', volunteer_id='nautic_72' WHERE dr_code='DR-101';
-UPDATE atolls SET short_axis='0.8', mouth='—', lagoon_depth='—', volunteer_id='lagoon_89' WHERE dr_code='DR-001';
-UPDATE atolls SET short_axis='2.3', mouth='—', lagoon_depth='12m', volunteer_id='manta_74' WHERE dr_code='DR-002';
-UPDATE atolls SET short_axis='3.2', mouth='×1（东）', lagoon_depth='17m', volunteer_id='lagoon_72' WHERE dr_code='DR-003';
-UPDATE atolls SET short_axis='3.6', mouth='×3（北）', lagoon_depth='16m', volunteer_id='kelp_48' WHERE dr_code='DR-004';
-UPDATE atolls SET short_axis='0.6', mouth='—', lagoon_depth='—', volunteer_id='atlas_34' WHERE dr_code='DR-005';
-UPDATE atolls SET short_axis='1.3', mouth='—', lagoon_depth='—', volunteer_id='kelp_31' WHERE dr_code='DR-006';
-UPDATE atolls SET short_axis='4.4', mouth='×2（东南）', lagoon_depth='22m', volunteer_id='atlas_17' WHERE dr_code='DR-007';
-UPDATE atolls SET short_axis='2.6', mouth='—', lagoon_depth='13m', volunteer_id='sonde_82' WHERE dr_code='DR-008';
-UPDATE atolls SET short_axis='3.7', mouth='×3（东北）', lagoon_depth='19m', volunteer_id='atlas_80' WHERE dr_code='DR-009';
-UPDATE atolls SET short_axis='2', mouth='—', lagoon_depth='9m', volunteer_id='drifter_31' WHERE dr_code='DR-010';
-UPDATE atolls SET short_axis='4.6', mouth='×2（北）', lagoon_depth='21m', volunteer_id='nautic_33' WHERE dr_code='DR-011';
-UPDATE atolls SET short_axis='1.3', mouth='—', lagoon_depth='—', volunteer_id='drifter_91' WHERE dr_code='DR-012';
-UPDATE atolls SET short_axis='2.7', mouth='×3（东南）', lagoon_depth='19m', volunteer_id='nautic_16' WHERE dr_code='DR-013';
-UPDATE atolls SET short_axis='2.8', mouth='—', lagoon_depth='12m', volunteer_id='drifter_65' WHERE dr_code='DR-014';
-UPDATE atolls SET short_axis='3', mouth='×1（东）', lagoon_depth='16m', volunteer_id='nautic_79' WHERE dr_code='DR-015';
-UPDATE atolls SET short_axis='0.5', mouth='—', lagoon_depth='—', volunteer_id='drifter_48' WHERE dr_code='DR-016';
-UPDATE atolls SET short_axis='2.8', mouth='×1（东北）', lagoon_depth='14m', volunteer_id='nautic_50' WHERE dr_code='DR-017';
-UPDATE atolls SET short_axis='3.4', mouth='—', lagoon_depth='8m', volunteer_id='drifter_22' WHERE dr_code='DR-018';
-UPDATE atolls SET short_axis='1.5', mouth='—', lagoon_depth='—', volunteer_id='manta_24' WHERE dr_code='DR-019';
-UPDATE atolls SET short_axis='5.3', mouth='×3（西北）', lagoon_depth='15m', volunteer_id='lagoon_68' WHERE dr_code='DR-020';
-UPDATE atolls SET short_axis='3.6', mouth='—', lagoon_depth='11m', volunteer_id='manta_53' WHERE dr_code='DR-021';
-UPDATE atolls SET short_axis='2.3', mouth='×2（东）', lagoon_depth='17m', volunteer_id='lagoon_85' WHERE dr_code='DR-022';
-UPDATE atolls SET short_axis='0.3', mouth='—', lagoon_depth='—', volunteer_id='manta_82' WHERE dr_code='DR-023';
-UPDATE atolls SET short_axis='4.2', mouth='×1（南）', lagoon_depth='20m', volunteer_id='lagoon_13' WHERE dr_code='DR-024';
-UPDATE atolls SET short_axis='2.4', mouth='—', lagoon_depth='15m', volunteer_id='manta_10' WHERE dr_code='DR-025';
-UPDATE atolls SET short_axis='1.6', mouth='—', lagoon_depth='—', volunteer_id='lagoon_42' WHERE dr_code='DR-026';
-UPDATE atolls SET short_axis='4', mouth='×3（南）', lagoon_depth='21m', volunteer_id='manta_27' WHERE dr_code='DR-027';
+  description='新月形弯曲的礁环，长轴约 6.2 km、短轴约 3.8 km。潟湖不完全空，湖心有几道连接的沙洲带（西带较长、东带断续），月牙里搭着桥，一眼能认；俯视图和卫星图上都是同一个特征，两边对得上；东南方向有一个明显口门，礁盘外缘浅水带窄，东南口门一年比一年宽，湖心沙洲连接带逐年变细，识别度极高。' WHERE dr_code='DR-107';
+UPDATE atolls SET short_axis='2.8', mouth='×2（南）', lagoon_depth='17m', volunteer_id='晴雨月' WHERE dr_code='DR-113';
+UPDATE atolls SET short_axis='4.1', mouth='×3（东北）', lagoon_depth='20m', volunteer_id='蓝洞测绘小分队' WHERE dr_code='DR-101';
+UPDATE atolls SET short_axis='0.8', mouth='—', lagoon_depth='—', volunteer_id='潮间带小周' WHERE dr_code='DR-001';
+UPDATE atolls SET short_axis='2.3', mouth='—', lagoon_depth='12m', volunteer_id='观测员-海盐' WHERE dr_code='DR-002';
+UPDATE atolls SET short_axis='3.2', mouth='×1（东）', lagoon_depth='17m', volunteer_id='珊瑚普查-林' WHERE dr_code='DR-003';
+UPDATE atolls SET short_axis='3.6', mouth='×3（北）', lagoon_depth='16m', volunteer_id='水下相机阿岚' WHERE dr_code='DR-004';
+UPDATE atolls SET short_axis='0.6', mouth='—', lagoon_depth='—', volunteer_id='初夏酱赛高ovo' WHERE dr_code='DR-005';
+UPDATE atolls SET short_axis='1.3', mouth='—', lagoon_depth='—', volunteer_id='礁盘记录者07' WHERE dr_code='DR-006';
+UPDATE atolls SET short_axis='4.4', mouth='×2（东南）', lagoon_depth='22m', volunteer_id='蓝洞测绘小分队' WHERE dr_code='DR-007';
+UPDATE atolls SET short_axis='2.6', mouth='—', lagoon_depth='13m', volunteer_id='晴雨月' WHERE dr_code='DR-008';
+UPDATE atolls SET short_axis='3.7', mouth='×3（东北）', lagoon_depth='19m', volunteer_id='珊瑚普查-林' WHERE dr_code='DR-009';
+UPDATE atolls SET short_axis='2', mouth='—', lagoon_depth='9m', volunteer_id='ReefNote_K' WHERE dr_code='DR-010';
+UPDATE atolls SET short_axis='4.6', mouth='×2（北）', lagoon_depth='21m', volunteer_id='水下相机阿岚' WHERE dr_code='DR-011';
+UPDATE atolls SET short_axis='1.3', mouth='—', lagoon_depth='—', volunteer_id='礁盘记录者07' WHERE dr_code='DR-012';
+UPDATE atolls SET short_axis='2.7', mouth='×3（东南）', lagoon_depth='19m', volunteer_id='十五i' WHERE dr_code='DR-013';
+UPDATE atolls SET short_axis='2.8', mouth='—', lagoon_depth='12m', volunteer_id='蓝色花海' WHERE dr_code='DR-014';
+UPDATE atolls SET short_axis='3', mouth='×1（东）', lagoon_depth='16m', volunteer_id='野外航次组' WHERE dr_code='DR-015';
+UPDATE atolls SET short_axis='0.5', mouth='—', lagoon_depth='—', volunteer_id='潮间带小周' WHERE dr_code='DR-016';
+UPDATE atolls SET short_axis='2.8', mouth='×1（东北）', lagoon_depth='14m', volunteer_id='珊瑚普查-林' WHERE dr_code='DR-017';
+UPDATE atolls SET short_axis='3.4', mouth='—', lagoon_depth='8m', volunteer_id='ReefNote_K' WHERE dr_code='DR-018';
+UPDATE atolls SET short_axis='1.5', mouth='—', lagoon_depth='—', volunteer_id='潮间带小周' WHERE dr_code='DR-019';
+UPDATE atolls SET short_axis='5.3', mouth='×3（西北）', lagoon_depth='15m', volunteer_id='水下相机阿岚' WHERE dr_code='DR-020';
+UPDATE atolls SET short_axis='3.6', mouth='—', lagoon_depth='11m', volunteer_id='观测员-海盐' WHERE dr_code='DR-021';
+UPDATE atolls SET short_axis='2.3', mouth='×2（东）', lagoon_depth='17m', volunteer_id='十五i' WHERE dr_code='DR-022';
+UPDATE atolls SET short_axis='0.3', mouth='—', lagoon_depth='—', volunteer_id='初夏酱赛高ovo' WHERE dr_code='DR-023';
+UPDATE atolls SET short_axis='4.2', mouth='×1（南）', lagoon_depth='20m', volunteer_id='蓝色花海' WHERE dr_code='DR-024';
+UPDATE atolls SET short_axis='2.4', mouth='—', lagoon_depth='15m', volunteer_id='礁盘记录者07' WHERE dr_code='DR-025';
+UPDATE atolls SET short_axis='1.6', mouth='—', lagoon_depth='—', volunteer_id='观测员-海盐' WHERE dr_code='DR-026';
+UPDATE atolls SET short_axis='4', mouth='×3（南）', lagoon_depth='21m', volunteer_id='蓝洞测绘小分队' WHERE dr_code='DR-027';
