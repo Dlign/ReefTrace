@@ -439,6 +439,7 @@
     </div>
     <div class="sm-sep"></div>
     <div class="sm-list">
+      <div class="sm-item" id="sm-reset" title="清空游戏缓存并重新开始"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M13.5 8 a5.5 5.5 0 1 1 -1.6 -3.9" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M13.6 1.6 v3 h-3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>清空缓存 / 重新开始</div>
       <div class="sm-item"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1.5 v6" stroke="currentColor" stroke-width="1.2"/><path d="M4.2 3.6 a5.6 5.6 0 1 0 7.6 0" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>关机</div>
       <div class="sm-item"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 14 V3 M4.5 6.5 L8 3 L11.5 6.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>注销</div>
     </div>
@@ -1711,6 +1712,16 @@ document.getElementById('sm-intro').addEventListener('click', function () {
   startBtn.classList.remove('on');
   localStorage.removeItem(INTRO_KEY);
   showIntro();
+});
+/* 开始菜单「清空缓存 / 重新开始」：确认后清空全部进度并重载（回到首次游玩状态） */
+document.getElementById('sm-reset').addEventListener('click', function () {
+  startMenu.hidden = true;
+  startBtn.classList.remove('on');
+  var ok = confirm('确定要清空游戏缓存并重新开始吗？所有进度、聊天记录、文件修改与地图状态都将重置。');
+  if (ok) {
+    localStorage.clear();
+    location.reload();
+  }
 });
 
 /* ---------- 供后续模块/调试调用的框架接口 ---------- */
