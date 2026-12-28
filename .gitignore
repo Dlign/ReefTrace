@@ -12,3 +12,5 @@ node_modules/
 .tmp/
 .trae/html-share-package*
 .trae-html-share-packages/
+# 答辩讲解稿与课设报告等交付文档不入公开仓库（本地保留）
+*.docx
